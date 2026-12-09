@@ -55,7 +55,7 @@ function parseTypes(lines: readonly string[]): NameType[] {
   const blocks = [[] as string[]]
   for (const line of end < 0 ? lines : lines.slice(0, end)) {
     if (line === "#####") blocks.push([])
-    else blocks[blocks.length - 1]?.push(line)
+    else blocks.at(-1)?.push(line)
   }
   const types: NameType[] = []
   for (let i = 0; i < blocks.length; i += 2)

@@ -1,5 +1,7 @@
 import { Scene } from "phaser"
 import { showMainMenu } from "../../ui/menu.ts"
+import { state } from "../../ui/state.ts"
+import { buildLand } from "../landLoader.ts"
 
 // Placeholder backdrop until Phase 3 theme rendering: default theme sky + horizon.
 const THEME = "data/Themes/Nature"
@@ -12,9 +14,6 @@ export class Boot extends Scene {
   preload(): void {
     this.load.image("sky", `${THEME}/Sky.png`)
     this.load.image("horizont", `${THEME}/horizont.png`)
-    this.load.image("landtex", `${THEME}/LandTex.png`)
-    this.load.image("landbacktex", `${THEME}/LandBackTex.png`)
-    this.load.image("border", `${THEME}/Border.png`)
   }
 
   create(): void {
@@ -27,6 +26,11 @@ export class Boot extends Scene {
     }
     layout(this.scale.width, this.scale.height)
     this.scale.on("resize", (s: { width: number; height: number }) => layout(s.width, s.height))
-    showMainMenu((setup) => this.scene.start("Game", { setup }))
+    // theme/map PNGs load asynchronously, GenMap runs before the Game scene starts
+    showMainMenu((setup) =>
+      buildLand(setup, state.settings.halfResLand).then((land) => {
+        this.scene.start("Game", { setup, land })
+      }),
+    )
   }
 }

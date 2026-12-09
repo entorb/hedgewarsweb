@@ -7,6 +7,7 @@ declare module "virtual:hw-data" {
     flags: string[]
     voices: string[]
     themes: string[]
+    maps: { name: string; theme: string; hogs: number }[] // static maps, hogs = map.cfg limit
     nameCfgs: string[]
     nameDicts: string[]
   }

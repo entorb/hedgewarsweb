@@ -130,13 +130,20 @@ function hogFields(team: Team): HTMLElement {
   )
 }
 
+// bumped whenever the editor is (re)drawn: pending randomizations of a replaced editor are dropped
+let editorGen = 0
+
 export function showTeamEditor(onBack: () => void, selected = 0): void {
+  const gen = ++editorGen
   const team = state.teams[selected] ?? state.teams[0]
   const redraw = (): void => showTeamEditor(onBack, selected)
   const randomize = (run: (t: Team) => Promise<void>) => (): void => {
     if (!team) return
+    const before = JSON.stringify(team)
     const copy = structuredClone(team)
     void run(copy).then(() => {
+      // editor replaced, or the team was edited meanwhile: drop the result instead of overwriting
+      if (gen !== editorGen || JSON.stringify(team) !== before) return
       Object.assign(team, { ...copy, name: team.name })
       renameTeam(team, copy.name)
       redraw()

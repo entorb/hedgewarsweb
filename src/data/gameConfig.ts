@@ -33,6 +33,7 @@ import { type Scheme, teamColors } from "./presets.ts"
 import type { Team } from "./teams.ts"
 
 export interface MapSettings {
+  map?: string // static map (Maps/<name>), empty or missing = generated
   seed: string
   theme: string
   mapgen: TMapGen
@@ -90,9 +91,10 @@ export function gameFlags(s: Scheme): number {
   return flagFields.reduce((f, [field, bit]) => (s[field] === true ? f | bit : f), 0) >>> 0
 }
 
-// gamecfgwidget.cpp getFullConfig (no game style script, no image map yet)
+// gamecfgwidget.cpp getFullConfig (no game style script)
 function fullConfig({ map, scheme: s }: GameSetup): string[] {
   const cfg = [
+    ...(map.map ? [`emap ${map.map}`] : []),
     `etheme ${map.theme}`,
     `eseed ${map.seed}`,
     `e$gmflags ${gameFlags(s)}`,

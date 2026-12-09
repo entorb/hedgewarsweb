@@ -23,6 +23,12 @@ import {
 let minDistance = 0
 let dabDiv = 0
 
+// uLandGenMaze.pas sets the unit variables of uLandGenTemplateBased directly
+export function setDetail(md: number, dd: number): void {
+  minDistance = md
+  dabDiv = dd
+}
+
 // applies a coordinate transform to all base points and fill points
 function transformPoints(pa: TPixAr, fps: TPoint[], fn: (p: TPoint) => TPoint): void {
   for (let i = 0; i < pa.Count; i++) pa.ar[i] = fn(pa.ar[i] as TPoint)
@@ -68,14 +74,14 @@ function findPointBorders(mp: TPoint, a: number, b: number): TDist {
   dist.distR = dist.distL
   if (a !== 0) {
     // left border
-    let iy = (Math.trunc(((s.leftX + mapBorderMargin - mp.x) * b) / a) + mp.y) | 0
+    let iy = (Math.trunc(((s.leftX + mapBorderMargin - mp.x) * b) / a) + mp.y) | 0 // NOSONAR LongInt wrap
     let d = DistanceI(mp.x - s.leftX - mapBorderMargin, mp.y - iy).Round
     const t1 = a * (mp.x - mapBorderMargin) + b * (mp.y - iy)
     if (t1 > 0) dist.distL = d
     else dist.distR = d
 
     // right border
-    iy = (Math.trunc(((s.rightX - mapBorderMargin - mp.x) * b) / a) + mp.y) | 0
+    iy = (Math.trunc(((s.rightX - mapBorderMargin - mp.x) * b) / a) + mp.y) | 0 // NOSONAR LongInt wrap
     d = DistanceI(mp.x - s.rightX + mapBorderMargin, mp.y - iy).Round
     if (t1 > 0) dist.distR = d
     else dist.distL = d
@@ -83,14 +89,14 @@ function findPointBorders(mp: TPoint, a: number, b: number): TDist {
 
   if (b !== 0) {
     // top border
-    let ix = (Math.trunc(((s.topY + mapBorderMargin - mp.y) * a) / b) + mp.x) | 0
+    let ix = (Math.trunc(((s.topY + mapBorderMargin - mp.y) * a) / b) + mp.x) | 0 // NOSONAR LongInt wrap
     let d = DistanceI(mp.y - s.topY - mapBorderMargin, mp.x - ix).Round
     const t2 = b * (mp.y - mapBorderMargin) + a * (mp.x - ix)
     if (t2 > 0) dist.distL = Math.min(d, dist.distL)
     else dist.distR = Math.min(d, dist.distR)
 
     // bottom border
-    ix = (Math.trunc(((s.LAND_HEIGHT - mapBorderMargin - mp.y) * a) / b) + mp.x) | 0
+    ix = (Math.trunc(((s.LAND_HEIGHT - mapBorderMargin - mp.y) * a) / b) + mp.x) | 0 // NOSONAR LongInt wrap
     d = DistanceI(mp.y - s.LAND_HEIGHT + mapBorderMargin, mp.x - ix).Round
     if (t2 > 0) dist.distR = Math.min(d, dist.distR)
     else dist.distL = Math.min(d, dist.distL)
@@ -159,10 +165,10 @@ function findPointRays(
   p1: TPoint,
   p2: TPoint,
   mp: TPoint,
-  a: number,
-  b: number,
   dist: TDist,
 ): void {
+  const a = p2.y - p1.y
+  const b = p1.x - p2.x
   const ray = (from: TPoint, pi: TPoint): void => {
     const cut = cutDistance(from, pi, mp, a, b)
     if (cut === null) return
@@ -215,7 +221,7 @@ function FindPoint(si: number, fillPointsCount: number, pa: TPixAr): TPoint | nu
 
   const dist = findPointBorders(mp, a, b)
   findPointSegments(si, pa, mp, a, b, dist)
-  findPointRays(si, fillPointsCount, pa, p1, p2, mp, a, b, dist)
+  findPointRays(si, fillPointsCount, pa, p1, p2, mp, dist)
 
   // don't move new point for more than length of initial segment
   let d = Math.trunc((dab * 100) / dabDiv)

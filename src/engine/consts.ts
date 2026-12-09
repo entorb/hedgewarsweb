@@ -23,6 +23,10 @@ export const lfNotHHObjSize = lfNotHHObjMask >> lfNotHHObjShift
 export const lfAllObjMask = 0x00_ff
 export const lfAll = 0xff_ff
 
+// uConsts.pas:91 reduced quality flags (cReducedQuality)
+export const rqLowRes = 0x01
+export const rqBlurryLand = 0x02
+
 export const cMaxPower = 1500
 export const cMaxAngle = 2048
 export const cPowerDivisor = 1500
@@ -133,7 +137,7 @@ export const gmAllStoppable = gmLeft | gmRight | gmUp | gmDown | gmAttack | gmPr
 
 // ammo slots
 export const cMaxSlotIndex = 10
-export const cHiddenSlotIndex = cMaxSlotIndex
+export const cHiddenSlotIndex = 10 // = cMaxSlotIndex (a plain alias is a knip duplicate export)
 export const cMaxSlotAmmoIndex = 5
 
 // AI hints

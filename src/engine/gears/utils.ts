@@ -1,0 +1,999 @@
+// Port of uGearsUtils.pas (phase 4 subset: explosions, damage, drowning, placement, stepping).
+// Visual gears (bubbles, chunks, dust, splashes) are render-only and become events or are skipped.
+import {
+  CalcSlopeBelowGear,
+  DeleteCI,
+  TestCollisionX,
+  TestCollisionXwithGear,
+  TestCollisionY,
+  TestCollisionYwithGear,
+} from "../collisions.ts"
+import {
+  cHHRadius,
+  cMaxHHIndex,
+  cMaxHogHealth,
+  EXPLAutoSound,
+  EXPLDoNotTouchAny,
+  EXPLDoNotTouchHH,
+  EXPLDontDraw,
+  EXPLForceDraw,
+  EXPLNoDamage,
+  EXPLPoisoned,
+  gfInvulnerable,
+  gfKarma,
+  gfSolidLand,
+  gmAllStoppable,
+  gmHJump,
+  gmLJump,
+  gstAnimation,
+  gstAttacking,
+  gstCollision,
+  gstDrowning,
+  gstHHDeath,
+  gstHHDriven,
+  gstHHHJump,
+  gstHHJumping,
+  gstInBounceEdge,
+  gstInvisible,
+  gstLoser,
+  gstMoving,
+  gstNoDamage,
+  gstSubmersible,
+  gsttmpFlag,
+  gstWait,
+  gstWinner,
+  lfIce,
+  lfLandMask,
+  ouchDmg,
+} from "../consts.ts"
+import { emit, PlaySound, visualRandom } from "../events.ts"
+import {
+  Distance,
+  hw,
+  hwAbs,
+  hwAdd,
+  hwDiv,
+  hwDivI,
+  type hwFloat,
+  hwGt,
+  hwMul,
+  hwMulI,
+  hwRound,
+  hwSign,
+  hwSqr,
+  hwSub,
+  int2hwFloat,
+  isZero,
+  SignAs,
+} from "../fixed.ts"
+import {
+  _0,
+  _0_4,
+  _0_5,
+  _0_01,
+  _0_25,
+  _0_87,
+  _0_001,
+  _0_004,
+  _0_005,
+  _0_0002,
+  _1,
+  _1_5,
+  _1_9,
+  _2,
+  _3,
+  _4,
+  _5,
+  _6,
+  _90,
+  _256,
+  _360,
+  cHHKick,
+} from "../fixedConsts.ts"
+import { DrawExplosion } from "../land/graphics.ts"
+import { landState } from "../land/land.ts"
+import { GetRandom, GetRandomf } from "../random.ts"
+import { HedgehogDamaged, HedgehogPoisoned } from "../stats.ts"
+import { RecountTeamHealth } from "../teams.ts"
+import { TDamageSource, TGearType, THogEffect, TSound, TWorldEdge } from "../types.ts"
+import { vars } from "../variables.ts"
+import type { TGear, THedgehog } from "./gear.ts"
+import { doStepDrowningGear } from "./handlers/falling.ts"
+import { DeleteGear } from "./list.ts"
+
+const cVisibleWater = 128 // uConsts.pas:172
+
+const explosionKinds = new Set<TGearType>([
+  TGearType.gtHedgehog,
+  TGearType.gtMine,
+  TGearType.gtBall,
+  TGearType.gtMelonPiece,
+  TGearType.gtGrenade,
+  TGearType.gtClusterBomb,
+  TGearType.gtSMine,
+  TGearType.gtAirMine,
+  TGearType.gtCase,
+  TGearType.gtTarget,
+  TGearType.gtFlame,
+  TGearType.gtKnife,
+  TGearType.gtExplosives,
+])
+
+const invulnerable = (g: TGear): boolean =>
+  (g.Hedgehog?.Effects[THogEffect.heInvulnerable] ?? 0) !== 0
+
+// explosion damage before ModifyDamage: dmgBase - distance if roughly in range
+function rawExplosionDmg(g: TGear, fX: hwFloat, fY: hwFloat, dmgBase: number) {
+  const tdX = hwSub(g.X, fX)
+  const tdY = hwSub(g.Y, fY)
+  let dmg = 0
+  if (((tdX.Round + tdY.Round + 2) | 0) < dmgBase) dmg = dmgBase - hwRound(Distance(tdX, tdY)) // NOSONAR LongInt wrap
+  return { tdX, tdY, dmg }
+}
+
+function explosionShove(g: TGear, dmg: number, tdX: hwFloat, tdY: hwFloat): void {
+  DeleteCI(g)
+  const kick = hwAdd(hwMulI(_0_005, dmg), cHHKick)
+  const dens = hwDiv(g.Density, _3)
+  g.dX = hwAdd(g.dX, hwDiv(SignAs(kick, tdX), dens))
+  g.dY = hwAdd(g.dY, hwDiv(SignAs(kick, tdY), dens))
+  g.State = (g.State | gstMoving) & ~gstLoser
+  if (g.Kind === TGearType.gtKnife) g.State &= ~gstCollision
+  if (g.Kind === TGearType.gtHedgehog && !invulnerable(g)) {
+    g.State = (g.State | gstMoving) & ~(gstHHJumping | gstHHHJump)
+    if (!vars.GameOver) g.State &= ~gstWinner
+  }
+  g.Active = true
+  if (g.Kind !== TGearType.gtFlame) vars.FollowGear = g
+  if (g.Kind === TGearType.gtAirMine) {
+    g.Tag = 1
+    g.FlightTime = 5000
+  }
+}
+
+function explosionPoison(g: TGear, AttackingHog: THedgehog | null): void {
+  const hh = g.Hedgehog
+  if (
+    hh?.Effects[THogEffect.heInvulnerable] !== 0 ||
+    hh.Effects[THogEffect.heFrozen] !== 0 ||
+    (g.State & gstHHDeath) !== 0
+  )
+    return
+  if (hh.Effects[THogEffect.hePoisoned] === 0) {
+    emit({ type: "caption", text: `${hh.Name} has been poisoned!` })
+    HedgehogPoisoned(g, AttackingHog)
+  }
+  hh.Effects[THogEffect.hePoisoned] = 5
+}
+
+function explodeGear(
+  g: TGear,
+  fX: hwFloat,
+  fY: hwFloat,
+  dmgBase: number,
+  Radius: number,
+  AttackingHog: THedgehog | null,
+  Mask: number,
+): void {
+  const { tdX, tdY, dmg: raw } = rawExplosionDmg(g, fX, fY, dmgBase)
+  if (raw <= 1) return
+  const dmg = ModifyDamage(Math.min(Math.trunc(raw / 2), Radius), g)
+  if ((Mask & EXPLNoDamage) === 0) {
+    if (g.Kind !== TGearType.gtHedgehog || !invulnerable(g))
+      ApplyDamage(g, AttackingHog, dmg, TDamageSource.dsExplosion)
+    else g.State |= gstWinner
+  }
+  if (
+    (Mask & EXPLDoNotTouchAny) === 0 &&
+    ((Mask & EXPLDoNotTouchHH) === 0 || g.Kind !== TGearType.gtHedgehog)
+  )
+    explosionShove(g, dmg, tdX, tdY)
+  if ((Mask & EXPLPoisoned) !== 0 && g.Kind === TGearType.gtHedgehog)
+    explosionPoison(g, AttackingHog)
+}
+
+function explodeGrave(g: TGear, fX: hwFloat, fY: hwFloat, dmgBase: number, Radius: number): void {
+  const { dmg: raw } = rawExplosionDmg(g, fX, fY, dmgBase)
+  if (raw <= 1) return
+  const dmg = ModifyDamage(Math.min(Math.trunc(raw / 2), Radius), g)
+  g.dY = hwMulI(hw(true, _0_004.Round, _0_004.Frac), dmg)
+  g.Active = true
+}
+
+// uGearsUtils.pas:90 damage every gear in reach of one explosion
+function explodeAllGears(
+  fX: hwFloat,
+  fY: hwFloat,
+  dmgBase: number,
+  Radius: number,
+  AttackingHog: THedgehog | null,
+  Mask: number,
+): void {
+  for (let g = vars.GearsList; g !== null; g = g.NextGear) {
+    if ((g.State & gstNoDamage) !== 0) continue
+    if (explosionKinds.has(g.Kind)) {
+      explodeGear(g, fX, fY, dmgBase, Radius, AttackingHog, Mask)
+    } else if (g.Kind === TGearType.gtGrave && (Mask & EXPLDoNotTouchAny) === 0) {
+      explodeGrave(g, fX, fY, dmgBase, Radius)
+    }
+  }
+}
+
+// uGearsUtils.pas:90 (visual tint and gfx are the view's job)
+export function doMakeExplosion(
+  X: number,
+  Y: number,
+  Radius: number,
+  AttackingHog: THedgehog | null,
+  Mask: number,
+): void {
+  if ((Mask & EXPLAutoSound) !== 0) PlaySound(TSound.sndExplosion)
+  const dmgBase = (Radius << 1) + Math.trunc(cHHRadius / 2)
+  let wrap = false
+  let x = X
+  do {
+    const fX = int2hwFloat(x)
+    const fY = int2hwFloat(Y)
+    explodeAllGears(fX, fY, dmgBase, Radius, AttackingHog, Mask)
+    if (
+      (Mask & EXPLDontDraw) === 0 &&
+      ((landState.GameFlags & gfSolidLand) === 0 || (Mask & EXPLForceDraw) !== 0)
+    ) {
+      emit({ type: "landChanged", rect: DrawExplosion(x, Y, Radius) })
+    }
+    if (landState.WorldEdge !== TWorldEdge.weWrap || wrap) break
+    if (x + (Radius + 5) > landState.rightX) {
+      x -= landState.playWidth
+      wrap = true
+    } else if (x - (Radius + 5) < landState.leftX) {
+      x += landState.playWidth
+      wrap = true
+    }
+  } while (wrap)
+  // shortcut: uAIMisc.AwareOfExplosion reset arrives with the AI (Phase 7)
+}
+
+// uGearsUtils.pas:257
+export function ModifyDamage(dmg: number, Gear: TGear): number {
+  let i = _1
+  if (vars.CurrentHedgehog?.King) i = _1_5
+  let r = hwMul(hwMulI(vars.cDamageModifier, dmg), i)
+  r = hwMulI(r, vars.cDamagePercent)
+  const hh = Gear.Hedgehog
+  if (Gear.Kind === TGearType.gtHedgehog && hh && (hh.King || hh.Effects[THogEffect.heFrozen] > 0))
+    r = hwMul(r, _0_5)
+  return hwRound(hwMul(r, _0_01))
+}
+
+// uGearsUtils.pas:274
+export function ApplyDamage(
+  Gear: TGear,
+  AttackerHog: THedgehog | null,
+  Damage: number,
+  Source: TDamageSource,
+): void {
+  if (Damage === 0) return
+  const hh = Gear.Hedgehog
+  if (Gear.Kind === TGearType.gtHedgehog && hh) {
+    Gear.LastDamage = AttackerHog
+    if (hh.Team.Clan) hh.Team.Clan.Flawless = false
+    if ((Gear.State & gstHHDeath) === 0) {
+      HHHurt(hh, Source, Damage)
+      emit({ type: "healthTag", gear: Gear, dmg: Damage })
+    }
+    const tmpDmg = Math.min(Damage, Math.max(0, Gear.Health - Gear.Damage))
+    const cur = vars.CurrentHedgehog
+    if (cur?.Gear && Gear !== cur.Gear && tmpDmg >= 1) applyAttackerEffects(cur, tmpDmg)
+    HedgehogDamaged(Gear, AttackerHog, Damage, false)
+  } else Gear.Hedgehog = AttackerHog
+  Gear.Damage += Damage
+}
+
+// uGearsUtils.pas:296 vampirism and karma of the current hog
+function applyAttackerEffects(cur: THedgehog, tmpDmg: number): void {
+  const curGear = cur.Gear as TGear
+  if (vars.cVampiric) {
+    let vampDmg = hwRound(hwMul(int2hwFloat(tmpDmg), hw(false, 0, 3_435_973_836))) // _0_8
+    if (vampDmg >= 1) {
+      vampDmg = IncHogHealth(cur, vampDmg)
+      RecountTeamHealth(cur.Team)
+      HHHeal(cur, vampDmg, true)
+    }
+  }
+  if (
+    (landState.GameFlags & gfKarma) !== 0 &&
+    (landState.GameFlags & gfInvulnerable) === 0 &&
+    cur.Effects[THogEffect.heInvulnerable] === 0
+  ) {
+    curGear.Karma += tmpDmg
+    curGear.LastDamage = cur
+    spawnHealthTagForHH(curGear, tmpDmg)
+  }
+}
+
+// uGearsUtils.pas:344
+export function spawnHealthTagForHH(HHGear: TGear, dmg: number): void {
+  emit({ type: "healthTag", gear: HHGear, dmg })
+  vars.AllInactive = false
+  HHGear.Active = true
+}
+
+const ooff = [TSound.sndOoff1, TSound.sndOoff2, TSound.sndOoff3]
+const cough = [TSound.sndPoisonCough, TSound.sndPoisonMoan]
+const ow = [TSound.sndOw1, TSound.sndOw2, TSound.sndOw3, TSound.sndOw4]
+const pick = (a: TSound[]): TSound => a[visualRandom(a.length)] as TSound
+
+// uGearsUtils.pas:355
+export function HHHurt(Hedgehog: THedgehog, Source: TDamageSource, Damage: number): void {
+  if (Hedgehog.Effects[THogEffect.heFrozen] !== 0) return
+  const vp = Hedgehog.Team.voicepack
+  const bump = [
+    TDamageSource.dsFall,
+    TDamageSource.dsBullet,
+    TDamageSource.dsShove,
+    TDamageSource.dsHammer,
+  ]
+  if (Damage >= ouchDmg && vars.OuchTauntTimer === 0 && bump.includes(Source)) {
+    PlaySound(TSound.sndOuch, vp)
+    vars.OuchTauntTimer = 1250
+  } else if (Source === TDamageSource.dsFall || Source === TDamageSource.dsExplosion)
+    PlaySound(pick(ooff), vp)
+  else if (Source === TDamageSource.dsPoison) PlaySound(pick(cough), vp)
+  else PlaySound(pick(ow), vp)
+}
+
+// uGearsUtils.pas:392 (particles are visual; caption only)
+export function HHHeal(_Hedgehog: THedgehog, healthBoost: number, showMessage: boolean): void {
+  if (healthBoost < 1) return
+  if (showMessage) emit({ type: "caption", text: `+${healthBoost}` })
+}
+
+// uGearsUtils.pas:431
+export function IncHogHealth(Hedgehog: THedgehog, healthBoost: number): number {
+  const g = Hedgehog.Gear
+  if (healthBoost < 1 || !g) return 0
+  const oldHealth = g.Health
+  g.Health = (g.Health + healthBoost) | 0 // NOSONAR LongInt wrap
+  if (g.Health < 1 || g.Health > cMaxHogHealth) g.Health = cMaxHogHealth
+  return g.Health - oldHealth
+}
+
+// uGearsUtils.pas:447
+export function CheckHHDamage(Gear: TGear): void {
+  if (!hwGt(Gear.dY, _0_4)) return
+  const dmg = ModifyDamage(1 + hwRound(hwMulI(hwSub(Gear.dY, _0_4), 70)), Gear)
+  PlaySound(
+    Gear.Hedgehog?.Effects[THogEffect.heFrozen] === 0 ? TSound.sndBump : TSound.sndFrozenHogImpact,
+  )
+  if (dmg < 1) return
+  if (invulnerable(Gear)) return
+  ApplyDamage(Gear, Gear.LastDamage ?? vars.CurrentHedgehog, dmg, TDamageSource.dsFall)
+}
+
+// uGearsUtils.pas:480 (DirAngle is a Pascal real, render-only)
+export function CalcRotationDirAngle(Gear: TGear): void {
+  const dAngle =
+    (Gear.dX.Round + Gear.dY.Round) / 2 +
+    (Gear.dX.Frac / 0x1_00_00_00_00 + Gear.dY.Frac / 0x1_00_00_00_00)
+  Gear.DirAngle += Gear.dX.isNegative ? -dAngle : dAngle
+  if (Gear.DirAngle < 0) Gear.DirAngle += 360
+  else if (Gear.DirAngle > 360) Gear.DirAngle -= 360
+}
+
+// uGearsUtils.pas:497 splash sound only (droplets are visual)
+function AddSplashForGear(Gear: TGear, justSkipping: boolean): void {
+  if (justSkipping) {
+    PlaySound(TSound.sndSkip)
+    return
+  }
+  const s = landState
+  const x = hwRound(Gear.X)
+  const distB = s.cWaterLine - hwRound(Gear.Y)
+  const minDist =
+    s.WorldEdge === TWorldEdge.weSea ? Math.min(distB, x - s.leftX, s.rightX - x) : distB
+  const speed = hwAbs(minDist === distB ? Gear.dY : Gear.dX)
+  const hwTmp = hwAbs(hwMul(Gear.Density, speed))
+  if (hwGt(hwTmp, _1)) PlaySound(TSound.sndSplash)
+  else if (hwGt(hwTmp, _0_5)) PlaySound(TSound.sndSkip)
+  else if (hwGt(hwTmp, _0_0002)) PlaySound(TSound.sndDroplet2)
+}
+
+// uGearsUtils.pas:645
+export function DrownGear(Gear: TGear): void {
+  Gear.doStep = doStepDrowningGear
+  Gear.Timer = 5000
+}
+
+const bulletKinds = new Set<TGearType>([
+  TGearType.gtSniperRifleShot,
+  TGearType.gtShotgunShot,
+  TGearType.gtDEagleShot,
+  TGearType.gtSineGunShot,
+  TGearType.gtMinigunBullet,
+])
+
+// uGearsUtils.pas:739 drowning of a non-submersible gear; returns true to skip splashes
+function drownNonSubmersible(Gear: TGear): { exit: boolean } {
+  Gear.State = gstDrowning
+  if (Gear === vars.CurrentHedgehog?.Gear) vars.TurnTimeLeft = 0
+  Gear.RenderTimer = false
+  if (!bulletKinds.has(Gear.Kind)) {
+    const hh = Gear.Hedgehog
+    if (Gear.Kind === TGearType.gtHedgehog && hh) {
+      if (hh.Effects[THogEffect.heResurrectable] !== 0) {
+        ResurrectHedgehog(Gear)
+        return { exit: true }
+      }
+      DrownGear(Gear)
+      Gear.State &= ~gstHHDriven
+      emit({ type: "caption", text: hh.King ? `${hh.Name} died (king)` : `${hh.Name} drowned` })
+    } else DrownGear(Gear)
+  }
+  return { exit: Gear.Kind === TGearType.gtFlake }
+}
+
+// uGearsUtils.pas:773 did a submersible gear just penetrate the surface?
+function submersibleImpact(Gear: TGear, dist2Water: number, isDirH: boolean): boolean {
+  const s = landState
+  if (
+    dist2Water + Math.trunc(Gear.Radius / 2) < 0 ||
+    Math.abs(dist2Water + Gear.Radius) >= Gear.Radius
+  )
+    return false
+  if (isDirH) {
+    const tmp = hwRound(hwSub(Gear.X, Gear.dX))
+    if (Math.abs(tmp - s.leftX) < Math.abs(tmp - s.rightX))
+      return Math.abs(tmp - s.leftX) >= Gear.Radius && Gear.dX.isNegative
+    return Math.abs(tmp - s.rightX) >= Gear.Radius && !Gear.dX.isNegative
+  }
+  const tmp = Math.abs(s.cWaterLine - hwRound(hwSub(Gear.Y, Gear.dY)))
+  return tmp >= Gear.Radius && !Gear.dY.isNegative
+}
+
+function respawnOrDelete(Gear: TGear): void {
+  const s = landState
+  if (Gear.Kind === TGearType.gtGenericFaller) {
+    Gear.X = int2hwFloat(GetRandom(s.rightX - s.leftX) + s.leftX)
+    Gear.Y = int2hwFloat(GetRandom(s.LAND_HEIGHT - s.topY) + s.topY)
+    Gear.dX = hwSub(_90, hwMul(GetRandomf(), _360))
+    Gear.dY = hwSub(_90, hwMul(GetRandomf(), _360))
+  } else DeleteGear(Gear)
+}
+
+// uGearsUtils.pas:652 (Pascal var param: a deleted gear is reported via return value only)
+export function CheckGearDrowning(Gear: TGear): boolean {
+  const s = landState
+  const X = hwRound(Gear.X)
+  const Y = hwRound(Gear.Y)
+  let dist2Water = s.cWaterLine - (Y + Gear.Radius)
+  let isDirH = false
+  if (s.WorldEdge === TWorldEdge.weSea) {
+    const tmp = dist2Water
+    dist2Water = Math.min(
+      dist2Water,
+      Math.min(X - Gear.Radius - s.leftX, s.rightX - (X + Gear.Radius)),
+    )
+    isDirH = tmp !== dist2Water
+  }
+  if (dist2Water >= 0) return false
+  if ((Gear.State & gstInvisible) !== 0) {
+    respawnOrDelete(Gear)
+    return true
+  }
+  const isSubmersible = isGearSubmersible(Gear)
+  let result = false
+  let isImpact = false
+  let isSkip = false
+  const fast = hwGt(hwAdd(hwSqr(Gear.dX), hwSqr(Gear.dY)), _0_25)
+  const flat = isDirH
+    ? hwGt(hwAbs(Gear.dY), hwMul(_1_9, hwAbs(Gear.dX)))
+    : hwGt(hwAbs(Gear.dX), hwMul(_1_9, hwAbs(Gear.dY)))
+  if (!isSubmersible && fast && flat) {
+    isSkip = true
+    skipOnWater(Gear, isDirH)
+  } else if (isSubmersible) {
+    if (Y > s.cWaterLine + cVisibleWater * 4) {
+      DrownGear(Gear)
+      return true
+    }
+    isImpact = submersibleImpact(Gear, dist2Water, isDirH)
+  } else {
+    isImpact = true
+    result = true
+    const r = drownNonSubmersible(Gear)
+    if (r.exit) return true
+  }
+  if ((isImpact || isSkip) && splashVisible(Gear, dist2Water)) AddSplashForGear(Gear, isSkip)
+  return result
+}
+
+// uGearsUtils.pas:652 is the gear shallow enough to show a splash?
+function splashVisible(Gear: TGear, dist2Water: number): boolean {
+  return !(
+    dist2Water + Math.trunc(Gear.Radius / 2) < 0 ||
+    Math.abs(dist2Water + Gear.Radius) >= Gear.Radius
+  )
+}
+
+// uGearsUtils.pas:652 fast flat impact: mirror the speed and damp it
+function skipOnWater(Gear: TGear, isDirH: boolean): void {
+  if (isDirH) {
+    Gear.dX = hw(!Gear.dX.isNegative, Gear.dX.Round, Gear.dX.Frac)
+    Gear.X = hwAdd(Gear.X, Gear.dX)
+  } else {
+    Gear.dY = hw(!Gear.dY.isNegative, Gear.dY.Round, Gear.dY.Frac)
+    Gear.Y = hwAdd(Gear.Y, Gear.dY)
+  }
+  Gear.dY = hwMul(Gear.dY, _0_87)
+  Gear.dX = hwMul(Gear.dX, _0_87)
+}
+
+// uGearsUtils.pas:652 may the gear dive (itself or the current hog's ammo gear)?
+function isGearSubmersible(Gear: TGear): boolean {
+  const cur = vars.CurrentHedgehog
+  return (
+    (Gear === cur?.Gear &&
+      vars.CurAmmoGear !== null &&
+      (vars.CurAmmoGear.State & gstSubmersible) !== 0) ||
+    (Gear.State & gstSubmersible) !== 0
+  )
+}
+
+// uGearsUtils.pas:811 returns the gear, or null if FindPlace deleted it
+export function ResurrectHedgehog(gear: TGear): TGear | null {
+  const cur = vars.CurrentHedgehog
+  HedgehogDamaged(gear, gear.LastDamage ?? cur, 0, true)
+  const hh = gear.Hedgehog as THedgehog
+  vars.AttackBar = 0
+  gear.dX = _0
+  gear.dY = _0
+  gear.Damage = 0
+  gear.Health = hh.InitialHealth
+  hh.Effects[THogEffect.hePoisoned] = 0
+  if (cur && (cur.Effects[THogEffect.heResurrectable] === 0 || hh.Team.Clan !== cur.Team.Clan))
+    cur.Team.stats.AIKills++
+  const tempTeam = hh.Team
+  DeleteCI(gear)
+  const g = FindPlace(gear, false, 0, landState.LAND_WIDTH, true)
+  if (g !== null) {
+    PlaySound(TSound.sndWarp)
+    g.State = gstWait
+  }
+  RecountTeamHealth(tempTeam)
+  return g
+}
+
+const landAt = (y: number, x: number): number =>
+  landState.Land[y * landState.LAND_WIDTH + x] as number
+
+// uGearsUtils.pas:863
+export function CountLand(
+  x: number,
+  y: number,
+  r: number,
+  c: number,
+  mask: number,
+  antimask: number,
+): number {
+  let count = 0
+  if ((y & landState.LAND_HEIGHT_MASK) !== 0) return 0
+  for (let i = Math.max(x - r, 0); i <= Math.min(x + r, landState.LAND_WIDTH - 1); i++) {
+    const v = landAt(y, i)
+    if ((v & mask) !== 0 && (v & antimask) === 0) {
+      count++
+      if (count === c) return count
+    }
+  }
+  return count
+}
+
+// uGearsUtils.pas:881
+export function isSteadyPosition(
+  x: number,
+  y: number,
+  r: number,
+  c: number,
+  mask: number,
+): boolean {
+  let cnt = 0
+  if ((y & landState.LAND_HEIGHT_MASK) !== 0 || x - r < 0 || x + r >= landState.LAND_WIDTH)
+    return false
+  for (let i = r - c + 2; i <= r; i++) {
+    if ((landAt(y, x - i) & mask) !== 0) cnt++
+    if ((landAt(y, x + i) & mask) !== 0) cnt++
+    if (cnt >= c) return true
+  }
+  return false
+}
+
+// uGearsUtils.pas:904
+export function NoGearsToAvoid(mX: number, mY: number, rX: number, rY: number): boolean {
+  const rx2 = rX * rX
+  const ry2 = rY * rY
+  for (let t = vars.GearsList; t !== null; t = t.NextGear) {
+    if (t.Kind > TGearType.gtExplosives) continue
+    const v = hwAdd(
+      hwDivI(hwSqr(hwSub(int2hwFloat(mX), t.X)), rx2),
+      hwDivI(hwSqr(hwSub(int2hwFloat(mY), t.Y)), ry2),
+    )
+    if (!hwGt(v, _1)) return false
+  }
+  return true
+}
+
+interface FindPlaceOpts {
+  ignoreNearObjects: boolean
+  ignoreOverlap: boolean
+}
+
+// uGearsUtils.pas:970 is the gap ending at y a valid spot for Gear?
+function isGoodSpot(Gear: TGear, x: number, y: number, sy: number, o: FindPlaceOpts): boolean {
+  const R = Gear.Radius
+  if (!(y - sy > R * 2 && y < landState.cWaterLine)) return false
+  if (Gear.Kind === TGearType.gtExplosives) {
+    return (
+      (o.ignoreNearObjects || NoGearsToAvoid(x, y - R, 60, 60)) &&
+      (isSteadyPosition(x, y + 1, R - 1, 3, 0xff_ff) ||
+        CountLand(x, y + 1, R - 1, R + 1, 0xff_ff, 0) > R)
+    )
+  }
+  return (
+    (o.ignoreNearObjects || NoGearsToAvoid(x, y - R, 110, 110)) &&
+    (isSteadyPosition(x, y + 1, R - 1, 3, lfIce) ||
+      CountLand(x, y + 1, R - 1, R + 1, 0xff_ff, lfIce) !== 0)
+  )
+}
+
+// uGearsUtils.pas:951 step down to the next free row
+function scanFree(x: number, y0: number, R: number, wl: number, o: FindPlaceOpts): number {
+  let y = y0
+  do y += 2
+  while (!(y >= wl || CountLand(x, y, R - 1, 1, o.ignoreOverlap ? 0xff_00 : 0xff_ff, 0) === 0))
+  return y
+}
+
+// uGearsUtils.pas:951 step down to the next land row
+function scanLand(x: number, y0: number, R: number, wl: number, o: FindPlaceOpts): number {
+  let y = y0
+  do y++
+  while (!(y >= wl || CountLand(x, y, R - 1, 1, o.ignoreOverlap ? 0xff_ff : lfLandMask, 0) !== 0))
+  return y
+}
+
+// uGearsUtils.pas:951 candidate spots in one column
+function columnSpots(
+  Gear: TGear,
+  x: number,
+  withFall: boolean,
+  o: FindPlaceOpts,
+): { X: number; Y: number }[] {
+  const ar: { X: number; Y: number }[] = []
+  const wl = landState.cWaterLine
+  const R = Gear.Radius
+  let y = Math.min(1024, landState.topY) - (R << 1)
+  while (y < wl) {
+    y = scanFree(x, y, R, wl, o)
+    const sy = y
+    y = scanLand(x, y, R, wl, o)
+    if (isGoodSpot(Gear, x, y, sy, o) && ar.length <= 1023) {
+      ar.push({ X: x, Y: withFall ? sy + R : y - R })
+    }
+    y += 10
+  }
+  return ar
+}
+
+function findPlacePass(
+  Gear: TGear,
+  withFall: boolean,
+  Left: number,
+  Right: number,
+  o: FindPlaceOpts,
+): { X: number; Y: number }[] {
+  let delta = Math.trunc(landState.LAND_WIDTH / 16)
+  const ar2: { X: number; Y: number }[] = []
+  do {
+    const dir = GetRandom(2) === 0 ? -1 : 1
+    let x = Math.max(Math.trunc(landState.LAND_WIDTH / 2048), GetRandom(delta))
+    x = dir === 1 ? Left + x : Right - x
+    do {
+      const ar = columnSpots(Gear, x, withFall, o)
+      if (ar.length > 0) ar2.push(ar[GetRandom(ar.length)] as { X: number; Y: number })
+      x += delta * dir
+    } while (!((dir === 1 && x > Right) || (dir === -1 && x < Left)))
+    delta -= 60
+  } while (!(ar2.length > 0 || delta < 70))
+  return ar2
+}
+
+// uGearsUtils.pas:1036 last resort for hogs at game start: pick any spot and dig later (gsttmpFlag)
+function forceHogSpot(Gear: TGear, Left: number, Right: number): boolean {
+  if (vars.GameTicks !== 0) return false
+  const s = landState
+  for (let cnt = 1; cnt <= 1000; cnt++) {
+    const x = Left + GetRandom(Right - Left - 2 * cHHRadius) + cHHRadius
+    const y = s.topY + GetRandom(s.LAND_HEIGHT - s.topY - 64) + 48
+    const r = Math.trunc(100 / Math.max(1, Math.trunc(cnt / 100)))
+    if (NoGearsToAvoid(x, y, r, r)) {
+      Gear.State |= gsttmpFlag
+      Gear.X = int2hwFloat(x)
+      Gear.Y = int2hwFloat(y)
+      return true
+    }
+  }
+  return false
+}
+
+// uGearsUtils.pas:926 returns the gear or null when it was deleted (Pascal var param)
+export function FindPlace(
+  Gear: TGear,
+  withFall: boolean,
+  Left: number,
+  Right: number,
+  skipProximity = false,
+): TGear | null {
+  const o: FindPlaceOpts = { ignoreNearObjects: false, ignoreOverlap: false }
+  let lo = Left
+  let hi = Right
+  if (landState.WorldEdge !== TWorldEdge.weNone) {
+    lo = Math.max(lo, landState.leftX + Gear.Radius)
+    hi = Math.min(hi, landState.rightX - Gear.Radius)
+  }
+  let ar2: { X: number; Y: number }[]
+  let tryAgain: boolean
+  do {
+    ar2 = findPlacePass(Gear, withFall, lo, hi, o)
+    tryAgain = ar2.length === 0 && skipProximity && !o.ignoreOverlap
+    if (o.ignoreNearObjects) o.ignoreOverlap = true
+    o.ignoreNearObjects = true
+  } while (tryAgain)
+  if (ar2.length > 0) {
+    const t = ar2[GetRandom(ar2.length)] as { X: number; Y: number }
+    Gear.X = int2hwFloat(t.X)
+    Gear.Y = int2hwFloat(t.Y)
+    return Gear
+  }
+  if (Gear.Kind === TGearType.gtHedgehog && forceHogSpot(Gear, Left, Right)) return Gear
+  if (Gear.Kind === TGearType.gtHedgehog && Gear.Hedgehog)
+    Gear.Hedgehog.Effects[THogEffect.heResurrectable] = 0
+  DeleteGear(Gear)
+  return null
+}
+
+// elliptic proximity test of CheckGearNearImpl
+function isNear(dX: hwFloat, dY: hwFloat, bound: hwFloat, rX: number, rY: number): boolean {
+  return (
+    hwGt(bound, hwAdd(hwAbs(dX), hwAbs(dY))) &&
+    !hwGt(hwAdd(hwDivI(hwSqr(dX), rX), hwDivI(hwSqr(dY), rY)), _1)
+  )
+}
+
+function isNearWrapped(
+  X: hwFloat,
+  Y: hwFloat,
+  t: TGear,
+  bound: hwFloat,
+  rX: number,
+  rY: number,
+  width: hwFloat,
+): boolean {
+  const dX = hwSub(X, t.X)
+  const dY = hwSub(Y, t.Y)
+  if (isNear(dX, dY, bound, rX, rY)) return true
+  if (landState.WorldEdge !== TWorldEdge.weWrap) return false
+  return isNear(hwSub(dX, width), dY, bound, rX, rY) || isNear(hwAdd(dX, width), dY, bound, rX, rY)
+}
+
+// uGearsUtils.pas:1070 hedgehog branch: scan the hogs of living teams
+function nearHog(
+  X: hwFloat,
+  Y: hwFloat,
+  o: { bound: hwFloat; rx2: number; ry2: number; width: hwFloat; exclude: TGear | null },
+): TGear | null {
+  for (let j = 0; j < vars.TeamsCount; j++) {
+    const team = vars.TeamsArray[j]
+    if (!team || team.TeamHealth <= 0) continue
+    for (let i = 0; i <= cMaxHHIndex; i++) {
+      const g = team.Hedgehogs[i]?.Gear
+      if (g && g !== o.exclude && isNearWrapped(X, Y, g, o.bound, o.rx2, o.ry2, o.width)) return g
+    }
+  }
+  return null
+}
+
+// uGearsUtils.pas:1070
+function CheckGearNearImpl(
+  Kind: TGearType,
+  X: hwFloat,
+  Y: hwFloat,
+  rX: number,
+  rY: number,
+  exclude: TGear | null,
+): TGear | null {
+  const bound = hwMul(_1_5, int2hwFloat(Math.max(rX, rY)))
+  const rx2 = rX * rX
+  const ry2 = rY * rY
+  const width = int2hwFloat(landState.rightX - landState.leftX)
+  if (Kind === TGearType.gtHedgehog) {
+    return nearHog(X, Y, { bound, rx2, ry2, width, exclude })
+  }
+  for (let t = vars.GearsList; t !== null; t = t.NextGear) {
+    if (t !== exclude && t.Kind === Kind && isNearWrapped(X, Y, t, bound, rx2, ry2, width)) return t
+  }
+  return null
+}
+
+// uGearsUtils.pas:1148 / 1153
+export function CheckGearNear(Gear: TGear, Kind: TGearType, rX: number, rY: number): TGear | null {
+  return CheckGearNearImpl(Kind, Gear.X, Gear.Y, rX, rY, Gear)
+}
+
+// uGearsUtils.pas:1148
+export function CheckGearNearXY(
+  Kind: TGearType,
+  X: hwFloat,
+  Y: hwFloat,
+  rX: number,
+  rY: number,
+): TGear | null {
+  return CheckGearNearImpl(Kind, X, Y, rX, rY, null)
+}
+
+// uGearsUtils.pas:1158
+export function CheckCollision(Gear: TGear): void {
+  if (
+    TestCollisionXwithGear(Gear, hwSign(Gear.dX)) !== 0 ||
+    TestCollisionYwithGear(Gear, hwSign(Gear.dY)) !== 0
+  )
+    Gear.State |= gstCollision
+  else Gear.State &= ~gstCollision
+}
+
+// uGearsUtils.pas:1167
+export function CheckCollisionWithLand(Gear: TGear): void {
+  if (TestCollisionX(Gear, hwSign(Gear.dX)) !== 0 || TestCollisionY(Gear, hwSign(Gear.dY)) !== 0)
+    Gear.State |= gstCollision
+  else Gear.State &= ~gstCollision
+}
+
+const steps = [_1, _2, _3, _4, _5, _6]
+
+// uGearsUtils.pas:1176 climb up to 6 px, step 1 px sideways, then fall up to 6 px
+export function MakeHedgehogsStep(Gear: TGear): boolean {
+  const dir = hwSign(Gear.dX)
+  let lifted = 0
+  while (
+    lifted < 6 &&
+    TestCollisionXwithGear(Gear, dir) !== 0 &&
+    TestCollisionYwithGear(Gear, -1) === 0
+  ) {
+    Gear.Y = hwSub(Gear.Y, _1)
+    lifted++
+  }
+  // Pascal nesting: at 6 px only an X collision undoes the lift; below 6 a blocked ceiling does
+  if (lifted === 6) {
+    if (TestCollisionXwithGear(Gear, dir) !== 0) Gear.Y = hwAdd(Gear.Y, _6)
+  } else if (lifted > 0 && TestCollisionXwithGear(Gear, dir) !== 0) {
+    Gear.Y = hwAdd(Gear.Y, steps[lifted - 1] as hwFloat)
+  }
+  let result = false
+  if (TestCollisionXwithGear(Gear, dir) === 0) {
+    Gear.X = hwAdd(Gear.X, SignAs(_1, Gear.dX))
+    result = true
+  }
+  for (let fell = 0; fell < 6; fell++) {
+    if (TestCollisionYwithGear(Gear, 1) !== 0) return result
+    Gear.Y = hwAdd(Gear.Y, _1)
+  }
+  if (TestCollisionYwithGear(Gear, 1) === 0) {
+    Gear.Y = hwSub(Gear.Y, _6)
+    Gear.dY = _0
+    Gear.State |= gstMoving
+  }
+  return result
+}
+
+// uGearsUtils.pas:1520
+export function CountGears(Kind: TGearType): number {
+  let count = 0
+  for (let t = vars.GearsList; t !== null; t = t.NextGear) if (t.Kind === Kind) count++
+  return count
+}
+
+// uGearsUtils.pas:1535
+export function SetAllToActive(): void {
+  vars.AllInactive = false
+  for (let t = vars.GearsList; t !== null; t = t.NextGear) t.Active = true
+}
+
+// uGearsUtils.pas:1553
+export function SetAllHHToActive(Ice = true): void {
+  vars.AllInactive = false
+  for (let t = vars.GearsList; t !== null; t = t.NextGear) {
+    if (t.Kind === TGearType.gtHedgehog || t.Kind === TGearType.gtExplosives) {
+      if (t.Kind === TGearType.gtHedgehog && Ice) CheckIce(t)
+      t.Active = true
+    }
+  }
+}
+
+// uGearsHedgehog.pas:1530
+export function CheckIce(Gear: TGear): void {
+  if (
+    (Gear.Message & (gmAllStoppable | gmLJump | gmHJump)) === 0 &&
+    (Gear.State & (gstHHJumping | gstHHHJump | gstAttacking | gstAnimation)) === 0 &&
+    (Gear.Hedgehog === null ||
+      Gear.Hedgehog.Effects[THogEffect.heFrozen] === 0 ||
+      Gear.Hedgehog.Effects[THogEffect.heFrozen] > 255) &&
+    !Gear.dY.isNegative &&
+    vars.TurnClockActive &&
+    (TestCollisionYwithGear(Gear, 1) & lfIce) !== 0
+  ) {
+    const slope = CalcSlopeBelowGear(Gear)
+    // QWordValue > 730144440: magnitude only
+    if (slope.Round > 0 || slope.Frac > 730_144_440) {
+      Gear.dX = hwAdd(Gear.dX, hwMul(hwMul(slope, vars.cGravity), _256))
+      Gear.State |= gstMoving
+    }
+  }
+}
+
+// uGearsUtils.pas:1793
+export function WorldWrap(Gear: TGear): boolean {
+  const s = landState
+  if (s.WorldEdge === TWorldEdge.weNone) return false
+  const x = hwRound(Gear.X)
+  if (x >= s.leftX && x <= s.rightX) return false
+  if (s.WorldEdge === TWorldEdge.weWrap) {
+    const w = int2hwFloat(s.rightX - s.leftX)
+    Gear.X = x < s.leftX ? hwAdd(Gear.X, w) : hwSub(Gear.X, w)
+    vars.LeftImpactTimer = 150
+    vars.RightImpactTimer = 150
+    return true
+  }
+  if (s.WorldEdge !== TWorldEdge.weBounce) return true
+  return bounceEdge(Gear)
+}
+
+// uGearsUtils.pas:1812 bounce off the left or right edge
+function bounceSide(Gear: TGear, left: boolean): void {
+  const s = landState
+  if (left) {
+    vars.LeftImpactTimer = 333
+    if ((Gear.State & gstInBounceEdge) === 0) Gear.X = int2hwFloat(s.leftX + Gear.Radius)
+  } else {
+    vars.RightImpactTimer = 333
+    if ((Gear.State & gstInBounceEdge) === 0) Gear.X = int2hwFloat(s.rightX - Gear.Radius)
+  }
+  Gear.dX = hw(!left, Gear.dX.Round, Gear.dX.Frac)
+}
+
+// uGearsUtils.pas:1812 weBounce part of WorldWrap
+function bounceEdge(Gear: TGear): boolean {
+  const s = landState
+  const x = hwRound(Gear.X)
+  const isHog = Gear.Kind === TGearType.gtHedgehog
+  const moving = !isZero(Gear.dX)
+  let bounced = false
+  if (x - Gear.Radius < s.leftX && ((hwSign(Gear.dX) === -1 && moving) || isHog)) {
+    bounceSide(Gear, true)
+    bounced = true
+  } else if (x + Gear.Radius > s.rightX && ((hwSign(Gear.dX) === 1 && moving) || isHog)) {
+    bounceSide(Gear, false)
+    bounced = true
+  }
+  const nx = hwRound(Gear.X)
+  if (
+    (Gear.State & gstInBounceEdge) !== 0 &&
+    nx - Gear.Radius >= s.leftX &&
+    nx + Gear.Radius <= s.rightX
+  )
+    Gear.State &= ~gstInBounceEdge
+  if (bounced && hwGt(hwAbs(Gear.dX), _0_001)) AddBounceEffectForGear(Gear)
+  return bounced
+}
+
+// uGearsUtils.pas:1894 (bounce image is visual, only the sound is kept)
+export function AddBounceEffectForGear(_Gear: TGear): void {
+  PlaySound(TSound.sndMelonImpact)
+}

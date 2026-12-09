@@ -66,6 +66,7 @@ body {
   color: #ffcc00;
   font: inherit;
   font-size: 18px;
+  padding: 0 12px;
   cursor: pointer;
 }
 
@@ -176,10 +177,6 @@ body {
 .menu select:focus-visible,
 .menu input:focus-visible {
   outline: 2px solid #fff;
-}
-
-.menu button {
-  padding: 0 12px;
 }
 
 .menu .primary {

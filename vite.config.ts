@@ -25,8 +25,19 @@ const listDir = (dir: string, suffix = ""): string[] =>
     .filter((n) => !n.endsWith("@2x"))
     .sort((a, b) => a.localeCompare(b))
 
-function dataIndex(): Record<string, string[]> {
+// MapModel.cpp: static maps have a map.cfg (line 1 = theme) and no map.lua (missions)
+function staticMaps(): { name: string; theme: string; hogs: number }[] {
+  return listDir("Maps").flatMap((name) => {
+    const dir = join(DATA_DIR, "Maps", name)
+    if (existsSync(join(dir, "map.lua")) || !existsSync(join(dir, "map.cfg"))) return []
+    const [theme = "", hogs = ""] = readFileSync(join(dir, "map.cfg"), "utf8").split("\n")
+    return [{ name, theme: theme.trim(), hogs: Number.parseInt(hogs, 10) || 18 }]
+  })
+}
+
+function dataIndex(): Record<string, unknown> {
   return {
+    maps: staticMaps(),
     hats: listDir("Graphics/Hats", ".png"),
     graves: listDir("Graphics/Graves", ".png"),
     // QTfrontend/model: forts by their left image, bot flags "cpu*" hidden, hidden themes skipped

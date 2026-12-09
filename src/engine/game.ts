@@ -1,0 +1,71 @@
+// Headless game driver: engine config lines (Qt frontend IPC format, see data/gameConfig.ts) →
+// game start (hwengine.pas DoTimer gsStart) → 1 ms ticks (uGame.pas DoGameTick).
+import { AssignStores, DisableSomeWeapons, initAmmos } from "./ammos.ts"
+import { initCollisions } from "./collisions.ts"
+import { initCommands, ParseCommand } from "./commands.ts"
+import { cMaxHHIndex } from "./consts.ts"
+import type { TTeam } from "./gears/gear.ts"
+import { resetHedgehogState } from "./gears/hedgehog.ts"
+import { resetGCounter } from "./gears/list.ts"
+import { AddMiscGears, AssignHHCoords, initGears, ProcessGears } from "./gears/process.ts"
+import { landState } from "./land/land.ts"
+import { GetRandom, SetRandomSeed } from "./random.ts"
+import { initStats } from "./stats.ts"
+import { InitTeams, initTeams, RecountAllTeamsHealth, teamsState } from "./teams.ts"
+import { TGameState, TGameType } from "./types.ts"
+import { initVariables, vars } from "./variables.ts"
+
+// all engine unit initModule calls (hwengine.pas initEverything), keeps the land as generated
+export function initEngine(): void {
+  const gameFlags = landState.GameFlags
+  initVariables()
+  initCollisions()
+  initAmmos()
+  initStats()
+  initTeams()
+  initGears()
+  initCommands()
+  resetGCounter()
+  resetHedgehogState()
+  landState.GameFlags = gameFlags
+}
+
+// uIO.pas ParseIPCCommand subset: "T<type>" game type, "e<cmd>" engine command
+export function applyConfig(lines: readonly string[]): void {
+  for (const line of lines) {
+    if (line.startsWith("TL")) vars.GameType = TGameType.gmtLocal
+    else if (line.startsWith("e")) ParseCommand(line.slice(1))
+  }
+  InitTeams()
+  AssignStores()
+}
+
+// uGears.pas:1114
+function RandomizeHHAnim(): void {
+  for (const clan of vars.SpawnClansArray.slice(0, vars.ClansCount)) {
+    for (const team of clan.Teams.slice(0, clan.TeamsNumber) as TTeam[]) {
+      for (let i = 0; i <= cMaxHHIndex; i++) {
+        const g = team.Hedgehogs[i]?.Gear
+        if (g) g.Pos = GetRandom(19)
+      }
+    }
+  }
+}
+
+// hwengine.pas:86 gsStart, after GenMap filled landState
+export function startGame(): void {
+  if (landState.hasBorder) DisableSomeWeapons()
+  SetRandomSeed(vars.cSeed, false)
+  AssignHHCoords()
+  AddMiscGears()
+  RandomizeHHAnim()
+  for (let t = 0; t < vars.TeamsCount; t++)
+    teamsState.MaxTeamHealth = (vars.TeamsArray[t] as TTeam).TeamHealth
+  RecountAllTeamsHealth()
+  vars.GameState = TGameState.gsGame
+}
+
+// uGame.pas:117 one engine tick (bots arrive with the AI in Phase 7)
+export function tick(): void {
+  if (vars.GameState === TGameState.gsGame) ProcessGears()
+}

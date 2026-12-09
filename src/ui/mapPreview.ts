@@ -2,9 +2,8 @@
 // (hwengine.pas GenLandPreview) and draws it into a 256×128 canvas.
 
 import type { MapSettings } from "../data/gameConfig.ts"
-import { GenTemplated, SelectTemplate } from "../engine/land/genTemplated.ts"
+import { GenPreview } from "../engine/land/genMap.ts"
 import { landState } from "../engine/land/land.ts"
-import { EdgeTemplates } from "../engine/land/templates.ts"
 import { SetRandomSeed } from "../engine/random.ts"
 import { TMapGen, TWorldEdge } from "../engine/types.ts"
 
@@ -49,14 +48,19 @@ function countLand(x0: number, y0: number, w: number, h: number): number {
   return t
 }
 
-// Same globals as the game generation (render/templateMap.ts); only template maps exist so far.
+// Same globals as the game generation (render/landLoader.ts applySetup), uLand.GenPreviewAlpha.
 export function genPreview(map: MapSettings): Uint8Array {
-  SetRandomSeed(map.seed, false)
-  landState.cMapGen = map.mapgen
-  landState.cTemplateFilter = map.templateFilter
-  landState.cFeatureSize = map.featureSize
-  landState.WorldEdge = TWorldEdge.weNone
-  GenTemplated(EdgeTemplates[SelectTemplate()] as (typeof EdgeTemplates)[number])
+  SetRandomSeed(map.seed, true)
+  const s = landState
+  s.cMapGen = map.mapgen
+  s.cTemplateFilter =
+    map.mapgen === TMapGen.mgMaze || map.mapgen === TMapGen.mgPerlin
+      ? map.mazeSize
+      : map.templateFilter
+  s.cFeatureSize = map.featureSize
+  s.WorldEdge = TWorldEdge.weNone
+  s.GameFlags = 0
+  GenPreview()
   return previewAlpha()
 }
 

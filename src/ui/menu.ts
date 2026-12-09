@@ -6,7 +6,7 @@ import { showSettings } from "./settings.ts"
 import { showSetup } from "./setup.ts"
 import { loadState } from "./state.ts"
 
-export function showMainMenu(onStart: (setup: GameSetup) => void): void {
+export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void {
   const menu = (): void =>
     show(
       el(
@@ -15,8 +15,11 @@ export function showMainMenu(onStart: (setup: GameSetup) => void): void {
         el("h1", {}, "Hedgewars"),
         button("Local game", () =>
           showSetup(menu, (setup) => {
-            clearUi()
-            onStart(setup)
+            show(el("p", { class: "menu", role: "status" }, "Generating map…"))
+            onStart(setup).then(clearUi, (e: unknown) => {
+              show(el("p", { class: "menu", role: "alert" }, `Map failed: ${String(e)}`))
+              setTimeout(menu, 3000)
+            })
           }),
         ),
         button("Settings", () => showSettings(menu)),

@@ -2,11 +2,21 @@ import type { GameObjects, Scene, Textures } from "phaser"
 
 // What the view needs from a generated map (engine land module + DrawExplosion).
 export interface LandSource {
-  width: number
+  width: number // Land size in world pixels
   height: number
-  pixels: Uint32Array // RGBA bytes, see LandView
+  pixels: Uint32Array // RGBA bytes, see LandView; (width/pixelScale) × (height/pixelScale)
+  pixelScale: 1 | 2 // 2 = rqBlurryLand half-res LandPixels
   // Destroys terrain at world (x, y); returns the changed rect for re-upload.
   explode(x: number, y: number, radius: number): { x: number; y: number; w: number; h: number }
+  // theme.cfg colors as 0xRRGGBB, water opacity 0..1 (uVariables SkyColor, WaterColorArray)
+  sky: number
+  waterTop: number
+  waterBottom: number
+  waterOpacity: number
+  waterLine: number // cWaterLine
+  leftX: number
+  rightX: number
+  worldEdge: boolean // draw world edge lines at leftX/rightX (WorldEdge <> weNone, no border)
 }
 
 // Pixel format: one Uint32 per pixel, bytes R,G,B,A in memory (little endian value 0xAABBGGRR),
@@ -29,12 +39,17 @@ export class LandView {
   private readonly cols: number
   private readonly scratch = new Uint32Array(TILE * TILE)
 
-  constructor(
-    scene: Scene,
-    private readonly width: number,
-    private readonly height: number,
-    private readonly pixels: Uint32Array,
-  ) {
+  private readonly width: number
+  private readonly height: number
+  private readonly pixels: Uint32Array
+  private readonly scale: number
+
+  constructor(scene: Scene, land: Pick<LandSource, "width" | "height" | "pixels" | "pixelScale">) {
+    this.scale = land.pixelScale
+    this.width = land.width / this.scale
+    this.height = land.height / this.scale
+    this.pixels = land.pixels
+    const { width, height, pixels } = this
     if (pixels.length !== width * height) throw new Error("LandView: pixel buffer size mismatch")
     this.cols = Math.ceil(width / TILE)
     for (let y = 0; y < height; y += TILE) {
@@ -45,14 +60,22 @@ export class LandView {
         if (scene.textures.exists(key)) scene.textures.remove(key)
         const tex = scene.textures.createCanvas(key, w, h)
         if (!tex) throw new Error(`LandView: cannot create texture ${key}`)
-        const img = scene.add.image(x, y, key).setOrigin(0, 0)
+        const img = scene.add
+          .image(x * this.scale, y * this.scale, key)
+          .setOrigin(0, 0)
+          .setScale(this.scale)
         this.tiles.push({ tex, img, x, y, w, h, dirty: true })
       }
     }
     this.flush()
   }
 
-  markDirty(x: number, y: number, w: number, h: number): void {
+  // rect in world (Land) coordinates
+  markDirty(wx: number, wy: number, ww: number, wh: number): void {
+    const x = Math.floor(wx / this.scale)
+    const y = Math.floor(wy / this.scale)
+    const w = Math.ceil(ww / this.scale) + 1
+    const h = Math.ceil(wh / this.scale) + 1
     const x0 = Math.max(0, Math.floor(x / TILE))
     const y0 = Math.max(0, Math.floor(y / TILE))
     const x1 = Math.min(this.cols - 1, Math.floor((x + w - 1) / TILE))

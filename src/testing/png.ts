@@ -73,11 +73,12 @@ interface PngHeader {
   height: number
   channels: number
   idat: Buffer[]
+  trns: [number, number, number] | null // RGB images: the transparent color (tRNS)
 }
 
 function readChunks(buf: Buffer): PngHeader {
   if (!buf.subarray(0, 8).equals(SIG)) throw new Error("PNG: bad signature")
-  const h: PngHeader = { width: 0, height: 0, channels: 0, idat: [] }
+  const h: PngHeader = { width: 0, height: 0, channels: 0, idat: [], trns: null }
   for (let pos = 8; pos < buf.length; ) {
     const len = buf.readUInt32BE(pos)
     const type = buf.toString("ascii", pos + 4, pos + 8)
@@ -91,6 +92,8 @@ function readChunks(buf: Buffer): PngHeader {
         throw new Error(`PNG: unsupported depth ${depth} color ${color} interlace ${interlace}`)
       }
     } else if (type === "IDAT") h.idat.push(body)
+    else if (type === "tRNS" && h.channels === 3 && len >= 6)
+      h.trns = [body.readUInt16BE(0), body.readUInt16BE(2), body.readUInt16BE(4)]
     pos += 12 + len
   }
   return h
@@ -98,7 +101,9 @@ function readChunks(buf: Buffer): PngHeader {
 
 // shortcut: only 8-bit RGB/RGBA non-interlaced (what the game data and encodePng use); add palette/gray when needed.
 export function decodePng(buf: Buffer): RgbaImage {
-  const { width, height, channels, idat } = readChunks(buf)
+  const { width, height, channels, idat, trns } = readChunks(buf)
+  const rgbAlpha = (p: Uint8Array): number =>
+    trns !== null && p[0] === trns[0] && p[1] === trns[1] && p[2] === trns[2] ? 0 : 255
   const raw = inflateSync(Buffer.concat(idat))
   const stride = width * channels
   const data = new Uint8Array(width * height * 4)
@@ -109,8 +114,9 @@ export function decodePng(buf: Buffer): RgbaImage {
     unfilter(raw[off] ?? 0, cur, prev, channels)
     for (let x = 0; x < width; x++) {
       const d = (y * width + x) * 4
-      data.set(cur.subarray(x * channels, x * channels + 3), d)
-      data[d + 3] = channels === 4 ? (cur[x * channels + 3] ?? 0) : 255
+      const rgb = cur.subarray(x * channels, x * channels + 3)
+      data.set(rgb, d)
+      data[d + 3] = channels === 4 ? (cur[x * channels + 3] ?? 0) : rgbAlpha(rgb)
     }
     prev = cur
   }

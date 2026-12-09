@@ -19,15 +19,19 @@ const keysOf = (binds: Binds, action: Action): string =>
     .filter((k) => binds[k] === action)
     .join(", ") || "—"
 
+// at most one key capture at a time: removes the pending capture listener
+let stopCapture = (): void => undefined
+
 function bindRow(action: Action, redraw: () => void): HTMLElement {
   const keys = button(
     keysOf(state.settings.binds, action),
     () => {
+      stopCapture()
       keys.textContent = "Press a key (Esc cancels)"
       const onKey = (e: KeyboardEvent): void => {
         e.preventDefault()
         e.stopPropagation()
-        removeEventListener("keydown", onKey, true)
+        stopCapture()
         if (e.code !== "Escape") {
           state.settings.binds = rebind(state.settings.binds, action, e.code)
           void saveSettings()
@@ -35,6 +39,10 @@ function bindRow(action: Action, redraw: () => void): HTMLElement {
         redraw()
       }
       addEventListener("keydown", onKey, true)
+      stopCapture = () => {
+        removeEventListener("keydown", onKey, true)
+        stopCapture = () => undefined
+      }
     },
     { "aria-label": `Key for ${action}` },
   )
@@ -95,13 +103,17 @@ export function showSettings(onBack: () => void): void {
           el("legend", {}, "Keys"),
           ...actions.map((a) => bindRow(a, again)),
           button("Reset keys", () => {
+            stopCapture()
             s.binds = defaultBinds
             changed()
             again()
           }),
         ),
       ),
-      button("Back", onBack),
+      button("Back", () => {
+        stopCapture()
+        onBack()
+      }),
     ),
   )
 }

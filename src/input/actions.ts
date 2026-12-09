@@ -65,17 +65,48 @@ export function createActionInput(binds: Binds, emit: ActionListener) {
   }
 }
 
-// Browser keyboard source; returns detach function.
+// Browser keyboard source; returns detach function. Losing focus (blur, tab switch) releases
+// every held key, since the matching keyup never arrives.
 export function attachKeyboard(target: EventTarget, onKey: (code: string, down: boolean) => void) {
+  const pressed = new Set<string>()
   const handler = (e: Event): void => {
     const k = e as KeyboardEvent
     if (k.repeat) return
-    onKey(k.code, k.type === "keydown")
+    const down = k.type === "keydown"
+    if (down) pressed.add(k.code)
+    else pressed.delete(k.code)
+    onKey(k.code, down)
+  }
+  const releaseAll = (): void => {
+    for (const code of [...pressed]) {
+      pressed.delete(code)
+      onKey(code, false)
+    }
   }
   target.addEventListener("keydown", handler)
   target.addEventListener("keyup", handler)
+  target.addEventListener("blur", releaseAll)
   return (): void => {
     target.removeEventListener("keydown", handler)
     target.removeEventListener("keyup", handler)
+    target.removeEventListener("blur", releaseAll)
   }
+}
+
+const heldActions = new Set<Action>(["left", "right", "up", "down", "precise", "attack"])
+const pressActions: Partial<Record<Action, string>> = {
+  jump: "ljump",
+  backjump: "hjump",
+  switch: "switch",
+}
+
+// Action → engine command (QTfrontend binds.cpp: "+left"/"-left", "ljump", "slot 1", "timer 3").
+// null: no engine command (view-only action, or key release of a one-shot command).
+export function actionCommand(action: Action, down: boolean): string | null {
+  if (heldActions.has(action)) return `${down ? "+" : "-"}${action}`
+  if (!down) return null
+  // slot 10 is "slot :" (chSlot: char code - 49)
+  if (action.startsWith("slot")) return `slot ${String.fromCodePoint(48 + Number(action.slice(4)))}`
+  if (action.startsWith("timer")) return `timer ${action.slice(5)}`
+  return pressActions[action] ?? null
 }
