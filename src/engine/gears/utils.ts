@@ -3,6 +3,7 @@
 import {
   CalcSlopeBelowGear,
   CheckAllGearsLineCollision,
+  CheckCacheCollision,
   CheckCoordInWater,
   CheckGearsCollision,
   DeleteCI,
@@ -237,10 +238,22 @@ function explodeAllGears(
 
 // uGearsUtils.pas:90 (visual tint and gfx are the view's job)
 // uGearsUtils.pas:100
-// shortcut: bubbles under water, vgtBigExplosion (Radius > 50) and Tint not ported, add with the visual gear set
+// shortcut: vgtBigExplosion (Radius > 50) and Tint not ported
 function addExplosionGfx(X: number, Y: number, Radius: number, Mask: number): void {
-  if ((Mask & EXPLNoGfx) !== 0 || CheckCoordInWater(X, Y - Radius)) return
-  if (Radius > 10) AddVisualGear(X, Y, TVisualGearType.vgtExplosion)
+  if ((Mask & EXPLNoGfx) !== 0) return
+  if (CheckCoordInWater(X, Y - Radius)) {
+    const cnt = 2 * Radius
+    for (let i = Math.trunc((Radius * Radius) / 4); i >= 0; i--) {
+      const bubble = AddVisualGear(
+        X - Radius + visualRandom(cnt),
+        Y - Radius + visualRandom(cnt),
+        TVisualGearType.vgtBubble,
+      )
+      if (bubble) bubble.dY = 0.1 + visualRandom(20) / 10
+    }
+  } else if (Radius > 10) {
+    AddVisualGear(X, Y, TVisualGearType.vgtExplosion)
+  }
 }
 
 export function doMakeExplosion(
@@ -410,7 +423,7 @@ export function CalcRotationDirAngle(Gear: TGear): void {
 }
 
 // uGearsUtils.pas:497 splash sound only (droplets are visual)
-function AddSplashForGear(Gear: TGear, justSkipping: boolean): void {
+export function AddSplashForGear(Gear: TGear, justSkipping: boolean): void {
   if (justSkipping) {
     PlaySound(TSound.sndSkip)
     return
@@ -967,6 +980,29 @@ export function CheckIce(Gear: TGear): void {
   }
 }
 
+// uGearsUtils.pas:1919
+export function IsHogFacingLeft(Gear: TGear): boolean {
+  const sign = Gear.dX.isNegative ? -1 : 1
+  const cag = vars.CurAmmoGear
+  if (cag !== null && cag.Kind === TGearType.gtParachute) return cag.Tag === -1
+  if ((Gear.State & gstHHHJump) !== 0 && Gear.Hedgehog?.Effects[THogEffect.heArtillery] === 0)
+    return sign > 0
+  return sign < 0
+}
+
+// uUtils.pas:628
+export function CalcWorldWrap(X: number, radius: number): number {
+  const s = landState
+  if (s.WorldEdge === TWorldEdge.weWrap) {
+    if (X < s.leftX) return X + (s.rightX - s.leftX)
+    if (X > s.rightX) return X - (s.rightX - s.leftX)
+  } else if (s.WorldEdge === TWorldEdge.weBounce) {
+    if (X + radius < s.leftX) return s.leftX + radius
+    if (X - radius > s.rightX) return s.rightX - radius
+  }
+  return X
+}
+
 // uGearsUtils.pas:1793
 export function WorldWrap(Gear: TGear): boolean {
   const s = landState
@@ -1180,6 +1216,11 @@ export function AmmoShoveLine(
     Power,
     CheckAllGearsLineCollision(Ammo, seg.oX, seg.oY, seg.tX, seg.tY),
   )
+}
+
+// uGearsUtils.pas:1514
+export function AmmoShoveCache(Ammo: TGear, Damage: number, Power: number): void {
+  AmmoShoveImpl(Ammo, Damage, Power, CheckCacheCollision(Ammo))
 }
 
 // uGearsUtils.pas:1508

@@ -1,4 +1,4 @@
-import { type GameObjects, type Input, Scene } from "phaser"
+import { type Input, Scene } from "phaser"
 import { engineConfig, type GameSetup } from "../../data/gameConfig.ts"
 import { defaultSchemes, defaultWeaponSets } from "../../data/presets.ts"
 import { sampleTeams } from "../../data/teams.ts"
@@ -8,8 +8,9 @@ import { onEngineEvent } from "../../engine/events.ts"
 import { hwRound } from "../../engine/fixed.ts"
 import { applyConfig, initEngine, startGame, tick } from "../../engine/game.ts"
 import { doMakeExplosion } from "../../engine/gears/utils.ts"
-import { landState } from "../../engine/land/land.ts"
 import { themeState } from "../../engine/land/theme.ts"
+import type { GameStats } from "../../engine/stats.ts"
+import { TGameState } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
 import { ProcessVisualGears } from "../../engine/visual/visualGears.ts"
 import {
@@ -18,7 +19,8 @@ import {
   createActionInput,
   defaultBinds,
 } from "../../input/actions.ts"
-import { addBackdrop, preloadBackdrop } from "../backdrop.ts"
+import { showStats } from "../../ui/stats.ts"
+import { Backdrop, preloadBackdrop } from "../backdrop.ts"
 import { GearView, preloadGearSprites } from "../gearView.ts"
 import { buildLand, type LandBuild } from "../landLoader.ts"
 import { LandView } from "../landView.ts"
@@ -43,10 +45,11 @@ export class Game extends Scene {
   private land: LandBuild | undefined
   private setup!: GameSetup
   private gears!: GearView
-  private water!: GameObjects.Graphics
+  private backdrop!: Backdrop
   private visuals!: VisualView
   private readonly runTicks = createTickRunner(tick)
   private readonly cleanup: (() => void)[] = []
+  private stats: GameStats | null = null
 
   constructor() {
     super("Game")
@@ -54,6 +57,7 @@ export class Game extends Scene {
 
   // setup: from the menu (engine config, see data/gameConfig.ts engineConfig); ?seed= for debugging
   init(data: { land?: LandBuild; setup?: GameSetup }): void {
+    this.stats = null
     const seed =
       data.setup?.map.seed ??
       new URLSearchParams(location.search).get("seed") ??
@@ -72,15 +76,15 @@ export class Game extends Scene {
   }
 
   preload(): void {
-    if (this.land) preloadBackdrop(this, this.land.theme)
-    preloadGearSprites(this)
+    if (this.land) preloadBackdrop(this, this.land)
+    preloadGearSprites(this, this.setup.map.theme)
     preloadVisualSprites(this, this.setup.map.theme)
   }
 
   create(): void {
     if (!this.land) return
     const { width, height } = this.land
-    this.water = addBackdrop(this, this.land)
+    this.backdrop = new Backdrop(this, this.land)
     this.view = new LandView(this, this.land)
     initEngine()
     applyConfig(engineConfig(this.setup))
@@ -94,6 +98,7 @@ export class Game extends Scene {
       () => this.scene.stop("Hud"),
       onEngineEvent((e) => {
         if (e.type === "landChanged") this.view.markDirty(e.rect.x, e.rect.y, e.rect.w, e.rect.h)
+        else if (e.type === "gameStats") this.stats = e.stats
       }),
     )
     this.setupCamera(width, height)
@@ -124,6 +129,11 @@ export class Game extends Scene {
     })
     // debug: click = explosion (engine-side, so gears get shoved and damaged)
     this.input.on("pointerup", (p: Input.Pointer) => {
+      // uTouch/QTfrontend binds: left click while choosing a target = "put" (world coordinates)
+      if (!(dragged || vars.bShowAmmoMenu || p.rightButtonReleased()) && vars.isCursorVisible) {
+        ParseCommand(`put ${Math.round(p.worldX)} ${Math.round(p.worldY)}`)
+        return
+      }
       // dev builds only: players must not blow up the map by clicking
       if (import.meta.env.DEV && !(dragged || vars.bShowAmmoMenu || p.rightButtonReleased()))
         doMakeExplosion(
@@ -137,6 +147,14 @@ export class Game extends Scene {
     this.input.on("wheel", (_p: Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       cam.setZoom(Math.min(2, Math.max(0.1, cam.zoom * (dy > 0 ? 0.9 : 1.1))))
     })
+  }
+
+  // hwengine.pas gsExit: the frontend shows the stats page, then returns to the menu
+  private endGame(): void {
+    const stats = this.stats
+    this.stats = null
+    if (!stats) return
+    showStats(stats, () => this.scene.start("Boot"))
   }
 
   private setupInput(): void {
@@ -153,14 +171,17 @@ export class Game extends Scene {
     this.cleanup.push(attachKeyboard(window, onAction))
   }
 
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
     if (!this.land) return
+    if (vars.GameState === TGameState.gsExit) {
+      this.endGame()
+      return
+    }
     this.runTicks(delta)
     this.view.flush()
     ProcessVisualGears(Math.round(delta))
     this.gears.update()
     this.visuals.update()
-    this.water.y = landState.cWaterLine - this.land.waterLine
     const f = vars.FollowGear
     if (f) {
       const cam = this.cameras.main
@@ -169,5 +190,7 @@ export class Game extends Scene {
         cam.midPoint.y + (hwRound(f.Y) - cam.midPoint.y) * 0.1,
       )
     }
+    // after the camera moved: layers follow the scroll of this frame
+    this.backdrop.update(time)
   }
 }

@@ -8,6 +8,7 @@ import {
   ammoprop_DoesntStopTimerWhileAttacking,
   ammoprop_DoesntStopTimerWhileAttackingInInfAttackMode,
   ammoprop_NeedTarget,
+  cBorderWidth,
   gfDivideTeams,
   gfInfAttack,
   gfInvulnerable,
@@ -28,6 +29,7 @@ import {
   gstHHDriven,
   gstInvisible,
   gsttmpFlag,
+  lfBasic,
   posCaseHealth,
 } from "../consts.ts"
 import { emit, PlaySound } from "../events.ts"
@@ -44,10 +46,11 @@ import {
   int2hwFloat,
 } from "../fixed.ts"
 import { _0, _0_000004, _1, _90, _360 } from "../fixedConsts.ts"
-import { DrawExplosion, SweepDirty } from "../land/graphics.ts"
+import { CheckLandValue, DrawExplosion, SweepDirty } from "../land/graphics.ts"
 import { landState } from "../land/land.ts"
+import { ForcePlaceOnLand, spriteFrameSize } from "../land/placement.ts"
 import { AddRandomness, GetRandom, GetRandomf } from "../random.ts"
-import { statsState, TurnStats, TurnStatsReset } from "../stats.ts"
+import { statsState, TurnReaction, TurnStats, TurnStatsReset } from "../stats.ts"
 import { AfterSwitchHedgehog, CheckForWin, RecountTeamHealth, SwitchHedgehog } from "../teams.ts"
 import {
   TAmmoType,
@@ -56,16 +59,28 @@ import {
   THogEffect,
   TMapGen,
   TSound,
+  TSprite,
   TWorldEdge,
 } from "../types.ts"
 import { vars } from "../variables.ts"
+import { doStepAddAmmo, SpawnBoxOfSmth } from "./crates.ts"
 import type { TClan, TGear, THedgehog, TTeam } from "./gear.ts"
+import { doStepAirAttack, doStepAirBomb } from "./handlers/airstrikes.ts"
 import { doStepGrave } from "./handlers/falling.ts"
 import { doStepFlame } from "./handlers/fire.ts"
 import { doStepDEagleShot, doStepShotgunShot } from "./handlers/guns.ts"
+import { doStepFirePunch, doStepShover } from "./handlers/melee.ts"
 import { doStepCase, doStepMine } from "./handlers/mines.ts"
 import { doStepActionTimer, doStepGenericFaller, doStepWaterUp } from "./handlers/misc.ts"
-import { doStepBomb, doStepCluster, doStepMortar, doStepShell } from "./handlers/projectiles.ts"
+import {
+  doStepBomb,
+  doStepCluster,
+  doStepDynamite,
+  doStepMortar,
+  doStepShell,
+} from "./handlers/projectiles.ts"
+import { doStepRope } from "./handlers/rope.ts"
+import { doStepGirder, doStepParachute, doStepSwitcher, doStepTeleport } from "./handlers/tools.ts"
 import { doStepHedgehog } from "./hedgehog.ts"
 import {
   AddGear,
@@ -132,6 +147,7 @@ export function initGears(): void {
   doStepHandlers.length = 0
   doStepHandlers[TGearType.gtHedgehog] = doStepHedgehog
   doStepHandlers[TGearType.gtMine] = doStepMine
+  doStepHandlers[TGearType.gtDynamite] = doStepDynamite
   doStepHandlers[TGearType.gtCase] = doStepCase
   doStepHandlers[TGearType.gtExplosives] = doStepCase
   doStepHandlers[TGearType.gtGrave] = doStepGrave
@@ -148,6 +164,16 @@ export function initGears(): void {
   doStepHandlers[TGearType.gtCluster] = doStepCluster
   doStepHandlers[TGearType.gtMortar] = doStepMortar
   doStepHandlers[TGearType.gtFlame] = doStepFlame
+  doStepHandlers[TGearType.gtFirePunch] = doStepFirePunch
+  doStepHandlers[TGearType.gtShover] = doStepShover
+  doStepHandlers[TGearType.gtParachute] = doStepParachute
+  doStepHandlers[TGearType.gtRope] = doStepRope
+  doStepHandlers[TGearType.gtGirder] = doStepGirder
+  doStepHandlers[TGearType.gtTeleport] = doStepTeleport
+  doStepHandlers[TGearType.gtAirAttack] = doStepAirAttack
+  doStepHandlers[TGearType.gtAirBomb] = doStepAirBomb
+  doStepHandlers[TGearType.gtAddAmmo] = doStepAddAmmo
+  doStepHandlers[TGearType.gtSwitcher] = doStepSwitcher
   vars.CurAmmoGear = null
   vars.GearsList = null
   vars.KilledHHs = 0
@@ -359,8 +385,8 @@ function stepMachine(): void {
       p.step++
       break
     case TStep.stTurnReact:
-      // shortcut: TurnReaction taunts arrive with voices (Phase 5)
       if (notBetween()) {
+        TurnReaction()
         TurnStatsReset()
         p.delay = delayTurnReact
         p.step++
@@ -429,10 +455,10 @@ function stepMachineLate(): void {
       }
       break
     case TStep.stSpawn:
-      // shortcut: SpawnBoxOfSmth (crates) arrives in Phase 5
       if (vars.isInMultiShoot) {
         p.step += 2
       } else {
+        SpawnBoxOfSmth()
         p.delay = delayFinal
         p.step++
       }
@@ -648,12 +674,6 @@ function CalcWorldWrap(X: number, radius: number): number {
   return X
 }
 
-// uLandGraphics.pas:1312
-const CheckLandValue = (X: number, Y: number, LandFlag: number): boolean =>
-  (X & landState.LAND_WIDTH_MASK) !== 0 ||
-  (Y & landState.LAND_HEIGHT_MASK) !== 0 ||
-  ((landState.Land[Y * landState.LAND_WIDTH + X] as number) & LandFlag) === 0
-
 // is any hog inside the air mine's seek radius (Angle)?
 function airMineNearHog(Gear: TGear): boolean {
   for (let t = 0; t < vars.TeamsCount; t++) {
@@ -856,6 +876,21 @@ function forEachFlaggedHog(fn: (g: TGear) => void): void {
   }
 }
 
+// uGears.pas:1078 flower under a hog that got a hole carved (sprTargetBee), hog on top of it
+function placeFlower(g: TGear): void {
+  const s = landState
+  const { w, h } = spriteFrameSize(TSprite.sprTargetBee)
+  let x = hwRound(g.X) - Math.trunc(w / 2)
+  const y = Math.max(hwRound(g.Y) - Math.trunc(h / 2), s.topY)
+  x = s.hasBorder
+    ? Math.max(Math.min(x, s.rightX - w - cBorderWidth), s.leftX + cBorderWidth)
+    : Math.max(Math.min(x, s.rightX - w), s.leftX)
+  ForcePlaceOnLand(x, y, TSprite.sprTargetBee, { Frame: 0, LandFlags: lfBasic })
+  g.Y = int2hwFloat(hwRound(g.Y) - Math.trunc(h / 2) - g.Radius)
+  AddCI(g)
+  g.State &= ~gsttmpFlag
+}
+
 // uGears.pas:978
 export function AssignHHCoords(): void {
   if (gf(gfPlaceHog)) vars.PlacingHogs = true
@@ -867,12 +902,7 @@ export function AssignHHCoords(): void {
   forEachFlaggedHog((g) => {
     emit({ type: "landChanged", rect: DrawExplosion(hwRound(g.X), hwRound(g.Y), 50) })
   })
-  forEachFlaggedHog((g) => {
-    // shortcut: the flower sprite (ForcePlaceOnLand sprTargetBee 32x32) arrives with sprite placement in Phase 5
-    g.Y = int2hwFloat(hwRound(g.Y) - 16 - g.Radius)
-    AddCI(g)
-    g.State &= ~gsttmpFlag
-  })
+  forEachFlaggedHog(placeFlower)
   if (divide && !sectionDivide) SortHHsByClan()
 }
 

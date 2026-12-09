@@ -9,7 +9,11 @@ import {
   SetAmmoReinforcement,
 } from "./ammos.ts"
 import {
+  ammoprop_AttackInMove,
+  ammoprop_AttackingPut,
   ammoprop_NeedTarget,
+  ammoprop_NoTargetAfter,
+  ammoprop_NoWrapTarget,
   cMaxSlotIndex,
   gfInfAttack,
   gfPerHogAmmo,
@@ -28,17 +32,22 @@ import {
   gmWeapon,
   gstAttacked,
   gstAttacking,
+  gstChooseTarget,
   gstHHDriven,
+  gstMoving,
   MSGPARAM_INVALID,
+  NoPointX,
 } from "./consts.ts"
+import { PlaySound } from "./events.ts"
 import type { TGear } from "./gears/gear.ts"
 import { HHGetBouncinessMsg, HHGetTimerMsg } from "./gears/hedgehog.ts"
 import { processState } from "./gears/process.ts"
+import { CalcWorldWrap } from "./gears/utils.ts"
 import { landState } from "./land/land.ts"
 import { AddRandomness, SetRandomSeed } from "./random.ts"
 import { Skipped } from "./stats.ts"
 import { AddHH, AddTeam } from "./teams.ts"
-import { TAmmoType, type TMapGen, type TWorldEdge } from "./types.ts"
+import { TAmmoType, type TMapGen, TSound, TWorldEdge } from "./types.ts"
 import { vars } from "./variables.ts"
 
 type TCommandHandler = (s: string) => void
@@ -213,6 +222,33 @@ function chSetWeapon(s: string): void {
   g.MsgParam = code
 }
 
+// uIO.pas:501 doPut + uCommandHandlers.pas chPut. The view converts the mouse position to world
+// coordinates (Pascal: CursorPoint - WorldDx/Dy), so `put x y` carries them (IPC 'p' in Pascal).
+export function doPut(putX: number, putY: number): void {
+  const cur = vars.CurrentHedgehog
+  const g = cur?.Gear
+  vars.bShowFinger = false
+  if (!(cur && g) || vars.bShowAmmoMenu || (g.State & gstChooseTarget) === 0) return
+  const propz = vars.Ammoz[cur.CurAmmoType]?.Ammo.Propz ?? 0
+  const putNow = (propz & ammoprop_AttackInMove) !== 0 || (g.State & gstMoving) === 0
+  if (!putNow && (propz & ammoprop_AttackingPut) !== 0) {
+    PlaySound(TSound.sndDenied)
+    return
+  }
+  if ((propz & ammoprop_NoTargetAfter) !== 0) vars.isCursorVisible = false
+  const wrap = landState.WorldEdge !== TWorldEdge.weBounce && (propz & ammoprop_NoWrapTarget) === 0
+  vars.TargetPoint.X = wrap ? CalcWorldWrap(putX, 0) : putX
+  vars.TargetPoint.Y = putY
+  g.State &= ~gstChooseTarget
+  if ((propz & ammoprop_AttackingPut) !== 0) g.Message |= gmAttack & vars.InputMask
+  g.Message &= ~(gmHJump | gmLJump | gmLeft | gmRight | gmUp | gmDown)
+}
+
+function chPut(s: string): void {
+  const [x, y] = s.split(" ").map(Number)
+  doPut(x ?? NoPointX, y ?? 0)
+}
+
 // uGears.pas chSkip
 function chSkip(): void {
   Skipped()
@@ -310,6 +346,7 @@ export function initCommands(): void {
   RegisterVariable("timer", chTimer, false, true)
   RegisterVariable("timer_u", chTimerU, true)
   RegisterVariable("skip", chSkip, false)
+  RegisterVariable("put", chPut, false)
   RegisterVariable("ammomenu", chAmmoMenu, true)
   const setters: [string, (v: number) => void][] = [
     [

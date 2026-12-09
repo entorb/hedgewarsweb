@@ -14,6 +14,7 @@ import { initStats } from "./stats.ts"
 import { InitTeams, initTeams, RecountAllTeamsHealth, teamsState } from "./teams.ts"
 import { TGameState, TGameType } from "./types.ts"
 import { initVariables, vars } from "./variables.ts"
+import { addBackgroundVisuals } from "./visual/particles.ts"
 import { initVisualGears } from "./visual/visualGears.ts"
 
 // all engine unit initModule calls (hwengine.pas initEverything), keeps the land as generated
@@ -60,6 +61,7 @@ export function startGame(): void {
   SetRandomSeed(vars.cSeed, false)
   AssignHHCoords()
   AddMiscGears()
+  addBackgroundVisuals()
   RandomizeHHAnim()
   for (let t = 0; t < vars.TeamsCount; t++)
     teamsState.MaxTeamHealth = (vars.TeamsArray[t] as TTeam).TeamHealth

@@ -1,4 +1,5 @@
 import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import type { IncomingMessage, ServerResponse } from "node:http"
 import { extname, join, normalize, relative } from "node:path"
 import process from "node:process"
 import { defineConfig, type Plugin } from "vite"
@@ -54,6 +55,26 @@ function dataIndex(): Record<string, unknown> {
   }
 }
 
+// Serves /data/* from `root`; missing files get a 404 (not the SPA fallback index.html) so
+// the loader's AltPath retry fires like on the static production host.
+const dataMiddleware =
+  (root: string) =>
+  (req: IncomingMessage, res: ServerResponse, next: () => void): void => {
+    const rel = normalize(decodeURIComponent((req.url ?? "/").split("?")[0] ?? "/"))
+    const file = join(root, rel)
+    if (relative(root, file).startsWith("..") || DATA_EXCLUDE.test(rel.slice(1))) {
+      next()
+      return
+    }
+    if (!(existsSync(file) && statSync(file).isFile())) {
+      res.statusCode = 404
+      res.end()
+      return
+    }
+    res.setHeader("Content-Type", MIME[extname(file)] ?? "text/plain; charset=utf-8")
+    createReadStream(file).pipe(res)
+  }
+
 function originalData(): Plugin {
   return {
     name: "original-data",
@@ -69,16 +90,11 @@ function originalData(): Plugin {
       }
     },
     configureServer(server) {
-      server.middlewares.use("/data", (req, res, next) => {
-        const rel = normalize(decodeURIComponent((req.url ?? "/").split("?")[0] ?? "/"))
-        const file = join(DATA_DIR, rel)
-        if (relative(DATA_DIR, file).startsWith("..") || DATA_EXCLUDE.test(rel.slice(1))) {
-          return next()
-        }
-        if (!(existsSync(file) && statSync(file).isFile())) return next()
-        res.setHeader("Content-Type", MIME[extname(file)] ?? "text/plain; charset=utf-8")
-        createReadStream(file).pipe(res)
-      })
+      server.middlewares.use("/data", dataMiddleware(DATA_DIR))
+    },
+    // preview's SPA fallback would answer missing files with index.html (200) too
+    configurePreviewServer(server) {
+      server.middlewares.use("/data", dataMiddleware("dist/data"))
     },
     // writeBundle runs before vite-plugin-pwa generates the service worker (closeBundle)
     writeBundle(options) {

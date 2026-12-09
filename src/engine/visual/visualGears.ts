@@ -7,6 +7,18 @@ import type { TGear } from "../gears/gear.ts"
 import { landState } from "../land/land.ts"
 import { TVisualGearType } from "../types.ts"
 import { vars } from "../variables.ts"
+import {
+  doStepBubble,
+  doStepCloud,
+  doStepDust,
+  doStepFire,
+  doStepFlake,
+  doStepNoPlaceWarn,
+  doStepSteam,
+  doStepStraightShot,
+  initParticle,
+  layerParticle,
+} from "./particles.ts"
 
 // uVisualGearsList.pas:33
 export const cExplFrameTicks = 110
@@ -25,6 +37,11 @@ export interface TVisualGear {
   State: number
   Timer: number
   Scale: number
+  Angle: number
+  dAngle: number
+  tdX: number
+  tdY: number
+  Tag: number
   Tint: number
   Hedgehog: TGear["Hedgehog"] | null
   Layer: number
@@ -127,10 +144,20 @@ const handlers: Partial<Record<TVisualGearType, TVisualGear["doStep"]>> = {
   [TVisualGearType.vgtExplosion]: doStepExplosion,
   [TVisualGearType.vgtSmokeTrace]: doStepSmokeTrace,
   [TVisualGearType.vgtLineTrail]: doStepLineTrail,
+  [TVisualGearType.vgtSmokeWhite]: doStepSmoke,
+  [TVisualGearType.vgtFire]: doStepFire,
+  [TVisualGearType.vgtBubble]: doStepBubble,
+  [TVisualGearType.vgtSteam]: doStepSteam,
+  [TVisualGearType.vgtDust]: doStepDust,
+  [TVisualGearType.vgtNoPlaceWarn]: doStepNoPlaceWarn,
+  [TVisualGearType.vgtStraightShot]: doStepStraightShot,
+  [TVisualGearType.vgtCloud]: doStepCloud,
+  [TVisualGearType.vgtFlake]: doStepFlake,
 }
 
 // uVisualGearsList.pas:61 per-kind defaults
 function initKind(g: TVisualGear): void {
+  initParticle(g)
   if (g.Kind === TVisualGearType.vgtSmoke) {
     g.Scale = 1
     g.dX = 0.0002 * (visualRandom(45) + 10)
@@ -155,6 +182,13 @@ const layerOf: Partial<Record<TVisualGearType, number>> = {
   [TVisualGearType.vgtLineTrail]: 1,
   [TVisualGearType.vgtExplosion]: 2,
   [TVisualGearType.vgtHealthTag]: 3,
+  [TVisualGearType.vgtSmokeWhite]: 1,
+  [TVisualGearType.vgtDust]: 1,
+  [TVisualGearType.vgtFire]: 1,
+  [TVisualGearType.vgtBubble]: 1,
+  [TVisualGearType.vgtSteam]: 2,
+  [TVisualGearType.vgtNoPlaceWarn]: 6,
+  [TVisualGearType.vgtStraightShot]: 3,
 }
 
 const traceKinds = new Set([
@@ -186,12 +220,18 @@ export function AddVisualGear(
     State,
     Timer: 0,
     Scale: 1,
+    Angle: 0,
+    dAngle: 0,
+    tdX: 0,
+    tdY: 0,
+    Tag: 0,
     Tint: 0xff_ff_ff_ff,
     Hedgehog: null,
     Layer: layerOf[Kind] ?? 0,
     doStep,
   }
   initKind(gear)
+  layerParticle(gear)
   VisualGears.push(gear)
   return gear
 }

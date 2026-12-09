@@ -76,6 +76,7 @@ import { RecountTeamHealth } from "../teams.ts"
 import { TAmmoType, TGameType, TGearType, THogEffect, TSound, TWorldEdge } from "../types.ts"
 import { vars } from "../variables.ts"
 import { type TClan, TGear, type TGearStepProcedure, type THedgehog, type TTeam } from "./gear.ts"
+import { RopePoints } from "./handlers/rope.ts"
 import { spawnHealthTagForHH } from "./utils.ts"
 
 // uGearsList.pas:40 GearKindAmmoTypeMap (positional over TGearType)
@@ -450,7 +451,7 @@ const kindInit: Partial<Record<TGearType, (g: TGear, Y: number) => void>> = {
   [TGearType.gtRope]: (g) => {
     g.Radius = 3
     g.Friction = hwMulI(hwMul(_450, _0_01), vars.cRopePercent)
-    // shortcut: RopePoints.Count reset lives in the rope port (Phase 5)
+    RopePoints.Count = 0
     g.Tint = 0xd8_d8_d8_ff
     g.Tag = 0
     g.CollisionMask = lfNotCurHogCrate

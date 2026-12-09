@@ -2,6 +2,7 @@
 import type { TAmmo } from "./ammoz.ts"
 import type { TGear, THedgehog } from "./gears/gear.ts"
 import type { LandRect } from "./land/graphics.ts"
+import type { GameStats } from "./stats.ts"
 import type { TSound } from "./types.ts"
 
 export type EngineEvent =
@@ -10,6 +11,7 @@ export type EngineEvent =
   | { type: "turnStart"; hogUid: number }
   | { type: "caption"; text: string }
   | { type: "ammo"; hog: THedgehog; ammo: TAmmo }
+  | { type: "gameStats"; stats: GameStats }
 
 // one entry per registration: the same function registered twice is removed independently
 const listeners = new Set<{ fn: (e: EngineEvent) => void }>()

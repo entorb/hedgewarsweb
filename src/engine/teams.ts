@@ -32,11 +32,11 @@ import { emit, PlaySound } from "./events.ts"
 import { hwFloat2Float, hwMul, hwMulI, hwRound, int2hwFloat } from "./fixed.ts"
 import { _0, _0_375 } from "./fixedConsts.ts"
 import { TClan, type TGear, type THedgehog, TTeam } from "./gears/gear.ts"
-import { AddGear, doStepHandlers, InsertGearToList, RemoveGearFromList } from "./gears/list.ts"
+import { AddGear, InsertGearToList, RemoveGearFromList } from "./gears/list.ts"
 import { FindPlace } from "./gears/utils.ts"
 import { landState } from "./land/land.ts"
 import { GetRandomf, rndSign } from "./random.ts"
-import { statsState, TurnStats, TurnStatsReset } from "./stats.ts"
+import { SendStats, statsState, TurnStats, TurnStatsReset } from "./stats.ts"
 import { TAmmoType, TGearType, THogEffect, TSound } from "./types.ts"
 import { vars } from "./variables.ts"
 
@@ -86,28 +86,29 @@ export function CheckForWin(): boolean {
     TurnStatsReset()
   }
   if (!teamsState.TeamsGameOver) {
-    announceResult(ActiveAliveCount === 0 ? null : AliveClan)
+    const result = announceResult(ActiveAliveCount === 0 ? null : AliveClan)
     AddGear(0, 0, TGearType.gtATFinishGame, 0, _0, _0, 3000)
+    emit({ type: "gameStats", stats: SendStats(result) })
   }
   teamsState.TeamsGameOver = true
   vars.GameOver = true
   return true
 }
 
-// uTeams.pas:57 draw (null) or winner announcement
-function announceResult(clan: TClan | null): void {
-  if (clan === null) {
-    emit({ type: "caption", text: "Round draw" })
-    PlaySound(TSound.sndStupid, (vars.PreviousTeam ?? vars.TeamsArray[0])?.voicepack)
-  } else {
-    announceWinner(clan)
-  }
+// uTeams.pas:57 draw (null) or winner announcement, returns the game result text
+function announceResult(clan: TClan | null): string {
+  if (clan !== null) return announceWinner(clan)
+  emit({ type: "caption", text: "Round draw" })
+  PlaySound(TSound.sndStupid, (vars.PreviousTeam ?? vars.TeamsArray[0])?.voicepack)
+  return "Round draw"
 }
 
 // uTeams.pas:107 win caption, winner state, camera
-function announceWinner(clan: TClan): void {
+function announceWinner(clan: TClan): string {
   const teams = clan.Teams.slice(0, clan.TeamsNumber) as TTeam[]
-  emit({ type: "caption", text: `${teams.map((t) => t.TeamName).join(", ")} wins!` })
+  const allWin = teams.length === cMaxTeams || teams.length === vars.TeamsCount
+  const text = allWin ? "Everyone wins!" : `${teams.map((t) => t.TeamName).join(", ")} wins!`
+  emit({ type: "caption", text })
   let winCamera = false
   for (const team of teams) {
     for (let i = 0; i <= cMaxHHIndex; i++) {
@@ -121,6 +122,7 @@ function announceWinner(clan: TClan): void {
     }
   }
   PlaySound(clan.Flawless ? TSound.sndFlawless : TSound.sndVictory, teams[0]?.voicepack)
+  return text
 }
 
 // uTeams.pas:192 placement phase: place the previous hog for real
@@ -308,15 +310,7 @@ function startTurnTime(cur: THedgehog): void {
     teamsState.NextClan = false
   }
   const kingPlacingRound = gf(gfKing) && !gf(gfPlaceHog) && statsState.TotalRoundsReal === -1
-  // shortcut: doStepSwitcher is not ported; without it the switcher (CurAmmoGear) would swallow
-  // all hog input, so no switcher until its handler is registered (Phase 8)
-  const switcherPorted = doStepHandlers[TGearType.gtSwitcher] !== undefined
-  if (
-    gf(gfSwitchHog) &&
-    !(vars.CurrentTeam as TTeam).hasGone &&
-    !kingPlacingRound &&
-    switcherPorted
-  ) {
+  if (gf(gfSwitchHog) && !(vars.CurrentTeam as TTeam).hasGone && !kingPlacingRound) {
     const g = cur.Gear as TGear
     const sw = AddGear(hwRound(g.X), hwRound(g.Y), TGearType.gtSwitcher, 0, _0, _0, 0)
     vars.CurAmmoGear = sw

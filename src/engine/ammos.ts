@@ -26,7 +26,7 @@ import {
 import { emit } from "./events.ts"
 import type { THedgehog } from "./gears/gear.ts"
 import { landState } from "./land/land.ts"
-import { TAmmoType } from "./types.ts"
+import { TAmmoStrId, TAmmoType } from "./types.ts"
 import { vars } from "./variables.ts"
 
 export type THHAmmo = TAmmo[][]
@@ -44,6 +44,10 @@ const state = {
   InitialCountsLocal: [] as number[][],
   InitialAmmoCounts: [] as number[],
 }
+
+// shortcut: English names from the TAmmoStrId enum ("sidClusterBomb" → "Cluster Bomb"), load Locale/*.txt with i18n
+export const ammoName = (a: TAmmoType): string =>
+  TAmmoStrId[vars.Ammoz[a]?.NameId ?? 0]?.slice(3).replace(/([a-z])([A-Z])/gu, "$1 $2") ?? ""
 
 // FillChar(TAmmo, 0)
 const emptyAmmo = (): TAmmo => ({
