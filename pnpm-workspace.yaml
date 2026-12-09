@@ -1,0 +1,11 @@
+overrides:
+  glob@<=14.0.5: ^14.0.6
+  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  minimatch@>=7.4.0 <=11.0.7: ^11.0.8
+permissions:
+  phaser:
+    skills: [actions-and-utilities, animations, audio-and-sound, cameras, curves-and-paths, data-manager, events-system, filters-and-postfx, game-object-components, game-setup-and-config, geometry-and-math, graphics-and-shapes, groups-and-containers, input-keyboard-mouse-touch, loading-assets, particles, physics-arcade, physics-matter, render-textures, scale-and-responsive, scenes, sprites-and-images, text-and-bitmaptext, tilemaps, time-and-timers, tweens, v3-to-v4-migration, v4-new-features]
+skills:
+  dirs:
+    - .agent/skills
+    - .claude/skills
