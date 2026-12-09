@@ -1,0 +1,14 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`uRandom > matches snapshot 1`] = `
+[
+  539397,
+  902576,
+  756694,
+  867631,
+  218025,
+  970343,
+  255348,
+  540323,
+]
+`;

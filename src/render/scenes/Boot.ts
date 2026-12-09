@@ -24,6 +24,6 @@ export class Boot extends Scene {
     }
     layout(this.scale.width, this.scale.height)
     this.scale.on("resize", (s: { width: number; height: number }) => layout(s.width, s.height))
-    showMainMenu()
+    showMainMenu(() => this.scene.start("Game"))
   }
 }
