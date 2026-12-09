@@ -1,7 +1,9 @@
 // Settings (QTfrontend/ui/page/pageoptions.cpp subset): audio, quality, fullscreen, key binds.
+
+import type { Team } from "../data/teams.ts"
 import { type Action, type Binds, defaultBinds } from "../input/actions.ts"
 import { button, checkbox, el, input, show } from "./dom.ts"
-import { saveSettings, state } from "./state.ts"
+import { saveSettings, saveTeams, state } from "./state.ts"
 
 const actions = [...new Set(Object.values(defaultBinds))]
 
@@ -22,9 +24,15 @@ const keysOf = (binds: Binds, action: Action): string =>
 // at most one key capture at a time: removes the pending capture listener
 let stopCapture = (): void => undefined
 
-function bindRow(action: Action, redraw: () => void): HTMLElement {
+// where a bind set lives: global settings or one team's own override
+interface BindStore {
+  get: () => Binds
+  set: (b: Binds) => void
+}
+
+function bindRow(store: BindStore, action: Action, redraw: () => void): HTMLElement {
   const keys = button(
-    keysOf(state.settings.binds, action),
+    keysOf(store.get(), action),
     () => {
       stopCapture()
       const label = keys.textContent
@@ -34,8 +42,7 @@ function bindRow(action: Action, redraw: () => void): HTMLElement {
         e.stopPropagation()
         stopCapture()
         if (e.code !== "Escape") {
-          state.settings.binds = rebind(state.settings.binds, action, e.code)
-          void saveSettings()
+          store.set(rebind(store.get(), action, e.code))
         }
         redraw()
         // the redraw replaced the button: keep keyboard focus on this action's row
@@ -53,6 +60,48 @@ function bindRow(action: Action, redraw: () => void): HTMLElement {
   return el("div", { class: "row" }, el("span", { class: "grow" }, action), keys)
 }
 
+function bindsFieldset(store: BindStore, redraw: () => void): HTMLElement {
+  return el(
+    "fieldset",
+    { class: "binds" },
+    el("legend", {}, "Keys"),
+    ...actions.map((a) => bindRow(store, a, redraw)),
+    button("Reset keys", () => {
+      stopCapture()
+      store.set(defaultBinds)
+      redraw()
+    }),
+  )
+}
+
+// Team.Binds: a team's own keys (Pascal Team.Binds); a fresh team starts from the global keys
+export function showTeamKeys(team: Team, onBack: () => void): void {
+  const store: BindStore = {
+    get: () => team.binds ?? state.settings.binds,
+    set: (b) => {
+      team.binds = b
+      void saveTeams()
+    },
+  }
+  show(
+    el(
+      "section",
+      { class: "menu wide", "aria-label": "Team keys" },
+      el("h1", {}, `Keys of ${team.name}`),
+      bindsFieldset(store, () => showTeamKeys(team, onBack)),
+      button("Use global keys", () => {
+        team.binds = undefined
+        void saveTeams()
+        showTeamKeys(team, onBack)
+      }),
+      button("Back", () => {
+        stopCapture()
+        onBack()
+      }),
+    ),
+  )
+}
+
 function toggleFullscreen(): void {
   if (document.fullscreenElement) void document.exitFullscreen()
   else void document.documentElement.requestFullscreen().catch(() => undefined)
@@ -64,6 +113,13 @@ export function showSettings(onBack: () => void): void {
     void saveSettings()
   }
   const again = (): void => showSettings(onBack)
+  const globalStore: BindStore = {
+    get: () => s.binds,
+    set: (b) => {
+      s.binds = b
+      changed()
+    },
+  }
   show(
     el(
       "section",
@@ -101,18 +157,7 @@ export function showSettings(onBack: () => void): void {
             disabled: !document.fullscreenEnabled,
           }),
         ),
-        el(
-          "fieldset",
-          { class: "binds" },
-          el("legend", {}, "Keys"),
-          ...actions.map((a) => bindRow(a, again)),
-          button("Reset keys", () => {
-            stopCapture()
-            s.binds = defaultBinds
-            changed()
-            again()
-          }),
-        ),
+        bindsFieldset(globalStore, again),
       ),
       button("Back", () => {
         stopCapture()
