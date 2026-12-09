@@ -14,6 +14,8 @@ import {
   lfObject,
   rqBlurryLand,
 } from "../consts.ts"
+import { hwAdd, type hwFloat, hwMulI, hwRound, hwSub, int2hwFloat } from "../fixed.ts"
+import { TWorldEdge } from "../types.ts"
 import { landState, pixelIndex } from "./land.ts"
 
 export interface LandRect {
@@ -74,7 +76,7 @@ function gearFillValue(v: number, fill: fillType): number {
 let ExplosionBorderColorR = 80
 let ExplosionBorderColorG = 80
 let ExplosionBorderColorB = 80
-export let ExplosionBorderColor = 0xff_80_80_80
+export let ExplosionBorderColor = 0xff_80_80_80 // NOSONAR
 let ExplosionBorderColorNoA = ExplosionBorderColor & 0xff_ff_ff // NOSONAR unsigned color, no wrap
 
 // null = uVariables defaults, else theme.cfg `border = r, g, b`
@@ -497,6 +499,168 @@ function collectDirtyRects(tw: number, th: number): LandRect[] {
     if (d[i] === 0) continue
     d[i] = 0
     rects.push({ x: (i % tw) * 32, y: Math.trunc(i / tw) * 32, w: 32, h: 32 })
+  }
+  return rects
+}
+
+// uLandGraphics.pas:1219 DrawExplosionBorder: damaged-edge pixels along one tunnel edge
+function drawTunnelBorder(
+  X: hwFloat,
+  Y: hwFloat,
+  dX: hwFloat,
+  dY: hwFloat,
+  despeckle: boolean,
+): void {
+  let x = X
+  let y = Y
+  for (let t = 0; t < 8; t++) {
+    x = hwAdd(x, dX)
+    y = hwAdd(y, dY)
+    const tx = hwRound(x)
+    const ty = hwRound(y)
+    if (!inLand(tx, ty)) continue
+    const idx = ty * landState.LAND_WIDTH + tx
+    const v = landState.Land[idx] as number
+    if ((v & (lfBasic | lfObject)) === 0) continue
+    landState.Land[idx] = (v | lfDamaged) & ~lfIce
+    if (despeckle) markLandDirty(tx, ty)
+    landState.LandPixels[pixelIndex(tx, ty)] = ExplosionBorderColor
+  }
+}
+
+const inLand = (x: number, y: number): boolean =>
+  (y & landState.LAND_HEIGHT_MASK) === 0 && (x & landState.LAND_WIDTH_MASK) === 0
+
+function markLandDirty(x: number, y: number): void {
+  landState.LandDirty[(y >> 5) * (landState.LAND_WIDTH >> 5) + (x >> 5)] = 1
+}
+
+function markStripPixel(tx: number, ty: number, damaged: boolean, despeckle: boolean): void {
+  if (!inLand(tx, ty)) return
+  const idx = ty * landState.LAND_WIDTH + tx
+  const l = landState.Land[idx] as number
+  if ((l & (lfBasic | lfObject)) === 0) return
+  landState.Land[idx] = (damaged ? l | lfDamaged : l) & ~lfIce
+  if (despeckle) markLandDirty(tx, ty)
+  landState.LandPixels[pixelIndex(tx, ty)] = ExplosionBorderColor
+}
+
+// the two damaged-edge strips left and right of a tunnel (first/last 8 rows of DrawTunnel_real)
+function drawTunnelEdgeStrips(
+  start: { nx: hwFloat; ny: hwFloat },
+  v: TunnelVec,
+  strip: "first" | "last",
+): void {
+  let { nx, ny } = start
+  const dX8 = hwMulI(v.dX, 8)
+  const dY8 = hwMulI(v.dY, 8)
+  const damaged = strip === "last" || v.despeckle
+  for (let i = 0; i < 8; i++) {
+    let x = hwSub(nx, dX8)
+    let y = hwSub(ny, dY8)
+    for (let t = -8; t <= v.ticks + 8; t++) {
+      x = hwAdd(x, v.dX)
+      y = hwAdd(y, v.dY)
+      markStripPixel(hwRound(x), hwRound(y), damaged, v.despeckle)
+    }
+    nx = hwSub(nx, v.dY)
+    ny = hwAdd(ny, v.dX)
+  }
+}
+
+interface TunnelVec {
+  dX: hwFloat
+  dY: hwFloat
+  ticks: number
+  despeckle: boolean
+}
+
+// clears one pixel of the tunnel core
+function clearTunnelPixel(tx: number, ty: number): void {
+  const s = landState
+  const idx = ty * s.LAND_WIDTH + tx
+  const l = s.Land[idx] as number
+  if ((l & lfIndestructible) !== 0) return
+  const px = pixelIndex(tx, ty)
+  const a = (s.LandPixels[px] as number) >>> 24
+  if ((l & lfBasic) !== 0 && a === 255 && !s.disableLandBack) {
+    s.LandPixels[px] = LandBackPixel(tx, ty)
+  } else if ((l & lfObject) !== 0 || a < 255) {
+    s.LandPixels[px] = (s.LandPixels[px] as number) & 0x00_ff_ff_ff
+  }
+  s.Land[idx] = 0
+}
+
+function tunnelWrap(lo: number, hi: number): "left" | "right" | null {
+  const s = landState
+  if (s.WorldEdge !== TWorldEdge.weWrap) return null
+  if (lo < s.leftX || hi < s.leftX) return "left"
+  return lo > s.rightX || hi > s.rightX ? "right" : null
+}
+
+// uLandGraphics.pas:1254 DrawTunnel_real; returns the dirty rect and the wrap direction needed
+function drawTunnelReal(
+  X: hwFloat,
+  Y: hwFloat,
+  v: TunnelVec,
+  halfWidth: number,
+): { rect: LandRect; wrap: "left" | "right" | null } {
+  const s = landState
+  const { dX, dY, ticks } = v
+  const stX = hwRound(X)
+  const stY = hwRound(Y)
+  let nx = hwAdd(X, hwMulI(dY, halfWidth + 8))
+  let ny = hwSub(Y, hwMulI(dX, halfWidth + 8))
+  drawTunnelEdgeStrips({ nx, ny }, v, "first")
+  nx = hwSub(nx, hwMulI(dY, 8))
+  ny = hwAdd(ny, hwMulI(dX, 8))
+  const dX8 = hwMulI(dX, 8)
+  const dY8 = hwMulI(dY, 8)
+  for (let i = -halfWidth; i <= halfWidth; i++) {
+    drawTunnelBorder(hwSub(nx, dX8), hwSub(ny, dY8), dX, dY, v.despeckle)
+    let x = nx
+    let y = ny
+    for (let t = 0; t <= ticks; t++) {
+      x = hwAdd(x, dX)
+      y = hwAdd(y, dY)
+      const tx = hwRound(x)
+      const ty = hwRound(y)
+      if (inLand(tx, ty)) clearTunnelPixel(tx, ty)
+    }
+    drawTunnelBorder(x, y, dX, dY, v.despeckle)
+    nx = hwSub(nx, dY)
+    ny = hwAdd(ny, dX)
+  }
+  drawTunnelEdgeStrips({ nx, ny }, v, "last")
+  const adx = Math.abs(hwRound(hwMulI(dX, ticks)))
+  const ady = Math.abs(hwRound(hwMulI(dY, ticks)))
+  // wrap decision keeps the Pascal bounds (it draws a second tunnel, so it is synced)
+  const wrap = tunnelWrap(stX - halfWidth * 2 - 4 - adx, stX + halfWidth * 2 + 4 + adx)
+  // dirty rect (render only) covers every write: halfWidth + 8 sideways, 16 back, 8 ahead of ticks
+  const pad = Math.max(halfWidth * 2 + 4, halfWidth + 17)
+  const tx = Math.max(stX - pad - adx, 0)
+  const ty = Math.max(stY - pad - ady, 0)
+  const ddx = Math.min(stX + pad + adx + 1, s.LAND_WIDTH) - tx
+  const ddy = Math.min(stY + pad + ady + 1, s.LAND_HEIGHT) - ty
+  return { rect: { x: tx, y: ty, w: ddx, h: ddy }, wrap }
+}
+
+// uLandGraphics.pas:1340 DrawTunnel (bullet tunnel through land); returns the changed rects
+export function DrawTunnel(
+  X: hwFloat,
+  Y: hwFloat,
+  dX: hwFloat,
+  dY: hwFloat,
+  ticks: number,
+  HalfWidth: number,
+): LandRect[] {
+  const v: TunnelVec = { dX, dY, ticks, despeckle: HalfWidth > 1 }
+  const first = drawTunnelReal(X, Y, v, HalfWidth)
+  const rects = [first.rect]
+  if (first.wrap !== null) {
+    const pw = int2hwFloat(landState.playWidth)
+    const x2 = first.wrap === "left" ? hwAdd(X, pw) : hwSub(X, pw)
+    rects.push(drawTunnelReal(x2, Y, v, HalfWidth).rect)
   }
   return rects
 }

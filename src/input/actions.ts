@@ -48,11 +48,12 @@ export type ActionListener = (action: Action, down: boolean) => void
 
 // Turns raw key down/up into action start/stop: ignores unbound keys and auto-repeat,
 // stops an action only when its last held key is released.
+// returns whether the key is bound (the caller then suppresses the browser default, e.g. F5 reload)
 export function createActionInput(binds: Binds, emit: ActionListener) {
   const held = new Map<Action, Set<string>>()
-  return (code: string, down: boolean): void => {
+  return (code: string, down: boolean): boolean => {
     const action = binds[code]
-    if (!action) return
+    if (!action) return false
     let keys = held.get(action)
     if (!keys) {
       keys = new Set()
@@ -62,23 +63,31 @@ export function createActionInput(binds: Binds, emit: ActionListener) {
     if (down) keys.add(code)
     else keys.delete(code)
     if (wasActive !== keys.size > 0) emit(action, down)
+    return true
   }
 }
 
 // Browser keyboard source; returns detach function. Losing focus (blur, tab switch) releases
 // every held key, since the matching keyup never arrives.
-export function attachKeyboard(target: EventTarget, onKey: (code: string, down: boolean) => void) {
+export function attachKeyboard(
+  target: EventTarget,
+  onKey: (code: string, down: boolean) => unknown, // true: key is bound
+) {
   const pressed = new Set<string>()
+  const bound = new Set<string>() // keys whose default (F5 reload, Tab focus) is suppressed
   const handler = (e: Event): void => {
     const k = e as KeyboardEvent
-    if (k.repeat) return
-    const down = k.type === "keydown"
-    if (down) pressed.add(k.code)
-    else pressed.delete(k.code)
-    onKey(k.code, down)
+    if (!k.repeat) {
+      const down = k.type === "keydown"
+      if (down) pressed.add(k.code)
+      else pressed.delete(k.code)
+      if (onKey(k.code, down) === true) bound.add(k.code)
+      else bound.delete(k.code)
+    }
+    if (bound.has(k.code)) k.preventDefault()
   }
   const releaseAll = (): void => {
-    for (const code of [...pressed]) {
+    for (const code of pressed) {
       pressed.delete(code)
       onKey(code, false)
     }
@@ -98,6 +107,7 @@ const pressActions: Partial<Record<Action, string>> = {
   jump: "ljump",
   backjump: "hjump",
   switch: "switch",
+  ammoMenu: "ammomenu",
 }
 
 // Action → engine command (QTfrontend binds.cpp: "+left"/"-left", "ljump", "slot 1", "timer 3").

@@ -2,11 +2,17 @@
 // Visual gears (bubbles, chunks, dust, splashes) are render-only and become events or are skipped.
 import {
   CalcSlopeBelowGear,
+  CheckAllGearsLineCollision,
+  CheckCoordInWater,
+  CheckGearsCollision,
   DeleteCI,
   TestCollisionX,
   TestCollisionXwithGear,
+  TestCollisionXwithXYShift,
   TestCollisionY,
   TestCollisionYwithGear,
+  type TGearArray,
+  UpdateHitOrder,
 } from "../collisions.ts"
 import {
   cHHRadius,
@@ -18,6 +24,7 @@ import {
   EXPLDontDraw,
   EXPLForceDraw,
   EXPLNoDamage,
+  EXPLNoGfx,
   EXPLPoisoned,
   gfInvulnerable,
   gfKarma,
@@ -38,6 +45,7 @@ import {
   gstLoser,
   gstMoving,
   gstNoDamage,
+  gstNotKickable,
   gstSubmersible,
   gsttmpFlag,
   gstWait,
@@ -95,8 +103,16 @@ import { landState } from "../land/land.ts"
 import { GetRandom, GetRandomf } from "../random.ts"
 import { HedgehogDamaged, HedgehogPoisoned } from "../stats.ts"
 import { RecountTeamHealth } from "../teams.ts"
-import { TDamageSource, TGearType, THogEffect, TSound, TWorldEdge } from "../types.ts"
+import {
+  TDamageSource,
+  TGearType,
+  THogEffect,
+  TSound,
+  TVisualGearType,
+  TWorldEdge,
+} from "../types.ts"
 import { vars } from "../variables.ts"
+import { AddVisualGear } from "../visual/visualGears.ts"
 import type { TGear, THedgehog } from "./gear.ts"
 import { doStepDrowningGear } from "./handlers/falling.ts"
 import { DeleteGear } from "./list.ts"
@@ -220,6 +236,13 @@ function explodeAllGears(
 }
 
 // uGearsUtils.pas:90 (visual tint and gfx are the view's job)
+// uGearsUtils.pas:100
+// shortcut: bubbles under water, vgtBigExplosion (Radius > 50) and Tint not ported, add with the visual gear set
+function addExplosionGfx(X: number, Y: number, Radius: number, Mask: number): void {
+  if ((Mask & EXPLNoGfx) !== 0 || CheckCoordInWater(X, Y - Radius)) return
+  if (Radius > 10) AddVisualGear(X, Y, TVisualGearType.vgtExplosion)
+}
+
 export function doMakeExplosion(
   X: number,
   Y: number,
@@ -227,6 +250,7 @@ export function doMakeExplosion(
   AttackingHog: THedgehog | null,
   Mask: number,
 ): void {
+  addExplosionGfx(X, Y, Radius, Mask)
   if ((Mask & EXPLAutoSound) !== 0) PlaySound(TSound.sndExplosion)
   const dmgBase = (Radius << 1) + Math.trunc(cHHRadius / 2)
   let wrap = false
@@ -279,7 +303,7 @@ export function ApplyDamage(
     if (hh.Team.Clan) hh.Team.Clan.Flawless = false
     if ((Gear.State & gstHHDeath) === 0) {
       HHHurt(hh, Source, Damage)
-      emit({ type: "healthTag", gear: Gear, dmg: Damage })
+      spawnHealthTag(Gear, Damage)
     }
     const tmpDmg = Math.min(Damage, Math.max(0, Gear.Health - Gear.Damage))
     const cur = vars.CurrentHedgehog
@@ -311,9 +335,14 @@ function applyAttackerEffects(cur: THedgehog, tmpDmg: number): void {
   }
 }
 
+function spawnHealthTag(Gear: TGear, dmg: number): void {
+  const tag = AddVisualGear(hwRound(Gear.X), hwRound(Gear.Y), TVisualGearType.vgtHealthTag, dmg)
+  if (tag) tag.Hedgehog = Gear.Hedgehog
+}
+
 // uGearsUtils.pas:344
 export function spawnHealthTagForHH(HHGear: TGear, dmg: number): void {
-  emit({ type: "healthTag", gear: HHGear, dmg })
+  spawnHealthTag(HHGear, dmg)
   vars.AllInactive = false
   HHGear.Active = true
 }
@@ -708,7 +737,7 @@ function findPlacePass(
 
 // uGearsUtils.pas:1036 last resort for hogs at game start: pick any spot and dig later (gsttmpFlag)
 function forceHogSpot(Gear: TGear, Left: number, Right: number): boolean {
-  if (vars.GameTicks !== 0) return false
+  if (vars.GameTicks !== 0 || Right - Left - 2 * cHHRadius <= 0) return false
   const s = landState
   for (let cnt = 1; cnt <= 1000; cnt++) {
     const x = Left + GetRandom(Right - Left - 2 * cHHRadius) + cHHRadius
@@ -753,7 +782,7 @@ export function FindPlace(
     Gear.Y = int2hwFloat(t.Y)
     return Gear
   }
-  if (Gear.Kind === TGearType.gtHedgehog && forceHogSpot(Gear, Left, Right)) return Gear
+  if (Gear.Kind === TGearType.gtHedgehog && forceHogSpot(Gear, lo, hi)) return Gear
   if (Gear.Kind === TGearType.gtHedgehog && Gear.Hedgehog)
     Gear.Hedgehog.Effects[THogEffect.heResurrectable] = 0
   DeleteGear(Gear)
@@ -996,4 +1025,164 @@ function bounceEdge(Gear: TGear): boolean {
 // uGearsUtils.pas:1894 (bounce image is visual, only the sound is kept)
 export function AddBounceEffectForGear(_Gear: TGear): void {
   PlaySound(TSound.sndMelonImpact)
+}
+
+const dodgeKinds = new Set([TGearType.gtRope, TGearType.gtJetpack, TGearType.gtBirdy])
+const hitOrderKinds = new Set([
+  TGearType.gtDEagleShot,
+  TGearType.gtSniperRifleShot,
+  TGearType.gtMinigunBullet,
+  TGearType.gtFirePunch,
+  TGearType.gtKamikaze,
+  TGearType.gtWhip,
+  TGearType.gtShover,
+])
+const shoveKinds = new Set([
+  TGearType.gtHedgehog,
+  TGearType.gtMine,
+  TGearType.gtAirMine,
+  TGearType.gtSMine,
+  TGearType.gtKnife,
+  TGearType.gtTarget,
+  TGearType.gtCase,
+  TGearType.gtExplosives,
+])
+
+// uGearsUtils.pas:1359 hogs on rope/jetpack/birdy left the collision index but still get hit
+function addDodgingHog(Ammo: TGear, t: TGearArray): void {
+  const cag = vars.CurAmmoGear
+  const hg = vars.CurrentHedgehog?.Gear
+  if (cag === null || !dodgeKinds.has(cag.Kind) || hg?.CollisionIndex !== -1) return
+  const dx = hwRound(Ammo.X) - hwRound(hg.X)
+  const dy = hwRound(Ammo.Y) - hwRound(hg.Y)
+  const r = cHHRadius + Ammo.Radius
+  if (dx * dx + dy * dy <= r * r) {
+    t.ar[t.Count] = hg
+    t.Count++
+  }
+}
+
+// uGearsUtils.pas:1404 damage part of one shoved gear
+function shoveDamage(Ammo: TGear, Gear: TGear, tmpDmg: number): void {
+  // shortcut: knife hit stars (vgtStraightShot) are visual only, add with the knife (Phase 8)
+  if (Gear.Kind !== TGearType.gtHedgehog || !invulnerable(Gear)) {
+    ApplyDamage(Gear, Ammo.Hedgehog, tmpDmg, TDamageSource.dsShove)
+    if (Gear.Kind === TGearType.gtAirMine) {
+      Gear.Tag = 1
+      Gear.FlightTime = 5000
+    }
+  } else {
+    Gear.State |= gstWinner
+  }
+  if (Gear.Kind === TGearType.gtExplosives && Ammo.Kind === TGearType.gtBlowTorch) {
+    const ag = Ammo.Hedgehog?.Gear
+    if (ag) ag.State &= ~gstNotKickable
+    ApplyDamage(Gear, Ammo.Hedgehog, tmpDmg * 100, TDamageSource.dsExplosion)
+  }
+}
+
+// uGearsUtils.pas:1477 move the gear upwards a bit to throw it over tiny obstacles at start
+function liftOverObstacle(Gear: TGear): void {
+  const dir = hwSign(Gear.dX)
+  if (TestCollisionXwithGear(Gear, dir) === 0) return
+  for (let shift = -3; shift <= -1; shift++) {
+    if (
+      TestCollisionXwithXYShift(Gear, _0, shift, dir) === 0 &&
+      TestCollisionYwithGear(Gear, -1) === 0
+    )
+      Gear.Y = hwSub(Gear.Y, _1)
+  }
+}
+
+// uGearsUtils.pas:1457 kick part of one shoved gear
+function shoveKick(Ammo: TGear, Gear: TGear, Power: number): void {
+  const hh = Gear.Hedgehog
+  if (
+    Gear.Kind === TGearType.gtHedgehog &&
+    (hh?.King || (hh?.Effects[THogEffect.heFrozen] ?? 0) > 0)
+  ) {
+    Gear.dX = hwMul(hwMulI(Ammo.dX, Power), _0_005)
+    Gear.dY = hwMul(hwMulI(Ammo.dY, Power), _0_005)
+  } else if (
+    (Ammo.Kind !== TGearType.gtFlame || Gear.Kind === TGearType.gtHedgehog) &&
+    Power !== 0
+  ) {
+    Gear.dX = hwMul(hwMulI(Ammo.dX, Power), _0_01)
+    Gear.dY = hwMul(hwMulI(Ammo.dY, Power), _0_01)
+  }
+  if (isZero(Gear.dX) && isZero(Gear.dY)) return
+  Gear.Active = true
+  DeleteCI(Gear)
+  Gear.State |= gstMoving
+  if (Gear.Kind === TGearType.gtKnife) Gear.State &= ~gstCollision
+  liftOverObstacle(Gear)
+}
+
+// uGearsUtils.pas:1380 one collided gear; true = Ammo stops (drill)
+function shoveGear(Ammo: TGear, Gear: TGear, Damage: number, Power: number): boolean {
+  const hh = Gear.Hedgehog
+  if (
+    (Ammo.Kind === TGearType.gtFlame || Ammo.Kind === TGearType.gtBlowTorch) &&
+    Gear.Kind === TGearType.gtHedgehog &&
+    hh !== null &&
+    hh.Effects[THogEffect.heFrozen] > 255
+  )
+    hh.Effects[THogEffect.heFrozen] = Math.max(255, hh.Effects[THogEffect.heFrozen] - 10_000)
+  const tmpDmg = ModifyDamage(Damage, Gear)
+  if ((Gear.State & gstNoDamage) !== 0) return false
+  if (
+    Gear.Kind === TGearType.gtHedgehog &&
+    (Ammo.State & gsttmpFlag) !== 0 &&
+    Ammo.Kind === TGearType.gtShover
+  )
+    Gear.FlightTime = 1
+  if (!shoveKinds.has(Gear.Kind)) return false
+  if (
+    (Ammo.Kind === TGearType.gtFirePunch || Ammo.Kind === TGearType.gtKamikaze) &&
+    Gear.Kind !== TGearType.gtSMine
+  )
+    PlaySound(TSound.sndFirePunchHit)
+  // shortcut: vgtBulletHit for deagle/sniper/minigun is visual only, add with those guns
+  if (Ammo.Kind === TGearType.gtDrill) {
+    Ammo.Timer = 0
+    return true
+  }
+  shoveDamage(Ammo, Gear, tmpDmg)
+  shoveKick(Ammo, Gear, Power)
+  if (Ammo.Kind !== TGearType.gtFlame || (Ammo.State & gsttmpFlag) === 0) vars.FollowGear = Gear
+  return false
+}
+
+// uGearsUtils.pas:1352 (the trailing `if i <> 0 then SetAllToActive` is unreachable: i = 0 after the loop)
+function AmmoShoveImpl(Ammo: TGear, Damage: number, Power: number, t: TGearArray): void {
+  addDodgingHog(Ammo, t)
+  let i = t.Count
+  if (Ammo.Kind === TGearType.gtFlame && i > 0) Ammo.Health = 0
+  while (i > 0) {
+    i--
+    const Gear = t.ar[i] as TGear
+    if (hitOrderKinds.has(Ammo.Kind) && (Ammo.Data === Gear || !UpdateHitOrder(Gear, Ammo.WDTimer)))
+      continue
+    if (shoveGear(Ammo, Gear, Damage, Power)) return
+  }
+}
+
+// uGearsUtils.pas:1531 shove everything along the segment (o -> t)
+export function AmmoShoveLine(
+  Ammo: TGear,
+  Damage: number,
+  Power: number,
+  seg: { oX: hwFloat; oY: hwFloat; tX: hwFloat; tY: hwFloat },
+): void {
+  AmmoShoveImpl(
+    Ammo,
+    Damage,
+    Power,
+    CheckAllGearsLineCollision(Ammo, seg.oX, seg.oY, seg.tX, seg.tY),
+  )
+}
+
+// uGearsUtils.pas:1508
+export function AmmoShove(Ammo: TGear, Damage: number, Power: number): void {
+  AmmoShoveImpl(Ammo, Damage, Power, CheckGearsCollision(Ammo))
 }

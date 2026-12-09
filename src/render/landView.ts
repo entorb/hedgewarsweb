@@ -72,14 +72,16 @@ export class LandView {
 
   // rect in world (Land) coordinates
   markDirty(wx: number, wy: number, ww: number, wh: number): void {
-    const x = Math.floor(wx / this.scale)
-    const y = Math.floor(wy / this.scale)
-    const w = Math.ceil(ww / this.scale) + 1
-    const h = Math.ceil(wh / this.scale) + 1
-    const x0 = Math.max(0, Math.floor(x / TILE))
-    const y0 = Math.max(0, Math.floor(y / TILE))
-    const x1 = Math.min(this.cols - 1, Math.floor((x + w - 1) / TILE))
-    const y1 = Math.min(Math.ceil(this.height / TILE) - 1, Math.floor((y + h - 1) / TILE))
+    if (ww <= 0 || wh <= 0) return
+    // first and last buffer pixel touched by the rect
+    const px0 = Math.floor(wx / this.scale)
+    const py0 = Math.floor(wy / this.scale)
+    const px1 = Math.ceil((wx + ww) / this.scale) - 1
+    const py1 = Math.ceil((wy + wh) / this.scale) - 1
+    const x0 = Math.max(0, Math.floor(px0 / TILE))
+    const y0 = Math.max(0, Math.floor(py0 / TILE))
+    const x1 = Math.min(this.cols - 1, Math.floor(px1 / TILE))
+    const y1 = Math.min(Math.ceil(this.height / TILE) - 1, Math.floor(py1 / TILE))
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         const tile = this.tiles[ty * this.cols + tx]

@@ -27,6 +27,7 @@ function bindRow(action: Action, redraw: () => void): HTMLElement {
     keysOf(state.settings.binds, action),
     () => {
       stopCapture()
+      const label = keys.textContent
       keys.textContent = "Press a key (Esc cancels)"
       const onKey = (e: KeyboardEvent): void => {
         e.preventDefault()
@@ -37,10 +38,13 @@ function bindRow(action: Action, redraw: () => void): HTMLElement {
           void saveSettings()
         }
         redraw()
+        // the redraw replaced the button: keep keyboard focus on this action's row
+        document.querySelector<HTMLElement>(`[aria-label="Key for ${action}"]`)?.focus()
       }
       addEventListener("keydown", onKey, true)
       stopCapture = () => {
         removeEventListener("keydown", onKey, true)
+        keys.textContent = label
         stopCapture = () => undefined
       }
     },

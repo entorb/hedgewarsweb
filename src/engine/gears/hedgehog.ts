@@ -12,23 +12,18 @@ import {
   TestCollisionYwithGear,
   TestCollisionYwithXYShift,
 } from "../collisions.ts"
-import { ParseCommand } from "../commands.ts"
 import {
   ammoprop_AltAttack,
   ammoprop_AltUse,
-  ammoprop_AttackInMove,
   ammoprop_Effect,
   ammoprop_ForceTurnEnd,
-  ammoprop_NeedTarget,
   ammoprop_NoRoundEnd,
-  ammoprop_Power,
   ammoprop_SetBounce,
   ammoprop_Timerable,
   ammoprop_Utility,
   bouncinessLevels,
   cCurrHHZ,
   cHHStepTicks,
-  cMaxPower,
   cMaxSlotAmmoIndex,
   cMaxSlotIndex,
   EXPLAutoSound,
@@ -71,7 +66,6 @@ import {
   lfBouncy,
   lfIce,
   MSGPARAM_INVALID,
-  NoPointX,
 } from "../consts.ts"
 import { emit, PlaySound, visualRandom } from "../events.ts"
 import {
@@ -115,10 +109,11 @@ import {
   cLittle,
 } from "../fixedConsts.ts"
 import { landState } from "../land/land.ts"
-import { AmmoUsed, getIsTurnSkipped } from "../stats.ts"
+import { getIsTurnSkipped } from "../stats.ts"
 import { TeamGoneEffect } from "../teams.ts"
 import { TAmmoType, TGearType, THogEffect, TSound, TWorldEdge } from "../types.ts"
 import { vars } from "../variables.ts"
+import { Attack } from "./attack.ts"
 import type { TGear, THedgehog } from "./gear.ts"
 import { doStepFallingGear } from "./handlers/falling.ts"
 import { AddGear, DeleteGear, InsertGearToList, RemoveGearFromList } from "./list.ts"
@@ -271,63 +266,6 @@ export function HHSetTimer(Gear: TGear): void {
     CurWeapon.Timer = 1000 * Gear.MsgParam
     const team = vars.CurrentTeam
     if (team) ApplyAmmoChanges(team.Hedgehogs[team.CurrHedgehog] as THedgehog)
-  }
-}
-
-// uGearsHedgehog.pas:283 may the hog attack right now?
-function canAttack(Gear: TGear, hh: THedgehog): boolean {
-  const cag = vars.CurAmmoGear
-  return (
-    (Gear.State & gstHHDriven) !== 0 &&
-    (Gear.State & (gstAttacked | gstChooseTarget)) === 0 &&
-    ((Gear.State & gstMoving) === 0 ||
-      Gear.Power > 0 ||
-      hh.CurAmmoType === TAmmoType.amTeleport ||
-      (cag !== null && (propz(cag.AmmoType) & ammoprop_AltAttack) !== 0) ||
-      (propz(hh.CurAmmoType) & ammoprop_AttackInMove) !== 0) &&
-    (vars.TargetPoint.X !== NoPointX || (propz(hh.CurAmmoType) & ammoprop_NeedTarget) === 0)
-  )
-}
-
-// uGearsHedgehog.pas:267 (generic flow; weapon gear creation arrives per weapon in Phase 5)
-export function Attack(Gear: TGear): void {
-  const hh = hhOf(Gear)
-  vars.bShowFinger = false
-  if (!canAttack(Gear, hh)) {
-    Gear.Message &= ~gmAttack
-    return
-  }
-  Gear.State |= gstAttacking
-  attackCharge(Gear, hh)
-  if ((Gear.Message & gmAttack) !== 0) return
-  if ((propz(hh.CurAmmoType) & ammoprop_Power) !== 0) PlaySound(TSound.sndThrowRelease)
-  const voice = ammoz(hh.CurAmmoType).Ammo.AttackVoice
-  if (voice !== TSound.sndNone) PlaySound(voice, vars.CurrentTeam?.voicepack)
-  // shortcut: only amSkip/amNothing act here; weapon cases (AddGear per ammo, CurAmmoGear, FollowGear, bounciness) land in Phase 5
-  if (hh.CurAmmoType === TAmmoType.amSkip) ParseCommand("/skip")
-  AmmoUsed(hh.CurAmmoType)
-  Gear.Power = 0
-  if (vars.CurAmmoGear !== null && (propz(hh.CurAmmoType) & ammoprop_AltUse) === 0) {
-    if (hh.CurAmmoType === TAmmoType.amRope || hh.CurAmmoType === TAmmoType.amResurrector) {
-      Gear.Message |= gmAttack
-    }
-    vars.CurAmmoGear.Message = Gear.Message
-  } else {
-    AfterAttack()
-  }
-  vars.TargetPoint.X = NoPointX
-}
-
-// uGearsHedgehog.pas:267 power bar charge while the attack key is held
-function attackCharge(Gear: TGear, hh: THedgehog): void {
-  if (Gear.Power === cMaxPower || (propz(hh.CurAmmoType) & ammoprop_Power) === 0) {
-    Gear.Message &= ~gmAttack
-  } else {
-    if (Gear.Power === 0) {
-      vars.AttackBar = vars.CurrentTeam?.AttackBar ?? 0
-      PlaySound(TSound.sndThrowPowerUp)
-    }
-    Gear.Power++
   }
 }
 

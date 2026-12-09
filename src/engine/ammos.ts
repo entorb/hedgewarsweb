@@ -176,6 +176,8 @@ export function AddAmmoStore(): void {
   FillAmmoStore(store, newAmmos)
 }
 
+export const getStoreCnt = (): number => state.StoreCnt
+
 // uAmmos.pas:166
 export function GetAmmoByNum(num: number): THHAmmo {
   const s = state.StoresList[num]

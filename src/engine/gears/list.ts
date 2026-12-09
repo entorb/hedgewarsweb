@@ -26,7 +26,7 @@ import {
   lfAll,
   lfNotCurHogCrate,
 } from "../consts.ts"
-import { emit, visualRandom } from "../events.ts"
+import { visualRandom } from "../events.ts"
 import {
   hw,
   hwDivI,
@@ -76,6 +76,7 @@ import { RecountTeamHealth } from "../teams.ts"
 import { TAmmoType, TGameType, TGearType, THogEffect, TSound, TWorldEdge } from "../types.ts"
 import { vars } from "../variables.ts"
 import { type TClan, TGear, type TGearStepProcedure, type THedgehog, type TTeam } from "./gear.ts"
+import { spawnHealthTagForHH } from "./utils.ts"
 
 // uGearsList.pas:40 GearKindAmmoTypeMap (positional over TGearType)
 const GearKindAmmoTypeMap: readonly TAmmoType[] = [
@@ -738,7 +739,7 @@ export function AddGear(
   gear.Active = true
   gear.dX = dX
   gear.dY = dY
-  gear.doStep = doStepHandlers[Kind] ?? null
+  gear.doStep = doStepHandlers[Kind] ?? null // NOSONAR
   gear.CollisionIndex = -1
   gear.Timer = Timer
   gear.uid = newUid === 0 ? GCounter : newUid
@@ -815,7 +816,7 @@ function deleteHedgehogGear(Gear: TGear): void {
   if (CheckCoordInWater(hwRound(Gear.X), hwRound(Gear.Y))) {
     const t = Math.max(Gear.Damage, Gear.Health)
     Gear.Damage = t
-    emit({ type: "healthTag", gear: Gear, dmg: t })
+    spawnHealthTagForHH(Gear, t)
   }
   if (cur !== null && cur.Gear === Gear) deleteCurHogGear(cur)
   hh.Gear = null

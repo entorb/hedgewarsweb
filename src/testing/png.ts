@@ -106,6 +106,8 @@ export function decodePng(buf: Buffer): RgbaImage {
     trns !== null && p[0] === trns[0] && p[1] === trns[1] && p[2] === trns[2] ? 0 : 255
   const raw = inflateSync(Buffer.concat(idat))
   const stride = width * channels
+  if (raw.length !== (stride + 1) * height)
+    throw new Error("PNG: truncated or oversized image data")
   const data = new Uint8Array(width * height * 4)
   let prev = new Uint8Array(stride)
   for (let y = 0; y < height; y++) {

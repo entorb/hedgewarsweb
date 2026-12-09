@@ -97,7 +97,7 @@ export function createNamegen(
     for (let i = 0; i < team.hogs.length; i++) {
       const hat = team.hogs[i]?.hat ?? ""
       if (i === 0 || hat !== team.hogs[i - 1]?.hat)
-        dict = await dictContents(pick(await dictsForHat(hat)))
+        dict = await dictContents(pick(await dictsForHat(hat))) // NOSONAR
       randomHogName(team, i, dict)
     }
   }
@@ -108,7 +108,8 @@ export function createNamegen(
     const r = rand(10) // 50% themed hats, 40% same hat for all, 10% random hat each
     const hats: string[] = []
     for (let i = 0; i < HEDGEHOGS_PER_TEAM; i++) {
-      if (r <= 4) hats.push(pick(types[kind]?.hats ?? data.hats))
+      const themed = types[kind]?.hats ?? []
+      if (r <= 4) hats.push(pick(themed.length > 0 ? themed : data.hats))
       else if (r <= 8 && i > 0) hats.push(hats[0] as string)
       else hats.push(pick(data.hats))
     }

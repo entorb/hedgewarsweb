@@ -1,84 +1,20 @@
-// Phase 3b land tests: theme.cfg, theme objects/sprays/girders, maze, perlin, image maps, forts,
-// half-res LandPixels. Expectations come from the Pascal code (uLandObjects, uLandGen*, uLand).
-import { existsSync, readFileSync } from "node:fs"
+// Phase 3b land tests: theme.cfg, small land-object helpers, image maps, forts.
+// Expectations come from the Pascal code (uLandObjects, uLand). Slow generators: land3b.*.test.ts.
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { beforeEach, describe, expect, it } from "vitest"
-import { decodePng, hashTyped } from "../../testing/png.ts"
-import {
-  gfDisableLandObjects,
-  lfBasic,
-  lfBouncy,
-  lfIce,
-  lfIndestructible,
-  lfObject,
-  rqBlurryLand,
-} from "../consts.ts"
+import { count, DATA, loadTheme, mustPng, nature, resetLand } from "../../testing/land.ts"
+import { lfBasic, lfBouncy, lfIce, lfIndestructible, lfObject } from "../consts.ts"
 import { SetRandomSeed } from "../random.ts"
 import { TMapGen } from "../types.ts"
 import { GenMap, GenPreview } from "./genMap.ts"
 import { ExplosionBorderColor } from "./graphics.ts"
 import { landState } from "./land.ts"
 import { SetLand } from "./objects.ts"
-import { copyToXY, PrettifyAlpha2D, type TRgbaImage } from "./surface.ts"
-import { LoadThemeConfig, type TThemeData, themeImageNames, themeState } from "./theme.ts"
+import { copyToXY, PrettifyAlpha2D } from "./surface.ts"
+import { LoadThemeConfig, themeState } from "./theme.ts"
 
-const DATA = join(import.meta.dirname, "../../../original/share/hedgewars/Data")
-
-const png = (path: string): TRgbaImage | undefined => {
-  if (!existsSync(path)) return undefined
-  const img = decodePng(readFileSync(path))
-  return { width: img.width, height: img.height, pixels: new Uint32Array(img.data.slice().buffer) }
-}
-
-const mustPng = (path: string): TRgbaImage => {
-  const img = png(path)
-  if (!img) throw new Error(`missing ${path}`)
-  return img
-}
-
-// what render/themeLoader does in the browser
-function loadTheme(name: string): TThemeData {
-  const dir = join(DATA, "Themes", name)
-  const cfg = readFileSync(join(dir, "theme.cfg"), "utf8")
-  const { required, optional } = themeImageNames(cfg)
-  const images = new Map<string, TRgbaImage>()
-  for (const n of required) images.set(n, mustPng(join(dir, `${n}.png`)))
-  for (const n of optional) {
-    const img = png(join(dir, `${n}.png`))
-    if (img) images.set(n, img)
-  }
-  return {
-    LandTex: mustPng(join(dir, "LandTex.png")),
-    LandBackTex: png(join(dir, "LandBackTex.png")),
-    Border: png(join(dir, "Border.png")),
-    Girder: png(join(dir, "Girder.png")) ?? mustPng(join(DATA, "Graphics/Girder.png")),
-    cfg,
-    images,
-  }
-}
-
-const nature = loadTheme("Nature")
-
-const gen = (seed: string, mapgen: TMapGen, filter: number, theme = nature): void => {
-  SetRandomSeed(seed, false)
-  landState.cMapGen = mapgen
-  landState.cTemplateFilter = filter
-  GenMap(theme)
-}
-
-const count = (arr: ArrayLike<number>, pred: (v: number) => boolean): number => {
-  let n = 0
-  for (let i = 0; i < arr.length; i++) if (pred(arr[i] as number)) n++
-  return n
-}
-
-beforeEach(() => {
-  const s = landState
-  s.GameFlags = 0
-  s.cFeatureSize = 12
-  s.cReducedQuality = 0
-  s.cMapGen = TMapGen.mgRandom
-})
+beforeEach(resetLand)
 
 describe("theme.cfg (uLandObjects.ReadThemeInfo)", () => {
   it("reads colors, border and objects of Nature", () => {
@@ -131,19 +67,6 @@ describe("land objects (uLandObjects)", () => {
     expect(SetLand(0xff_00_ff_ff)).toBeNull()
   })
 
-  it("GenMap places theme objects (deterministic per seed, off with gfDisableLandObjects)", {
-    timeout: 120_000,
-  }, () => {
-    gen("objects", TMapGen.mgRandom, 0)
-    const withObjects = hashTyped(landState.Land)
-    const objPixels = count(landState.Land, (v) => v === lfObject)
-    gen("objects", TMapGen.mgRandom, 0)
-    expect(hashTyped(landState.Land)).toBe(withObjects)
-    landState.GameFlags = gfDisableLandObjects
-    gen("objects", TMapGen.mgRandom, 0)
-    expect(count(landState.Land, (v) => v === lfObject)).toBeLessThan(objPixels)
-  })
-
   it("copyToXY blends translucent pixels like uRenderUtils.copyToXYFromRect", () => {
     const dest = { width: 2, height: 1, pixels: new Uint32Array([0xff_00_00_00, 0]) }
     const src = { width: 2, height: 1, pixels: new Uint32Array([0x80_00_00_ff, 0x80_00_00_ff]) }
@@ -161,40 +84,7 @@ describe("land objects (uLandObjects)", () => {
   })
 })
 
-describe("maze and perlin generators", () => {
-  it.each([0, 3, 5])(
-    "GenMaze filter %i is deterministic and leaves sky and solid land",
-    (filter) => {
-      gen("maze", TMapGen.mgMaze, filter)
-      const h = hashTyped(landState.Land)
-      expect(landState.MaxHedgehogs).toBe(32)
-      expect(landState.hasGirders).toBe(true)
-      const solid = count(landState.Land, (v) => v !== 0)
-      expect(solid).toBeGreaterThan(landState.Land.length / 10)
-      expect(solid).toBeLessThan(landState.Land.length * 0.9)
-      gen("maze", TMapGen.mgMaze, filter)
-      expect(hashTyped(landState.Land)).toBe(h)
-    },
-    60_000,
-  )
-
-  it.each([
-    [0, 22], // tunnels: 12 + (12 - 1) = 23, made even
-    [4, 44], // medium islands: 28 + ((14 * 1000000 div 24) * 28) div 1000000
-    [5, 36], // large islands: 24 + 13 = 37, made even
-  ])(
-    "GenPerlin filter %i: MaxHedgehogs %i, nothing above minY",
-    (filter, hogs) => {
-      gen("perlin", TMapGen.mgPerlin, filter)
-      expect(landState.MaxHedgehogs).toBe(hogs)
-      const { Land, LAND_WIDTH } = landState
-      // rows above minY = 500 stay empty except for border/objects added later (none in the sky)
-      expect(count(Land.subarray(0, 100 * LAND_WIDTH), (v) => v === lfBasic)).toBe(0)
-      expect(count(Land, (v) => v === lfBasic)).toBeGreaterThan(0)
-    },
-    60_000,
-  )
-
+describe("forts preview", () => {
   it("forts preview draws two mirrored fort pairs", () => {
     landState.cMapGen = TMapGen.mgForts
     GenPreview()
@@ -259,18 +149,5 @@ describe("image maps and forts (uLand.LoadMap/LoadMask/MakeFortsMap)", () => {
     expect(clans.slice().sort((a, b) => a.localeCompare(b))).toEqual(["a", "b"])
     // second fort faces inwards: mirrored L image
     expect(count(s.Land, (v) => v === lfObject)).toBeGreaterThan(0)
-  })
-})
-
-describe("rqBlurryLand", () => {
-  it("allocates half-res LandPixels and still generates the same Land", { timeout: 60_000 }, () => {
-    gen("blurry", TMapGen.mgPerlin, 0)
-    const full = hashTyped(landState.Land)
-    landState.cReducedQuality = rqBlurryLand
-    gen("blurry", TMapGen.mgPerlin, 0)
-    const s = landState
-    expect(s.LandPixels).toHaveLength((s.LAND_WIDTH >> 1) * (s.LAND_HEIGHT >> 1))
-    expect(hashTyped(s.Land)).toBe(full)
-    expect(count(s.LandPixels, (v) => v !== 0)).toBeGreaterThan(0)
   })
 })
