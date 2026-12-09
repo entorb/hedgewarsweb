@@ -1,7 +1,7 @@
 // Port of uLandUtils.pas and the land-related globals of uVariables.pas.
 // Land is the collision mask (one Word per pixel), LandPixels the RGBA render buffer in LandView
 // byte order (bytes R,G,B,A = little-endian value 0xAABBGGRR).
-import { cWorldEdgeDist } from "../consts.ts"
+import { cWorldEdgeDist, rqBlurryLand } from "../consts.ts"
 import { TMapGen, TWorldEdge } from "../types.ts"
 
 // uVariables.pas: game config + land state shared by the land modules (Pascal globals).
@@ -28,13 +28,23 @@ export const landState = {
   cFeatureSize: 12,
   WorldEdge: TWorldEdge.weNone,
   GameFlags: 0,
+  cReducedQuality: 0,
+}
+
+// uLandGraphics.pas:62 calculatePixelsCoordinates as a LandPixels index (half res with rqBlurryLand)
+export function pixelIndex(x: number, y: number): number {
+  const s = landState
+  return (s.cReducedQuality & rqBlurryLand) === 0
+    ? y * s.LAND_WIDTH + x
+    : (y >> 1) * (s.LAND_WIDTH >> 1) + (x >> 1)
 }
 
 // uUtils.pas:440
 export function toPowerOf2(i: number): number {
   let p = 1
-  while (p < i) p <<= 1
-  return p >>> 0
+  // doubling instead of <<= 1: a signed shift overflows past 2^30 and never terminates
+  while (p < i && p < 0x80_00_00_00) p *= 2
+  return p
 }
 
 // uLandUtils.pas:10
@@ -42,17 +52,19 @@ export function ResizeLand(width: number, height: number): void {
   const potW = toPowerOf2(width)
   const potH = toPowerOf2(height)
   const s = landState
-  if (potW !== s.LAND_WIDTH || potH !== s.LAND_HEIGHT) {
+  const resized = potW !== s.LAND_WIDTH || potH !== s.LAND_HEIGHT
+  if (resized) {
     s.LAND_WIDTH = potW
     s.LAND_HEIGHT = potH
     s.LAND_WIDTH_MASK = ~(potW - 1)
     s.LAND_HEIGHT_MASK = ~(potH - 1)
     s.cWaterLine = potH
-    // shortcut: rqBlurryLand (half-res LandPixels) not implemented yet, see PLAN.md §3.3
-    s.LandPixels = new Uint32Array(potW * potH)
     s.Land = new Uint16Array(potW * potH)
     s.LandDirty = new Uint8Array((potH >> 5) * (potW >> 5))
   }
+  // also when only rqBlurryLand changed (Pascal starts each game in a fresh process)
+  const pixels = (s.cReducedQuality & rqBlurryLand) === 0 ? potW * potH : (potW >> 1) * (potH >> 1)
+  if (resized || s.LandPixels.length !== pixels) s.LandPixels = new Uint32Array(pixels)
 }
 
 // first land pixel column from the left (or right) edge, scanning bottom-up like Pascal

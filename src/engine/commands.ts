@@ -1,0 +1,441 @@
+// Port of uCommands.pas (ParseCommand, variable registry) and the gameplay/scheme handlers of
+// uCommandHandlers.pas. IPC (SendIPC) is the v3 net layer and not ported; local play is never external.
+
+import {
+  AddAmmoStore,
+  SetAmmoDelay,
+  SetAmmoLoadout,
+  SetAmmoProbability,
+  SetAmmoReinforcement,
+} from "./ammos.ts"
+import {
+  ammoprop_NeedTarget,
+  cMaxSlotIndex,
+  gfInfAttack,
+  gfPerHogAmmo,
+  gfSharedAmmo,
+  gmAttack,
+  gmDown,
+  gmHJump,
+  gmLeft,
+  gmLJump,
+  gmPrecise,
+  gmRight,
+  gmSlot,
+  gmSwitch,
+  gmTimer,
+  gmUp,
+  gmWeapon,
+  gstHHDriven,
+  MSGPARAM_INVALID,
+} from "./consts.ts"
+import type { TGear } from "./gears/gear.ts"
+import { HHGetBouncinessMsg, HHGetTimerMsg } from "./gears/hedgehog.ts"
+import { processState } from "./gears/process.ts"
+import { landState } from "./land/land.ts"
+import { AddRandomness, SetRandomSeed } from "./random.ts"
+import { Skipped } from "./stats.ts"
+import { AddHH, AddTeam } from "./teams.ts"
+import type { TMapGen, TWorldEdge } from "./types.ts"
+import { vars } from "./variables.ts"
+
+type TCommandHandler = (s: string) => void
+interface TVariable {
+  Handler: TCommandHandler
+  Trusted: boolean
+  Rand: boolean
+}
+
+const Variables = new Map<string, TVariable>()
+
+function RegisterVariable(
+  Name: string,
+  Handler: TCommandHandler,
+  Trusted: boolean,
+  Rand = false,
+): void {
+  Variables.set(Name, { Handler, Trusted, Rand })
+}
+
+// uUtils.pas:647
+export const CheckNoTeamOrHH = (): boolean =>
+  vars.CurrentTeam === null || vars.CurrentHedgehog?.Gear == null
+
+// SDLNet_Read32 of the shortstring (length byte + first 3 chars), big-endian
+function read32(cmd: string): number {
+  const b = [
+    cmd.length & 0xff,
+    cmd.charCodeAt(0) || 0,
+    cmd.charCodeAt(1) || 0,
+    cmd.charCodeAt(2) || 0,
+  ]
+  return (
+    ((b[0] as number) * 0x1_00_00_00 +
+      ((b[1] as number) << 16) +
+      ((b[2] as number) << 8) +
+      (b[3] as number)) >>>
+    0
+  )
+}
+
+// uCommands.pas:84
+export function ParseCommand(CmdStr: string, TrustedSource = true): void {
+  if (CmdStr.length === 0) return
+  let cmd = CmdStr.startsWith("/") || CmdStr.startsWith("$") ? CmdStr.slice(1) : CmdStr
+  const sp = cmd.indexOf(" ")
+  const s = sp < 0 ? "" : cmd.slice(sp + 1)
+  cmd = sp < 0 ? cmd : cmd.slice(0, sp)
+  const t = Variables.get(cmd)
+  if (!(t && (TrustedSource || t.Trusted))) return
+  if (t.Rand && !CheckNoTeamOrHH())
+    vars.CheckSum = (vars.CheckSum ^ read32(cmd) ^ (s.length & 0xff) ^ vars.GameTicks) >>> 0
+  t.Handler(s)
+}
+
+// uCommands.pas StopMessages
+export function StopMessages(Message: number): void {
+  if ((Message & gmLeft) !== 0) ParseCommand("/-left")
+  else if ((Message & gmRight) !== 0) ParseCommand("/-right")
+  else if ((Message & gmUp) !== 0) ParseCommand("/-up")
+  else if ((Message & gmDown) !== 0) ParseCommand("/-down")
+  else if ((Message & gmAttack) !== 0) ParseCommand("/-attack")
+}
+
+const hogGear = (): TGear => vars.CurrentHedgehog?.Gear as TGear
+
+// uCommandHandlers.pas:181 ff: +left/-left, +right, +up, +down, +precise, ljump, hjump, switch
+function msgOn(flag: number, hideFinger = true): TCommandHandler {
+  return () => {
+    if (CheckNoTeamOrHH()) return
+    if (hideFinger) vars.bShowFinger = false
+    hogGear().Message |= flag & vars.InputMask
+  }
+}
+function msgOff(flag: number): TCommandHandler {
+  return () => {
+    if (CheckNoTeamOrHH()) return
+    hogGear().Message &= ~(flag & vars.InputMask)
+  }
+}
+
+// uCommandHandlers.pas:332
+function chAttack_p(): void {
+  if (CheckNoTeamOrHH()) return
+  vars.bShowFinger = false
+  const g = hogGear()
+  if ((g.State & gstHHDriven) === 0) return
+  const cur = vars.CurrentHedgehog
+  const inbtwn =
+    (landState.GameFlags & gfInfAttack) !== 0 &&
+    ((vars.Ammoz[cur?.CurAmmoType ?? 0]?.Ammo.Propz ?? 0) & ammoprop_NeedTarget) !== 0
+  if (!inbtwn) vars.FollowGear = g
+  g.Message |= gmAttack & vars.InputMask
+}
+
+// uCommandHandlers.pas:383 (local play: no desync check)
+function chNextTurn(): void {
+  if (!vars.AllInactive) throw new Error("/nextturn called when not all gears are inactive")
+  vars.CheckSum = (vars.CheckSum ^ vars.GameTicks) >>> 0
+  for (let gi = vars.GearsList; gi !== null; gi = gi.NextGear) {
+    vars.CheckSum =
+      (vars.CheckSum ^
+        gi.X.Round ^
+        gi.X.Frac ^
+        gi.dX.Round ^
+        gi.dX.Frac ^
+        gi.Y.Round ^
+        gi.Y.Frac ^
+        gi.dY.Round ^
+        gi.dY.Frac) >>>
+      0
+    AddRandomness(vars.CheckSum)
+  }
+}
+
+// uCommandHandlers.pas:412
+function chTimer(s: string): void {
+  if (CheckNoTeamOrHH()) return
+  if (!(s.length === 1 && s >= "1" && s <= "5")) throw new Error("Malformed /timer")
+  vars.bShowFinger = false
+  const g = hogGear()
+  g.Message |= gmTimer & vars.InputMask
+  g.MsgParam = s.charCodeAt(0) - 48
+}
+
+// uCommandHandlers.pas:431
+function chTimerU(): void {
+  if (CheckNoTeamOrHH()) return
+  const g = hogGear()
+  let t = (g.Message & gmPrecise) === 0 ? HHGetTimerMsg(g) : HHGetBouncinessMsg(g)
+  if (t === MSGPARAM_INVALID) return
+  t++
+  if (t > 5) t = 1
+  ParseCommand(`timer ${String.fromCodePoint((t % 255) + 48)}`)
+}
+
+// uCommandHandlers.pas:456
+function chSlot(s: string): void {
+  if (s.length !== 1 || CheckNoTeamOrHH()) return
+  const slot = (s.charCodeAt(0) - 49) >>> 0
+  if (slot > cMaxSlotIndex) return
+  vars.bShowFinger = false
+  const g = hogGear()
+  g.Message |= gmSlot & vars.InputMask
+  g.MsgParam = slot
+}
+
+// uCommandHandlers.pas:480 ("~" stands for amNothing)
+function chSetWeapon(s: string): void {
+  if (CheckNoTeamOrHH()) return
+  const code = s === "~" ? 0 : s.charCodeAt(0)
+  if (s.length !== 1) throw new Error("Malformed /setweap")
+  const g = hogGear()
+  g.Message |= gmWeapon & vars.InputMask
+  g.MsgParam = code
+}
+
+// uGears.pas chSkip
+function chSkip(): void {
+  Skipped()
+  processState.skipFlag = true
+}
+
+const int = (s: string): number => Number.parseInt(s, 10) | 0 // NOSONAR LongInt wrap
+
+// uCommandHandlers.pas:864
+function chGameFlags(s: string): void {
+  landState.GameFlags = int(s) >>> 0
+  if ((landState.GameFlags & gfSharedAmmo) !== 0) landState.GameFlags &= ~gfPerHogAmmo
+}
+
+// uCommandHandlers.pas:565 (cSeed is re-applied at game start, uGame gsStart)
+function chSetSeed(s: string): void {
+  SetRandomSeed(s, true)
+  vars.cSeed = s
+}
+
+const firstWord = (s: string): [string, string] => {
+  const i = s.indexOf(" ")
+  return i < 0 ? [s, ""] : [s.slice(0, i), s.slice(i + 1)]
+}
+
+// uTeams.pas:844 "addteam <hash> <color> <name>"
+function chAddTeam(s: string): void {
+  const [hash, rest] = firstWord(s)
+  const [color, name] = firstWord(rest)
+  const team = AddTeam((Number.parseInt(color, 10) | 0xff_00_00_00) >>> 0)
+  team.TeamName = name
+  team.PlayerHash = hash
+}
+
+// uTeams.pas:736 "addhh <botlevel> <health> <name>"
+function chAddHH(s: string): void {
+  const [bot, rest] = firstWord(s)
+  const [health, name] = firstWord(rest)
+  AddHH(int(bot), int(health), name)
+}
+
+// uTeams.pas:1022 hat/grave/fort/flag and uSound voicepack: cosmetic team/hog settings
+function registerCosmetics(): void {
+  RegisterVariable(
+    "hat",
+    (s) => {
+      if (vars.CurrentHedgehog) vars.CurrentHedgehog.Hat = s
+    },
+    false,
+  )
+  const teamField = (f: "GraveName" | "FortName" | "Flag" | "voicepack") => (s: string) => {
+    if (vars.CurrentTeam) vars.CurrentTeam[f] = s
+  }
+  RegisterVariable("grave", teamField("GraveName"), false)
+  RegisterVariable("fort", teamField("FortName"), false)
+  RegisterVariable("flag", teamField("Flag"), false)
+  RegisterVariable("voicepack", teamField("voicepack"), false)
+  RegisterVariable(
+    "theme",
+    (s) => {
+      vars.Theme = s
+    },
+    false,
+  )
+  RegisterVariable("scriptparam", () => undefined, false)
+}
+
+// uCommandHandlers.pas:933 initModule (gameplay + scheme subset) + uAmmos/uTeams config commands
+export function initCommands(): void {
+  Variables.clear()
+  RegisterVariable("+right", msgOn(gmRight), false, true)
+  RegisterVariable("-right", msgOff(gmRight), false, true)
+  RegisterVariable("+up", msgOn(gmUp), false, true)
+  RegisterVariable("-up", msgOff(gmUp), false, true)
+  RegisterVariable("+left", msgOn(gmLeft), false, true)
+  RegisterVariable("-left", msgOff(gmLeft), false, true)
+  RegisterVariable("+attack", chAttack_p, false)
+  RegisterVariable("+down", msgOn(gmDown), false, true)
+  RegisterVariable("-down", msgOff(gmDown), false, true)
+  RegisterVariable("hjump", msgOn(gmHJump), false, true)
+  RegisterVariable("ljump", msgOn(gmLJump), false, true)
+  RegisterVariable("nextturn", chNextTurn, false)
+  RegisterVariable("-attack", msgOff(gmAttack), false)
+  RegisterVariable("slot", chSlot, false)
+  RegisterVariable("setweap", chSetWeapon, false, true)
+  RegisterVariable("+precise", msgOn(gmPrecise), false, true)
+  RegisterVariable("-precise", msgOff(gmPrecise), false, true)
+  RegisterVariable("switch", msgOn(gmSwitch), false)
+  RegisterVariable("timer", chTimer, false, true)
+  RegisterVariable("timer_u", chTimerU, true)
+  RegisterVariable("skip", chSkip, false)
+  const setters: [string, (v: number) => void][] = [
+    [
+      "template_filter",
+      (v) => {
+        landState.cTemplateFilter = v
+      },
+    ],
+    [
+      "maze_size",
+      (v) => {
+        landState.cTemplateFilter = v
+      },
+    ],
+    [
+      "mapgen",
+      (v) => {
+        landState.cMapGen = v as TMapGen
+      },
+    ],
+    [
+      "feature_size",
+      (v) => {
+        landState.cFeatureSize = v
+      },
+    ],
+    [
+      "delay",
+      (v) => {
+        vars.cInactDelay = v
+      },
+    ],
+    [
+      "ready",
+      (v) => {
+        vars.cReadyDelay = v
+      },
+    ],
+    [
+      "casefreq",
+      (v) => {
+        vars.cCaseFactor = v
+      },
+    ],
+    [
+      "healthprob",
+      (v) => {
+        vars.cHealthCaseProb = v
+      },
+    ],
+    [
+      "hcaseamount",
+      (v) => {
+        vars.cHealthCaseAmount = v
+      },
+    ],
+    [
+      "sd_turns",
+      (v) => {
+        vars.cSuddenDTurns = v
+      },
+    ],
+    [
+      "waterrise",
+      (v) => {
+        vars.cWaterRise = v
+      },
+    ],
+    [
+      "healthdec",
+      (v) => {
+        vars.cHealthDecrease = v
+      },
+    ],
+    [
+      "inithealth",
+      (v) => {
+        vars.cInitHealth = v
+      },
+    ],
+    [
+      "damagepct",
+      (v) => {
+        vars.cDamagePercent = v
+      },
+    ],
+    [
+      "ropepct",
+      (v) => {
+        vars.cRopePercent = v
+      },
+    ],
+    [
+      "getawaytime",
+      (v) => {
+        vars.cGetAwayTime = v
+      },
+    ],
+    [
+      "minedudpct",
+      (v) => {
+        vars.cMineDudPercent = v
+      },
+    ],
+    [
+      "minesnum",
+      (v) => {
+        vars.cLandMines = v
+      },
+    ],
+    [
+      "airmines",
+      (v) => {
+        vars.cAirMines = v
+      },
+    ],
+    [
+      "explosives",
+      (v) => {
+        vars.cExplosives = v
+      },
+    ],
+    [
+      "turntime",
+      (v) => {
+        vars.cHedgehogTurnTime = v
+      },
+    ],
+    [
+      "minestime",
+      (v) => {
+        vars.cMinesTime = v
+      },
+    ],
+    [
+      "worldedge",
+      (v) => {
+        landState.WorldEdge = v as TWorldEdge
+      },
+    ],
+  ]
+  for (const [name, set] of setters) RegisterVariable(name, (s) => set(int(s)), false)
+  RegisterVariable("gmflags", chGameFlags, false)
+  RegisterVariable("seed", chSetSeed, false)
+  RegisterVariable("addteam", chAddTeam, false)
+  RegisterVariable("addhh", chAddHH, false)
+  RegisterVariable("ammloadt", SetAmmoLoadout, false)
+  RegisterVariable("ammdelay", SetAmmoDelay, false)
+  RegisterVariable("ammprob", SetAmmoProbability, false)
+  RegisterVariable("ammreinf", SetAmmoReinforcement, false)
+  RegisterVariable("ammstore", () => AddAmmoStore(), false)
+  registerCosmetics()
+}
+
+initCommands()

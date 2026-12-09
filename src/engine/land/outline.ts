@@ -116,7 +116,8 @@ function fillSpans(
 // uLandOutline.pas:57
 export function FillLand(x: number, y: number, border: number, value: number): void {
   stack.Count = 0
-  const xl = x - 1
+  // clamped: a seed at x = 0 must not reach into the previous row
+  const xl = Math.max(x - 1, 0)
   const xr = x
   Push(xl, xr, y, -1)
   Push(xl, xr, y, 1)

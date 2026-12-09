@@ -1,10 +1,11 @@
 // Local game setup (QTfrontend/ui/page/pagemultiplayer.cpp + gamecfgwidget + teamselect):
 // map with live preview, scheme, weapon set, playing teams with color and hog count.
 import data from "virtual:hw-data"
-import type { GameSetup, PlayingTeam } from "../data/gameConfig.ts"
+import type { GameSetup, MapSettings, PlayingTeam } from "../data/gameConfig.ts"
 import { defaultSchemes, defaultWeaponSets, teamColors } from "../data/presets.ts"
 import { HEDGEHOGS_PER_TEAM } from "../data/teams.ts"
 import { landState } from "../engine/land/land.ts"
+import { TMapGen } from "../engine/types.ts"
 import { button, el, input, select, show } from "./dom.ts"
 import { drawPreview, genPreview, PREVIEW_H, PREVIEW_W } from "./mapPreview.ts"
 import { randomSeed, savePrefs, state } from "./state.ts"
@@ -44,12 +45,100 @@ function startProblem(teams: readonly PlayingTeam[]): string {
   return ""
 }
 
+// mapContainer.cpp: generated map kinds, then the static maps
+const mapKinds: readonly (readonly [string, string])[] = [
+  ["gen:0", "Random map"],
+  ["gen:1", "Random maze"],
+  ["gen:2", "Random perlin"],
+  ["gen:4", "Forts"],
+  ...data.maps.map((m) => [`map:${m.name}`, m.name.replaceAll("_", " ")] as const),
+]
+// mapContainer.cpp:284 maze styles, also used by perlin (cTemplateFilter via e$maze_size)
+const mazeStyles = [
+  "Small tunnels",
+  "Medium tunnels",
+  "Large tunnels",
+  "Small islands",
+  "Medium islands",
+  "Large islands",
+].map((t, i) => [String(i), t] as const)
+
+const mapKind = (map: MapSettings): string => (map.map ? `map:${map.map}` : `gen:${map.mapgen}`)
+
+function setMapKind(map: MapSettings, kind: string): void {
+  if (kind.startsWith("map:")) {
+    const m = data.maps.find((x) => `map:${x.name}` === kind)
+    map.map = m?.name
+    map.mapgen = TMapGen.mgRandom
+    if (m && data.themes.includes(m.theme)) map.theme = m.theme
+  } else {
+    map.map = undefined
+    map.mapgen = Number(kind.slice(4)) as TMapGen
+  }
+}
+
+// bumped on every preview refresh: a late image load must not replace a newer preview
+let previewGen = 0
+
+// static maps: frontend preview image and map.cfg hog limit
+function drawStaticPreview(canvas: HTMLCanvasElement, name: string): void {
+  landState.MaxHedgehogs = data.maps.find((m) => m.name === name)?.hogs ?? 18
+  const gen = previewGen
+  const img = new Image()
+  img.onload = () => {
+    if (gen !== previewGen) return
+    const ctx = canvas.getContext("2d")
+    ctx?.clearRect(0, 0, PREVIEW_W, PREVIEW_H)
+    ctx?.drawImage(img, 0, 0, PREVIEW_W, PREVIEW_H)
+  }
+  img.src = `data/Maps/${name}/preview.png`
+}
+
+// controls that depend on the map kind
+function mapOptions(map: MapSettings, refresh: () => void): HTMLElement[] {
+  if (map.map) return []
+  const features = input(
+    "Features",
+    String(map.featureSize),
+    (v) => {
+      map.featureSize = Number(v)
+      refresh()
+    },
+    { type: "range", min: 1, max: 25 },
+  )
+  if (map.mapgen === TMapGen.mgMaze || map.mapgen === TMapGen.mgPerlin) {
+    const style = select("Style", mazeStyles, String(map.mazeSize), (v) => {
+      map.mazeSize = Number(v)
+      refresh()
+    })
+    return [style, features]
+  }
+  if (map.mapgen === TMapGen.mgForts) return [features]
+  const filter = select("Map type", templateFilters, String(map.templateFilter), (v) => {
+    map.templateFilter = Number(v)
+    refresh()
+  })
+  return [filter, features]
+}
+
 function mapPanel(onChange: () => void): HTMLElement {
   const map = state.prefs.map
   const canvas = el("canvas", { width: PREVIEW_W, height: PREVIEW_H, class: "preview" })
+  const options = el("div", { class: "map-options" })
+  const theme = el("div", {})
   const refresh = (): void => {
-    drawPreview(canvas, genPreview(map))
+    previewGen++
+    if (map.map) drawStaticPreview(canvas, map.map)
+    else drawPreview(canvas, genPreview(map))
     onChange()
+  }
+  const rebuild = (): void => {
+    options.replaceChildren(...mapOptions(map, refresh))
+    theme.replaceChildren(
+      select("Theme", data.themes, map.theme, (v) => {
+        map.theme = v
+      }),
+    )
   }
   const seed = input("Seed", map.seed, (v) => {
     map.seed = v
@@ -61,6 +150,12 @@ function mapPanel(onChange: () => void): HTMLElement {
     if (field) field.value = map.seed
     refresh()
   }
+  const kind = select("Map", mapKinds, mapKind(map), (v) => {
+    setMapKind(map, v)
+    rebuild()
+    refresh()
+  })
+  rebuild()
   // after the panel is attached, so a slow generation does not delay the screen
   requestAnimationFrame(refresh)
   return el(
@@ -69,23 +164,10 @@ function mapPanel(onChange: () => void): HTMLElement {
     el("legend", {}, "Map"),
     canvas,
     button("New map", newSeed),
-    select("Map type", templateFilters, String(map.templateFilter), (v) => {
-      map.templateFilter = Number(v)
-      refresh()
-    }),
-    input(
-      "Features",
-      String(map.featureSize),
-      (v) => {
-        map.featureSize = Number(v)
-        refresh()
-      },
-      { type: "range", min: 1, max: 25 },
-    ),
+    kind,
+    options,
     seed,
-    select("Theme", data.themes, map.theme, (v) => {
-      map.theme = v
-    }),
+    theme,
   )
 }
 

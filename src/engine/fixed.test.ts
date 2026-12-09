@@ -89,6 +89,19 @@ const N = 20_000
 const same = (a: hwFloat, b: hwFloat): boolean =>
   a.isNegative === b.isNegative && a.Round === b.Round && a.Frac === b.Frac
 
+function expectCompare(
+  a: hwFloat,
+  b: hwFloat,
+  oa: ReturnType<typeof toO>,
+  ob: ReturnType<typeof toO>,
+): void {
+  const va = oa.n ? -oa.q : oa.q
+  const vb = ob.n ? -ob.q : ob.q
+  if (oa.q === 0n && ob.q === 0n) return
+  expect(hwLt(a, b)).toBe(va < vb || (va === vb && oa.n && !ob.n))
+  expect(hwGt(a, b)).toBe(va > vb || (va === vb && !oa.n && ob.n))
+}
+
 describe("fixed vs BigInt oracle", () => {
   it("add, sub, mul, sqr, compare", () => {
     for (let i = 0; i < N; i++) {
@@ -100,12 +113,7 @@ describe("fixed vs BigInt oracle", () => {
       expect(same(hwSub(a, b), fromO(oSub(oa, ob)))).toBe(true)
       expect(same(hwMul(a, b), fromO(oMul(oa, ob)))).toBe(true)
       expect(same(hwSqr(a), fromO(oSqr(oa)))).toBe(true)
-      const va = oa.n ? -oa.q : oa.q
-      const vb = ob.n ? -ob.q : ob.q
-      if (oa.q !== 0n || ob.q !== 0n) {
-        expect(hwLt(a, b)).toBe(va < vb || (va === vb && oa.n && !ob.n))
-        expect(hwGt(a, b)).toBe(va > vb || (va === vb && !oa.n && ob.n))
-      }
+      expectCompare(a, b, oa, ob)
     }
   })
 

@@ -13,7 +13,7 @@ import {
 } from "../consts.ts"
 import { _0_2 } from "../fixedConsts.ts"
 import { GetRandom, SetRandomSeed } from "../random.ts"
-import { GenLandSurface, GenMap, type TThemeImages } from "./genMap.ts"
+import { GenMap } from "./genMap.ts"
 import { GenTemplated, SelectTemplate } from "./genTemplated.ts"
 import {
   DrawExplosion,
@@ -23,6 +23,7 @@ import {
   setLandBackSurface,
 } from "./graphics.ts"
 import { landState, ResizeLand, toPowerOf2 } from "./land.ts"
+import { GenLandSurface } from "./landSurface.ts"
 import { BezierizeEdge, FillLand, type TPixAr } from "./outline.ts"
 import {
   CavernTemplates,
@@ -34,9 +35,11 @@ import {
   SmallTemplates,
   WackyTemplates,
 } from "./templates.ts"
+import type { TThemeData } from "./theme.ts"
 
-const flatTex = (color: number): TThemeImages => ({
+const flatTex = (color: number): TThemeData => ({
   LandTex: { width: 1, height: 1, pixels: new Uint32Array([color]) },
+  Girder: { width: 16, height: 8, pixels: new Uint32Array(16 * 8).fill(0xff_00_ff_00) },
 })
 
 const resetLand = (w: number, h: number): void => {
@@ -84,9 +87,9 @@ describe("land storage (uLandUtils.ResizeLand)", () => {
     const s = landState
     expect(s.Land).toBeInstanceOf(Uint16Array)
     expect(s.LandPixels).toBeInstanceOf(Uint32Array)
-    expect(s.Land.length).toBe(512 * 128)
-    expect(s.LandPixels.length).toBe(512 * 128)
-    expect(s.LandDirty.length).toBe((128 >> 5) * (512 >> 5))
+    expect(s.Land).toHaveLength(512 * 128)
+    expect(s.LandPixels).toHaveLength(512 * 128)
+    expect(s.LandDirty).toHaveLength((128 >> 5) * (512 >> 5))
     // LandView uploads pixels as RGBA bytes; a fully opaque white pixel is 0xFFFFFFFF, red is 0xFF0000FF
     s.LandPixels[0] = 0xff_00_00_ff
     expect(new Uint8Array(s.LandPixels.buffer, 0, 4)).toEqual(new Uint8Array([255, 0, 0, 255]))
@@ -95,12 +98,12 @@ describe("land storage (uLandUtils.ResizeLand)", () => {
 
 describe("template generator (uLand.SelectTemplate, uLandGenTemplateBased, uLandOutline)", () => {
   it("template table generated from uLandTemplates.pas has 47 entries + filter groups", () => {
-    expect(EdgeTemplates.length).toBe(47)
-    expect(SmallTemplates.length).toBe(3)
-    expect(MediumTemplates.length).toBe(19)
-    expect(LargeTemplates.length).toBe(18)
-    expect(CavernTemplates.length).toBe(6)
-    expect(WackyTemplates.length).toBe(5)
+    expect(EdgeTemplates).toHaveLength(47)
+    expect(SmallTemplates).toHaveLength(3)
+    expect(MediumTemplates).toHaveLength(19)
+    expect(LargeTemplates).toHaveLength(18)
+    expect(CavernTemplates).toHaveLength(6)
+    expect(WackyTemplates).toHaveLength(5)
     expect(GroupedTemplatesCount).toBe(51)
     for (const t of EdgeTemplates) {
       expect(t.BasePoints.at(-1)?.x).toBe(NTPX)

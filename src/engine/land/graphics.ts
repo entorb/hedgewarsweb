@@ -1,5 +1,6 @@
 // Port of uLandGraphics.pas (explosion/line drawing subset used by land generation).
 import {
+  lfAllObjMask,
   lfBasic,
   lfCurHogCrate,
   lfDamaged,
@@ -11,8 +12,9 @@ import {
   lfNotHHObjShift,
   lfNotHHObjSize,
   lfObject,
+  rqBlurryLand,
 } from "../consts.ts"
-import { landState } from "./land.ts"
+import { landState, pixelIndex } from "./land.ts"
 
 export interface LandRect {
   x: number
@@ -67,9 +69,22 @@ function gearFillValue(v: number, fill: fillType): number {
   }
 }
 
-// uVariables.pas:2842 (RGBA bytes R,G,B,A)
-export const ExplosionBorderColor = 0xff_80_80_80
-export const ExplosionBorderColorNoA = ExplosionBorderColor & 0xff_ff_ff // NOSONAR unsigned color, no wrap
+// uVariables.pas:2839 (RGBA bytes R,G,B,A); R/G/B default to decimal 80 while the color is $80
+// (Pascal quirk), theme.cfg `border` sets all of them (uLandObjects.pas:820)
+let ExplosionBorderColorR = 80
+let ExplosionBorderColorG = 80
+let ExplosionBorderColorB = 80
+export let ExplosionBorderColor = 0xff_80_80_80
+let ExplosionBorderColorNoA = ExplosionBorderColor & 0xff_ff_ff // NOSONAR unsigned color, no wrap
+
+// null = uVariables defaults, else theme.cfg `border = r, g, b`
+export function setExplosionBorderColor(c: { r: number; g: number; b: number } | null): void {
+  ExplosionBorderColorR = c?.r ?? 80
+  ExplosionBorderColorG = c?.g ?? 80
+  ExplosionBorderColorB = c?.b ?? 80
+  ExplosionBorderColorNoA = c ? c.r | (c.g << 8) | (c.b << 16) : 0x80_80_80
+  ExplosionBorderColor = (ExplosionBorderColorNoA | 0xff_00_00_00) >>> 0
+}
 
 // LandBackSurface: theme LandBackTex, tiled behind explosion holes (uLandGraphics.pas:1316).
 let LandBackSurface: { width: number; height: number; pixels: Uint32Array } | null = null
@@ -85,14 +100,13 @@ function LandBackPixel(x: number, y: number): number {
   return pixels[width * (y % height) + (x % width)] as number
 }
 
-// uLandGraphics.pas:76
-function drawPixelBG(landX: number, landY: number, pixelX: number, pixelY: number): number {
+// uLandGraphics.pas:76 (px: LandPixels index, half res with rqBlurryLand)
+function drawPixelBG(landX: number, landY: number, px: number): number {
   const s = landState
   const { Land, LandPixels, LAND_WIDTH } = s
   const idx = landY * LAND_WIDTH + landX
   const land = Land[idx] as number
   if ((land & lfIndestructible) !== 0) return 0
-  const px = pixelY * LAND_WIDTH + pixelX
   if ((land & lfBasic) !== 0 && (LandPixels[px] as number) >>> 24 === 255 && !s.disableLandBack) {
     LandPixels[px] = LandBackPixel(landX, landY)
     return 1
@@ -104,14 +118,14 @@ function drawPixelBG(landX: number, landY: number, pixelX: number, pixelY: numbe
 }
 
 // uLandGraphics.pas:91
-function drawPixelEBC(landX: number, landY: number, pixelX: number, pixelY: number): void {
+function drawPixelEBC(landX: number, landY: number, px: number): void {
   const s = landState
   const { Land, LandPixels, LAND_WIDTH } = s
   const idx = landY * LAND_WIDTH + landX
   const land = Land[idx] as number
   if ((land & lfIndestructible) !== 0) return
   if ((land & lfBasic) === 0 && (land & lfObject) === 0) return
-  LandPixels[pixelY * LAND_WIDTH + pixelX] = ExplosionBorderColor
+  LandPixels[px] = ExplosionBorderColor
   Land[idx] = (land | lfDamaged) & ~lfIce
   s.LandDirty[(landY >> 5) * (s.LAND_WIDTH >> 5) + (landX >> 5)] = 1
 }
@@ -124,17 +138,17 @@ function FillLandCircleLineFT(y: number, fromPix: number, toPix: number, fill: f
   for (let i = fromPix; i <= toPix; i++) {
     switch (fill) {
       case fillType.backgroundPixel:
-        count += drawPixelBG(i, y, i, y)
+        count += drawPixelBG(i, y, pixelIndex(i, y))
         break
       case fillType.ebcPixel:
-        drawPixelEBC(i, y, i, y)
+        drawPixelEBC(i, y, pixelIndex(i, y))
         break
       case fillType.nullPixel:
         if (
           ((Land[y * LAND_WIDTH + i] as number) & lfIndestructible) === 0 &&
           (!s.disableLandBack || (Land[y * LAND_WIDTH + i] as number) > 255)
         ) {
-          LandPixels[y * LAND_WIDTH + i] = ExplosionBorderColorNoA
+          LandPixels[pixelIndex(i, y)] = ExplosionBorderColorNoA
         }
         break
       default:
@@ -300,4 +314,189 @@ export function DrawLine(X1: number, Y1: number, X2: number, Y2: number, Color: 
       Land[y * LAND_WIDTH + x] = Color
     }
   }
+}
+
+const AMask = 0xff_00_00_00
+
+// uLandGraphics.pas:1013 alpha of a LandPixels neighbour (half res grid with rqBlurryLand)
+function pixelNeighbour(X: number, Y: number, i: number, j: number): boolean {
+  const s = landState
+  if ((s.cReducedQuality & rqBlurryLand) === 0)
+    return ((s.LandPixels[(Y + i) * s.LAND_WIDTH + X + j] as number) & AMask) !== 0
+  const ny = (Y >> 1) + i
+  const nx = (X >> 1) + j
+  if ((ny & (s.LAND_HEIGHT_MASK >> 1)) !== 0 || (nx & (s.LAND_WIDTH_MASK >> 1)) !== 0) return false
+  return ((s.LandPixels[ny * (s.LAND_WIDTH >> 1) + nx] as number) & AMask) !== 0
+}
+
+// uLandGraphics.pas:1013 count solid neighbours of a pixel
+function despeckleNeighbours(X: number, Y: number, pixelsweep: boolean): number {
+  const s = landState
+  const { Land, LAND_WIDTH } = s
+  let c = 0
+  for (let i = -1; i <= 1; i++) {
+    for (let j = -1; j <= 1; j++) {
+      const ny = Y + i
+      const nx = X + j
+      if ((i === 0 && j === 0) || (ny & s.LAND_HEIGHT_MASK) !== 0 || (nx & s.LAND_WIDTH_MASK) !== 0)
+        continue
+      if (pixelsweep ? pixelNeighbour(X, Y, i, j) : (Land[ny * LAND_WIDTH + nx] as number) > 255)
+        c++
+    }
+  }
+  return c
+}
+
+// uLandGraphics.pas:1013
+function Despeckle(X: number, Y: number): boolean {
+  const s = landState
+  const { Land, LandPixels, LAND_WIDTH } = s
+  const idx = Y * LAND_WIDTH + X
+  const px = pixelIndex(X, Y)
+  const v = Land[idx] as number
+  const pixelsweep = v <= lfAllObjMask && ((LandPixels[px] as number) & AMask) !== 0
+  if (!(((v & lfDamaged) !== 0 && (v & lfIndestructible) === 0) || pixelsweep)) return false
+  if (despeckleNeighbours(X, Y, pixelsweep) >= 4) return false
+  if ((v & lfBasic) !== 0 && !s.disableLandBack) {
+    LandPixels[px] = LandBackPixel(X, Y)
+  } else {
+    LandPixels[px] = (LandPixels[px] as number) & ~AMask
+  }
+  if (pixelsweep) return false
+  Land[idx] = 0
+  return true
+}
+
+// uLandGraphics.pas:1079 a bit of AA for explosion borders (R low byte, A high byte)
+function Smooth(X: number, Y: number): void {
+  const s = landState
+  const { Land, LandPixels, LAND_WIDTH } = s
+  if (((Land[Y * LAND_WIDTH + X] as number) & lfDamaged) === 0) return
+  if (Y <= s.topY + 1 || Y >= s.LAND_HEIGHT - 2 || X <= s.leftX + 1 || X >= s.rightX - 1) return
+  let c = 8
+  let r = 0
+  let g = 0
+  let b = 0
+  let a = 0
+  for (let nx = X - 1; nx <= X + 1; nx++) {
+    for (let ny = Y - 1; ny <= Y + 1; ny++) {
+      if (((Land[ny * LAND_WIDTH + nx] as number) & lfDamaged) !== 0) continue
+      const p = LandPixels[ny * LAND_WIDTH + nx] as number
+      r += p & 0xff
+      g += (p >>> 8) & 0xff
+      b += (p >>> 16) & 0xff
+      a += p >>> 24
+      c--
+    }
+  }
+  if (c < 1) return
+  r += c * ExplosionBorderColorR
+  g += c * ExplosionBorderColorG
+  b += c * ExplosionBorderColorB
+  a += c * 255
+  LandPixels[Y * LAND_WIDTH + X] =
+    (Math.trunc(r / 8) |
+      (Math.trunc(g / 8) << 8) |
+      (Math.trunc(b / 8) << 16) |
+      (Math.trunc(a / 8) << 24)) >>>
+    0
+}
+
+// mark a neighbour tile dirty while despeckling at a tile edge; returns true if it did
+function markNeighbour(
+  x: number,
+  y: number,
+  xx: number,
+  yy: number,
+  tw: number,
+  th: number,
+): boolean {
+  const d = landState.LandDirty
+  const tx = x * 32
+  const ty = y * 32
+  let r = false
+  if (yy === ty && y > 0) {
+    d[(y - 1) * tw + x] = 1
+    r = true
+  } else if (yy === ty + 31 && y < th - 1) {
+    d[(y + 1) * tw + x] = 1
+    r = true
+  }
+  if (xx === tx && x > 0) {
+    d[y * tw + x - 1] = 1
+    r = true
+  } else if (xx === tx + 31 && x < tw - 1) {
+    d[y * tw + x + 1] = 1
+    r = true
+  }
+  return r
+}
+
+// despeckle one dirty 32x32 tile until stable; returns [anyRemoved, recheck]
+function sweepTile(x: number, y: number, tw: number, th: number): [boolean, boolean] {
+  let bRes = false
+  let recheck = false
+  const tx = x * 32
+  const ty = y * 32
+  let resweep = true
+  while (resweep) {
+    resweep = false
+    for (let yy = ty; yy <= ty + 31; yy++) {
+      for (let xx = tx; xx <= tx + 31; xx++) {
+        if (!Despeckle(xx, yy)) continue
+        bRes = true
+        resweep = true
+        if (markNeighbour(x, y, xx, yy, tw, th)) recheck = true
+      }
+    }
+  }
+  return [bRes, recheck]
+}
+
+// uLandGraphics.pas:1228 returns whether land was removed and the tiles to re-upload
+export function SweepDirty(): { changed: boolean; rects: LandRect[] } {
+  const s = landState
+  const tw = s.LAND_WIDTH >> 5
+  const th = s.LAND_HEIGHT >> 5
+  const d = s.LandDirty
+  let bRes = false
+  let recheck = true
+  while (recheck) {
+    recheck = false
+    for (let y = 0; y < th; y++) {
+      for (let x = 0; x < tw; x++) {
+        if (d[y * tw + x] !== 1) continue
+        const [removed, again] = sweepTile(x, y, tw, th)
+        bRes ||= removed
+        recheck ||= again
+      }
+    }
+  }
+  // smooth explosion borders (except if land is blurry)
+  if ((s.cReducedQuality & rqBlurryLand) === 0) smoothDirtyTiles(tw * th)
+  return { changed: bRes, rects: collectDirtyRects(tw, th) }
+}
+
+// uLandGraphics.pas:1228 anti-alias the borders of all dirty tiles
+function smoothDirtyTiles(count: number): void {
+  const d = landState.LandDirty
+  const tw = landState.LAND_WIDTH >> 5
+  for (let i = 0; i < count; i++) {
+    if (d[i] === 0) continue
+    const x = (i % tw) * 32
+    const y = Math.trunc(i / tw) * 32
+    for (let yy = y; yy <= y + 31; yy++) for (let xx = x; xx <= x + 31; xx++) Smooth(xx, yy)
+  }
+}
+
+// uLandGraphics.pas:1228 clear the dirty flags, return the tiles to re-upload
+function collectDirtyRects(tw: number, th: number): LandRect[] {
+  const d = landState.LandDirty
+  const rects: LandRect[] = []
+  for (let i = 0; i < tw * th; i++) {
+    if (d[i] === 0) continue
+    d[i] = 0
+    rects.push({ x: (i % tw) * 32, y: Math.trunc(i / tw) * 32, w: 32, h: 32 })
+  }
+  return rects
 }

@@ -11,7 +11,7 @@ function openDb(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, 1)
     req.onupgradeneeded = () => req.result.createObjectStore(STORE)
     req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
+    req.onerror = () => reject(req.error ?? new Error("indexedDB open failed"))
   })
   return dbPromise
 }
@@ -20,9 +20,12 @@ function request<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBReq
   return openDb().then(
     (db) =>
       new Promise((resolve, reject) => {
-        const req = run(db.transaction(STORE, mode).objectStore(STORE))
-        req.onsuccess = () => resolve(req.result as T)
-        req.onerror = () => reject(req.error)
+        const tx = db.transaction(STORE, mode)
+        const req = run(tx.objectStore(STORE))
+        // resolve after the commit: a failed commit must reach save()'s localStorage fallback
+        tx.oncomplete = () => resolve(req.result as T)
+        tx.onabort = () => reject(tx.error ?? req.error ?? new Error("IDB abort"))
+        tx.onerror = () => reject(tx.error ?? req.error ?? new Error("IDB error"))
       }),
   )
 }
@@ -36,17 +39,26 @@ function readFallback<T>(key: string): T | undefined {
   }
 }
 
+// A localStorage copy only exists while the latest save failed in IndexedDB (a successful
+// IndexedDB save removes it), so it is never older than the IndexedDB value.
 export async function load<T>(key: string): Promise<T | undefined> {
+  const fallback = readFallback<T>(key)
+  if (fallback !== undefined) return fallback
   try {
-    return (await request<T | undefined>("readonly", (s) => s.get(key))) ?? readFallback<T>(key)
+    return await request<T | undefined>("readonly", (s) => s.get(key))
   } catch {
-    return readFallback<T>(key)
+    return undefined
   }
 }
 
 export async function save(key: string, value: unknown): Promise<void> {
   try {
     await request("readwrite", (s) => s.put(value, key))
+    try {
+      localStorage.removeItem(PREFIX + key)
+    } catch {
+      // localStorage disabled: nothing to clear
+    }
   } catch {
     try {
       localStorage.setItem(PREFIX + key, JSON.stringify(value))
