@@ -14,7 +14,9 @@ import {
   ammoprop_SetBounce,
   cHHRadius,
   cMaxPower,
+  cMaxTurnTime,
   cPowerDivisor,
+  ExtraTime,
   gfInfAttack,
   gmAttack,
   gmLJump,
@@ -176,6 +178,13 @@ const attackCases: Partial<Record<TAmmoType, (c: AttackCtx) => TGear | null>> = 
   [TAmmoType.amExtraDamage]: () => {
     PlaySound(TSound.sndExtraDamage)
     vars.cDamageModifier = _1_5
+    return null
+  },
+  // uGearsHedgehog.pas:470
+  [TAmmoType.amExtraTime]: () => {
+    PlaySound(TSound.sndExtraTime)
+    vars.TurnTimeLeft =
+      vars.TurnTimeLeft <= cMaxTurnTime - ExtraTime ? vars.TurnTimeLeft + ExtraTime : cMaxTurnTime
     return null
   },
   // uGearsHedgehog.pas:435

@@ -1,4 +1,4 @@
-// Acceptance tests for the phase 3a land port (PLAN.md §11). No reference engine, so expectations
+// Acceptance tests for the phase 3a land port (DONE.md §11). No reference engine, so expectations
 // come from the Pascal code (uLand*.pas) and structural invariants; determinism is checked per seed.
 import { beforeEach, describe, expect, it } from "vitest"
 import { hashTyped } from "../../testing/png.ts"

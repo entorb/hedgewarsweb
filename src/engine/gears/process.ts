@@ -1,5 +1,6 @@
 // Port of uGears.pas: ProcessGears (gear loop + end-of-turn state machine), AddMiscGears,
 // AssignHHCoords, health machine, sudden death, handler table.
+import { FreeActionsList } from "../ai/ai.ts"
 import { OnUsedAmmo, ResetWeapons } from "../ammos.ts"
 import { AddCI, TestCollisionXwithGear, TestCollisionYwithGear } from "../collisions.ts"
 import { ParseCommand } from "../commands.ts"
@@ -351,6 +352,7 @@ function stepNextTurn(): void {
     if (cur.Gear !== null && (cur.Gear.State & gstAttacked) === 0 && cur.MultiShootAttacks > 0)
       OnUsedAmmo(cur)
     EndTurnCleanup()
+    FreeActionsList() // could send -left, -right and similar commands, so before /nextturn
     ParseCommand("/nextturn")
     SwitchHedgehog()
     AfterSwitchHedgehog()

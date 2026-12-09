@@ -1,5 +1,5 @@
-// Action layer (PLAN.md §3.3): input sources (keyboard now, touch/gamepad later) emit action names;
-// mapping actions to engine commands belongs to the engine command port (PLAN.md §11).
+// Action layer (DONE.md §3.3): input sources (keyboard now, touch/gamepad later) emit action names;
+// mapping actions to engine commands belongs to the engine command port (DONE.md §11).
 type Digit = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
 
 export type Action =
@@ -51,9 +51,13 @@ export type ActionListener = (action: Action, down: boolean) => void
 // returns whether the key is bound (the caller then suppresses the browser default, e.g. F5 reload)
 export function createActionInput(getBinds: () => Binds, emit: ActionListener) {
   const held = new Map<Action, Set<string>>()
+  // action each held key started: a rebind while held must still release it
+  const pressedAs = new Map<string, Action>()
   return (code: string, down: boolean): boolean => {
-    const action = getBinds()[code]
-    if (!action) return false
+    const action = down ? getBinds()[code] : pressedAs.get(code)
+    if (!down) pressedAs.delete(code)
+    if (!action) return getBinds()[code] !== undefined
+    if (down) pressedAs.set(code, action)
     let keys = held.get(action)
     if (!keys) {
       keys = new Set()

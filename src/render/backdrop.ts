@@ -84,7 +84,7 @@ class Parallax {
     if (!center) throw new Error(`backdrop: missing ${names.main}`)
     this.center = center
     this.left = make(names.left)
-    this.right = make(names.right) ?? this.left
+    this.right = make(names.right) ?? make(names.left)
   }
 
   update(v: View, offsetY: number): void {

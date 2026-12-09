@@ -1,4 +1,4 @@
-// Main menu and screen flow, plain HTML overlay (PLAN.md §3.2, Phase 6).
+// Main menu and screen flow, plain HTML overlay (DONE.md §3.2, Phase 6).
 import type { GameSetup } from "../data/gameConfig.ts"
 import { showCredits } from "./credits.ts"
 import { button, clearUi, el, show } from "./dom.ts"

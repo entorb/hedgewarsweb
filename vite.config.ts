@@ -1,6 +1,6 @@
 import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { extname, join, normalize, relative } from "node:path"
+import { extname, join, normalize, relative, resolve } from "node:path"
 import process from "node:process"
 import { defineConfig, type Plugin } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
@@ -94,7 +94,8 @@ function originalData(): Plugin {
     },
     // preview's SPA fallback would answer missing files with index.html (200) too
     configurePreviewServer(server) {
-      server.middlewares.use("/data", dataMiddleware("dist/data"))
+      const { root, build } = server.config
+      server.middlewares.use("/data", dataMiddleware(resolve(root, build.outDir, "data")))
     },
     // writeBundle runs before vite-plugin-pwa generates the service worker (closeBundle)
     writeBundle(options) {

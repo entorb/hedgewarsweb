@@ -1,5 +1,6 @@
 // Port of uGearsUtils.pas (phase 4 subset: explosions, damage, drowning, placement, stepping).
 // Visual gears (bubbles, chunks, dust, splashes) are render-only and become events or are skipped.
+import { AwareOfExplosion } from "../ai/misc.ts"
 import {
   CalcSlopeBelowGear,
   CheckAllGearsLineCollision,
@@ -287,7 +288,7 @@ export function doMakeExplosion(
       wrap = true
     }
   } while (wrap)
-  // shortcut: uAIMisc.AwareOfExplosion reset arrives with the AI (Phase 7)
+  AwareOfExplosion(0, 0, 0)
 }
 
 // uGearsUtils.pas:257
@@ -316,7 +317,7 @@ export function ApplyDamage(
     if (hh.Team.Clan) hh.Team.Clan.Flawless = false
     if ((Gear.State & gstHHDeath) === 0) {
       HHHurt(hh, Source, Damage)
-      spawnHealthTag(Gear, Damage)
+      // shortcut: AddDamageTag (vgtSmallDamageTag) only draws with cAltDamage, port it with that setting
     }
     const tmpDmg = Math.min(Damage, Math.max(0, Gear.Health - Gear.Damage))
     const cur = vars.CurrentHedgehog
@@ -348,14 +349,10 @@ function applyAttackerEffects(cur: THedgehog, tmpDmg: number): void {
   }
 }
 
-function spawnHealthTag(Gear: TGear, dmg: number): void {
-  const tag = AddVisualGear(hwRound(Gear.X), hwRound(Gear.Y), TVisualGearType.vgtHealthTag, dmg)
-  if (tag) tag.Hedgehog = Gear.Hedgehog
-}
-
 // uGearsUtils.pas:344
 export function spawnHealthTagForHH(HHGear: TGear, dmg: number): void {
-  spawnHealthTag(HHGear, dmg)
+  const tag = AddVisualGear(hwRound(HHGear.X), hwRound(HHGear.Y), TVisualGearType.vgtHealthTag, dmg)
+  if (tag) tag.Hedgehog = HHGear.Hedgehog
   vars.AllInactive = false
   HHGear.Active = true
 }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { type Action, attachKeyboard, createActionInput, defaultBinds } from "./actions.ts"
+import {
+  type Action,
+  attachKeyboard,
+  type Binds,
+  createActionInput,
+  defaultBinds,
+} from "./actions.ts"
 
 describe("createActionInput", () => {
   it("emits start/stop once per action, ignores unbound keys", () => {
@@ -14,6 +20,22 @@ describe("createActionInput", () => {
     key("KeyZ", true)
     key("KeyA", false)
     key("KeyA", false) // stray up: ignored
+    expect(log).toEqual([
+      ["left", true],
+      ["left", false],
+    ])
+  })
+
+  it("releases the action a key started even after a rebind", () => {
+    const log: [Action, boolean][] = []
+    let binds: Binds = { KeyA: "left" }
+    const key = createActionInput(
+      () => binds,
+      (a, d) => log.push([a, d]),
+    )
+    key("KeyA", true)
+    binds = { KeyA: "right" }
+    key("KeyA", false)
     expect(log).toEqual([
       ["left", true],
       ["left", false],

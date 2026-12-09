@@ -184,8 +184,8 @@ export class GearView {
   private createPlane(): Shown {
     const mk = (): GameObjects.Sprite =>
       this.scene.add.sprite(0, 0, spriteKey(TSprite.sprAirplane)).setDepth(5)
-    const extras = [mk(), mk()]
-    return { sprite: mk(), extras }
+    const sprite = mk() // body first: same depth, so the overlays draw above it
+    return { sprite, extras: [mk(), mk()] }
   }
 
   private drawPlane(g: TGear, s: Shown, x: number, y: number): void {

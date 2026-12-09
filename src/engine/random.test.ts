@@ -38,7 +38,7 @@ describe("uRandom", () => {
     }
   })
 
-  // regression snapshot of the ported generator (no reference engine yet, see PLAN.md §9)
+  // regression snapshot of the ported generator (no reference engine yet, see DONE.md §9)
   it("matches snapshot", () => {
     expect(seq("{5b6bd2a2-2d41-4b48-a8e3-0a2a31e2a2f4}")).toMatchSnapshot()
   })

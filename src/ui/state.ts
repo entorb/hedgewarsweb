@@ -1,4 +1,4 @@
-// Persistent menu state: teams, settings and the last game setup (PLAN.md §3.3 Persistence).
+// Persistent menu state: teams, settings and the last game setup (DONE.md §3.3 Persistence).
 
 import type { MapSettings } from "../data/gameConfig.ts"
 import { defaultSchemes, defaultWeaponSets, type Scheme } from "../data/presets.ts"

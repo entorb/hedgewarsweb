@@ -63,7 +63,7 @@ export class LandView {
         const tex = scene.textures.createCanvas(key, w + 2, h + 2)
         if (!tex) throw new Error(`LandView: cannot create texture ${key}`)
         const img = scene.add
-          .image(x * this.scale, y * this.scale, key)
+          .image((x - 1) * this.scale, (y - 1) * this.scale, key) // crop keeps frame coords: skip the border
           .setOrigin(0, 0)
           .setCrop(1, 1, w, h)
           .setScale(this.scale)

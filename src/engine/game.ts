@@ -1,5 +1,7 @@
 // Headless game driver: engine config lines (Qt frontend IPC format, see data/gameConfig.ts) →
 // game start (hwengine.pas DoTimer gsStart) → 1 ms ticks (uGame.pas DoGameTick).
+import { initAI, ProcessBot } from "./ai/ai.ts"
+import { initAIMisc } from "./ai/misc.ts"
 import { AssignStores, DisableSomeWeapons, initAmmos } from "./ammos.ts"
 import { initCollisions } from "./collisions.ts"
 import { initCommands, ParseCommand } from "./commands.ts"
@@ -28,6 +30,8 @@ export function initEngine(): void {
   initGears()
   initVisualGears()
   initCommands()
+  initAI()
+  initAIMisc()
   resetGCounter()
   resetHedgehogState()
   landState.GameFlags = gameFlags
@@ -69,7 +73,9 @@ export function startGame(): void {
   vars.GameState = TGameState.gsGame
 }
 
-// uGame.pas:117 one engine tick (bots arrive with the AI in Phase 7)
+// uGame.pas:117 one engine tick (ExtDriven teams: v3)
 export function tick(): void {
-  if (vars.GameState === TGameState.gsGame) ProcessGears()
+  if (vars.GameState !== TGameState.gsGame) return
+  if (vars.CurrentHedgehog?.BotLevel) ProcessBot()
+  ProcessGears()
 }
