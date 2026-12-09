@@ -1,0 +1,38 @@
+{
+  "name": "hedgewarsweb",
+  "version": "0.0.1",
+  "description": "Unofficial web port of Hedgewars",
+  "scripts": {
+    "predev": "sh scripts/gen_icons.sh",
+    "dev": "vite",
+    "prebuild": "sh scripts/gen_icons.sh",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "lint": "biome check --write --reporter=concise"
+  },
+  "license": "GPL-2.0-only",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.26.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.26.0",
+  "type": "module",
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^26.6.11",
+    "knip": "^6.52.0",
+    "playwright-core": "1.65.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "phaser": "^4.2.1"
+  },
+  "private": true
+}
