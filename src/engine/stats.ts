@@ -1,5 +1,7 @@
 // Port of uStats.pas (game statistics, TurnReaction taunts).
+
 import { cMaxHHIndex } from "./consts.ts"
+import { GetEventString, TEventId } from "./eventStrings.ts"
 import { emit, PlaySound, visualRandom } from "./events.ts"
 import type { TClan, TGear, THedgehog, TTeam } from "./gears/gear.ts"
 import { type TAmmoType, TSound } from "./types.ts"
@@ -193,7 +195,7 @@ const prevVp = (): string | undefined => vars.PreviousTeam?.voicepack
 function reactSelfHarm(name: string): void {
   const st = cur().stats
   if (st.StepDamageGiven === st.StepDamageRecv && st.StepDamageRecv >= 1 && !st.StepDied) {
-    emit({ type: "caption", text: `${name} hurt itself!` })
+    emit({ type: "caption", text: GetEventString(TEventId.eidHurtSelf, name) })
     const i = visualRandom(3)
     if (i === 0) voice(TSound.sndStupid, prevVp())
     else voice(i === 1 ? TSound.sndBugger : TSound.sndDrat, curVp())
@@ -230,9 +232,15 @@ function reactEnemyHarm(killsCheck: number): void {
   else if (s.Kills === killsCheck + 2)
     voice(pickVoice([TSound.sndBrilliant, TSound.sndExcellent]), vp)
   else if (s.Kills === killsCheck + 1) voice(TSound.sndEnemyDown, vp)
-  // shortcut: the fallback threat queued after sndRevenge (missing sound file) is not played
-  else if (cur().stats.GotRevenge) voice(TSound.sndRevenge, cur().Team.voicepack)
-  else if (s.LeaveMeAlone)
+  else if (cur().stats.GotRevenge) {
+    const fallback = { snd: pickVoice(threats), voicepack: s.vpHurtEnemy ?? undefined }
+    emit({
+      type: "sound",
+      snd: TSound.sndRevenge,
+      voicepack: cur().Team.voicepack ?? undefined,
+      fallback,
+    })
+  } else if (s.LeaveMeAlone)
     voice(pickVoice([TSound.sndCutItOut, TSound.sndLeaveMeAlone]), s.vpHurtEnemy)
   else voice(pickVoice(threats), s.vpHurtEnemy)
 }
@@ -292,7 +300,7 @@ export function TurnReaction(): void {
     // timeout: no reaction
   } else if (s.isTurnSkipped && !vars.PlacingHogs && !vars.PlacingKings) {
     voice(TSound.sndCoward, prevVp())
-    emit({ type: "caption", text: `${hh.Name} skipped turn` })
+    emit({ type: "caption", text: GetEventString(TEventId.eidTurnSkipped, hh.Name) })
   }
 }
 

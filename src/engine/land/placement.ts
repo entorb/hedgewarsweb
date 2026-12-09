@@ -27,6 +27,9 @@ const surfaceOf = (spr: TSprite): SpriteSurface => {
   return s
 }
 
+// the registered sprite image (Pascal SpritesData[spr].Surface)
+export const spriteImage = (spr: TSprite): TRgbaImage => surfaceOf(spr).image
+
 export const spriteFrameSize = (spr: TSprite): { w: number; h: number } => surfaceOf(spr)
 
 // index of the first pixel of `Frame` in the sheet
@@ -112,6 +115,33 @@ export function TryPlaceOnLand(
     rect: { x, y, w: Math.min(cpX + s.w, LAND_WIDTH) - x, h: Math.min(cpY + s.h, LAND_HEIGHT) - y },
   })
   return true
+}
+
+// uLandGraphics.pas:855 shortcut: only the plain erase (no LandFlags match, no flip), add them when a caller needs them
+export function EraseLand(cpX: number, cpY: number, Obj: TSprite, Frame: number): void {
+  const s = surfaceOf(Obj)
+  const o = frameOrigin(s, Frame)
+  const { Land, LandPixels, LAND_WIDTH, LAND_HEIGHT, topY, leftX, rightX } = landState
+  const outside = (x: number, y: number): boolean =>
+    y <= topY || y >= LAND_HEIGHT || x <= leftX || x >= rightX
+  for (let y = 0; y < s.h; y++) {
+    for (let x = 0; x < s.w; x++) if (opaque(s, o, x, y) && outside(cpX + x, cpY + y)) return
+  }
+  for (let y = 0; y < s.h; y++) {
+    for (let x = 0; x < s.w; x++) {
+      if (!opaque(s, o, x, y)) continue
+      LandPixels[pixelIndex(cpX + x, cpY + y)] = 0
+      Land[(cpY + y) * LAND_WIDTH + cpX + x] = 0
+    }
+  }
+  // Pascal uses the whole sheet size here (kept)
+  const x = Math.max(cpX, leftX)
+  const y = Math.max(cpY, topY)
+  const w = Math.min(cpX + s.image.width, LAND_WIDTH) - x
+  emit({
+    type: "landChanged",
+    rect: { x, y, w, h: Math.min(cpY + s.image.height, LAND_HEIGHT) - y },
+  })
 }
 
 // uLandGraphics.pas ForcePlaceOnLand (inline): place even over existing land

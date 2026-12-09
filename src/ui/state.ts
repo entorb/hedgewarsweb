@@ -6,14 +6,17 @@ import type { WeaponSet } from "../data/rules.ts"
 import { load, save } from "../data/storage.ts"
 import { sampleTeams, type Team } from "../data/teams.ts"
 import { TMapGen } from "../engine/types.ts"
-import { type Binds, defaultBinds } from "../input/actions.ts"
 
 export interface Settings {
   volume: number // 0..100
   sound: boolean
   music: boolean
   halfResLand: boolean // rqBlurryLand
-  binds: Binds
+  seenControls: boolean // controls overlay was auto-shown once
+  hintsShown: string[] // one-time HUD hints already shown
+  uiScale: number // 0.75..1.5, overlay CSS var + Hud camera zoom
+  colorblind: boolean // view-side Okabe-Ito team colors
+  fullscreen: boolean // last user choice, re-applied on the first gesture (browsers need one)
 }
 
 export interface SetupPrefs {
@@ -34,7 +37,11 @@ export const state = {
     sound: true,
     music: true,
     halfResLand: false,
-    binds: defaultBinds,
+    seenControls: false,
+    hintsShown: [],
+    uiScale: 1,
+    colorblind: false,
+    fullscreen: false,
   } as Settings,
   prefs: {
     map: {
@@ -67,6 +74,12 @@ export async function loadState(): Promise<void> {
   if (weaponSets && weaponSets.length > 0) state.weaponSets = weaponSets
   state.settings = { ...state.settings, ...settings }
   state.prefs = { ...state.prefs, ...prefs }
+  applyUiScale()
+}
+
+// #ui is shrunk by the factor and scaled back up (style.css), so its content fills the screen
+export function applyUiScale(): void {
+  document.getElementById("ui")?.style.setProperty("--ui-scale", String(state.settings.uiScale))
 }
 
 export const saveTeams = (): Promise<void> => save("teams", state.teams)

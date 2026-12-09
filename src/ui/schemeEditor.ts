@@ -1,5 +1,5 @@
 // Scheme editor (QTfrontend/ui/page/pageeditscheme + gameSchemeModel.cpp): flags and numeric rules.
-import type { Scheme } from "../data/presets.ts"
+import { defaultSchemes, type Scheme } from "../data/presets.ts"
 import { uniqueName } from "../data/rules.ts"
 import { button, checkbox, el, input, select, show } from "./dom.ts"
 import { savePrefs, saveSchemes, state } from "./state.ts"
@@ -91,6 +91,7 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
       // the setup screen refers to the chosen scheme by name
       if (state.prefs.scheme === scheme.name) state.prefs.scheme = name
       scheme.name = name
+      resetBtn.disabled = !presetOf()
     }
   }
   const remove = (): void => {
@@ -103,6 +104,15 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
     }
     open(0)
   }
+  // looked up by the current name at click time: a renamed scheme has no preset to restore
+  const presetOf = (): Scheme | undefined => defaultSchemes.find((d) => d.name === scheme.name)
+  const reset = (): void => {
+    const preset = presetOf()
+    if (!preset) return
+    Object.assign(scheme, structuredClone(preset))
+    open(selected)
+  }
+  const resetBtn = button("Reset to default", reset, { disabled: !presetOf() })
   show(
     el(
       "section",
@@ -122,6 +132,7 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
           open(state.schemes.length - 1)
         }),
         button("Delete", remove, { disabled: state.schemes.length <= 1 }),
+        resetBtn,
       ),
       input("Name", scheme.name, rename, { maxlength: 40 }),
       el(

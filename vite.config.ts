@@ -7,9 +7,9 @@ import { VitePWA } from "vite-plugin-pwa"
 
 // Original assets are never committed: served from original/ in dev, copied into dist/data on build.
 const DATA_DIR = "original/share/hedgewars/Data"
-// Not needed yet: translations, Lua (Phase 9), GL shaders, CJK font.
+// Not needed yet: translations except English, Lua (Phase 9), GL shaders, CJK font.
 const DATA_EXCLUDE =
-  /^(Locale|Missions|Scripts|Shaders)([\\/]|$)|wqy-zenhei\.ttc$|CMakeLists\.txt$/u
+  /^(Missions|Scripts|Shaders)([\\/]|$)|^Locale[\\/](?!en\.txt$)|wqy-zenhei\.ttc$|CMakeLists\.txt$/u
 const MIME: Record<string, string> = {
   ".png": "image/png",
   ".ogg": "audio/ogg",

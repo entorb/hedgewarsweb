@@ -1,4 +1,5 @@
 import { cMinPlayWidth, gsttmpFlag } from "../../consts.ts"
+import { GetEventString, TEventId } from "../../eventStrings.ts"
 import { emit } from "../../events.ts"
 import { hwMul, hwRound, hwSub, int2hwFloat } from "../../fixed.ts"
 import { _90, _360 } from "../../fixedConsts.ts"
@@ -16,7 +17,7 @@ export function doStepActionTimer(Gear: TGear): void {
   Gear.Timer = (Gear.Timer - 1) >>> 0
   if (Gear.Kind === TGearType.gtATStartGame) {
     vars.AllInactive = false
-    if (Gear.Timer === 0) emit({ type: "caption", text: "Let's fight!" })
+    if (Gear.Timer === 0) emit({ type: "caption", text: GetEventString(TEventId.eidRoundStart) })
   } else if (Gear.Kind === TGearType.gtATFinishGame) {
     vars.AllInactive = false
     if (Gear.Timer === 0) vars.GameState = TGameState.gsExit

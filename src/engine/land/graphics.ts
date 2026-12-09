@@ -16,6 +16,7 @@ import {
 } from "../consts.ts"
 import { hwAdd, type hwFloat, hwMulI, hwRound, hwSub, int2hwFloat } from "../fixed.ts"
 import { TWorldEdge } from "../types.ts"
+import { DrawPixelIce } from "./ice.ts"
 import { landState, pixelIndex } from "./land.ts"
 
 export interface LandRect {
@@ -25,7 +26,7 @@ export interface LandRect {
   h: number
 }
 
-// uLandGraphics.pas:26 fillType; icePixel arrives with the ice gun (Phase 8)
+// uLandGraphics.pas:26 fillType
 export enum fillType {
   nullPixel = 0,
   backgroundPixel = 1,
@@ -132,6 +133,12 @@ function drawPixelEBC(landX: number, landY: number, px: number): void {
   s.LandDirty[(landY >> 5) * (s.LAND_WIDTH >> 5) + (landX >> 5)] = 1
 }
 
+// uLandGraphics.pas:60 calculatePixelsCoordinates + DrawPixelIce
+function icePixel(x: number, y: number): void {
+  const half = (landState.cReducedQuality & rqBlurryLand) === 0 ? 0 : 1
+  DrawPixelIce(x, y, x >> half, y >> half)
+}
+
 // uLandGraphics.pas:181
 function FillLandCircleLineFT(y: number, fromPix: number, toPix: number, fill: fillType): number {
   const s = landState
@@ -144,6 +151,9 @@ function FillLandCircleLineFT(y: number, fromPix: number, toPix: number, fill: f
         break
       case fillType.ebcPixel:
         drawPixelEBC(i, y, pixelIndex(i, y))
+        break
+      case fillType.icePixel:
+        icePixel(i, y)
         break
       case fillType.nullPixel:
         if (
@@ -260,6 +270,75 @@ export function DrawExplosion(X: number, Y: number, Radius: number): LandRect & 
     w: Math.min(X + Radius + 5, landState.LAND_WIDTH) - tx,
     h: Math.min(Y + Radius + 5, landState.LAND_HEIGHT) - ty,
   }
+}
+
+type HRange = { Left: number; Right: number }
+
+// uLandGraphics.pas:473 first loop: punch the background into one strip
+function hLineBackground(a: HRange, y: number, Radius: number): void {
+  const s = landState
+  const { Land, LandPixels, LAND_WIDTH } = s
+  for (let ty = Math.max(y - Radius, 0); ty <= Math.min(y + Radius, s.topY); ty++) {
+    for (
+      let tx = Math.max(s.leftX, a.Left - Radius);
+      tx <= Math.min(s.rightX, a.Right + Radius);
+      tx++
+    ) {
+      const land = Land[ty * LAND_WIDTH + tx] as number
+      if ((land & lfIndestructible) !== 0) continue
+      const px = pixelIndex(tx, ty)
+      const alpha = (LandPixels[px] as number) >>> 24
+      if ((land & lfBasic) !== 0 && alpha === 255 && !s.disableLandBack) {
+        LandPixels[px] = LandBackPixel(tx, ty)
+      } else if ((land & lfObject) !== 0 || alpha < 255) {
+        LandPixels[px] = (LandPixels[px] as number) & 0xff_ff_ff
+      }
+    }
+  }
+}
+
+// uLandGraphics.pas:473 second loop: border color around one strip
+function hLineBorder(a: HRange, y: number, Radius: number): void {
+  const s = landState
+  for (let ty = Math.max(y - Radius, 0); ty <= Math.min(y + Radius, s.topY); ty++) {
+    for (
+      let tx = Math.max(s.leftX, a.Left - Radius);
+      tx <= Math.min(s.rightX, a.Right + Radius);
+      tx++
+    ) {
+      // unlike drawPixelEBC, Pascal does not skip lfIndestructible here
+      const idx = ty * s.LAND_WIDTH + tx
+      const land = s.Land[idx] as number
+      if ((land & (lfBasic | lfObject)) === 0) continue
+      s.LandPixels[pixelIndex(tx, ty)] = ExplosionBorderColor
+      s.Land[idx] = (land | lfDamaged) & ~lfIce
+      s.LandDirty[(ty >> 5) * (s.LAND_WIDTH >> 5) + (tx >> 5)] = 1
+    }
+  }
+}
+
+// uLandGraphics.pas:473 hammer dust strips (no land change, only background/border pixels).
+// Returns the touched rect for LandView.markDirty (Pascal: UpdateLandTexture on the whole land).
+export function DrawHLinesExplosions(
+  ar: HRange[],
+  Radius: number,
+  y: number,
+  dY: number,
+  Count: number,
+): LandRect {
+  const s = landState
+  const strips = ar.slice(0, Count)
+  strips.forEach((a, i) => {
+    hLineBackground(a, y + i * dY, Radius)
+  })
+  const R = Radius + 4
+  strips.forEach((a, i) => {
+    hLineBorder(a, y + i * dY, R)
+  })
+  // rows above topY only (Pascal quirk: Min(y + Radius, TopY)), columns of the strips
+  const x0 = Math.max(s.leftX, Math.min(...strips.map((a) => a.Left)) - R)
+  const x1 = Math.min(s.rightX, Math.max(...strips.map((a) => a.Right)) + R)
+  return { x: x0, y: 0, w: Math.max(0, x1 - x0 + 1), h: Math.min(s.topY + 1, s.LAND_HEIGHT) }
 }
 
 // uLandGraphics.pas:377

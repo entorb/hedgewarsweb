@@ -1,20 +1,20 @@
 // Ports of uVisualGearsHandlers.pas particle handlers + uVisualGearsList.pas defaults for
 // vgtBubble/Steam/Dust/SmokeWhite/Fire/NoPlaceWarn/Cloud/Flake. Render-only, unsynced (visualRandom).
-// shortcut: Sudden Death flake/cloud variants (SDFlake, SDClouds, SD vob values), "L" wind sprites and
-// ExplPart/ExplPart2/Splash/Droplet kinds are not ported; screen borders assume a 1280 px screen.
+// shortcut: "L" wind sprites and screen borders assume a 1280 px screen.
 
 import { CheckCoordInWater } from "../collisions.ts"
-import { gsttmpFlag } from "../consts.ts"
-import { visualRandom } from "../events.ts"
+import { cMaxAngle, gsttmpFlag } from "../consts.ts"
+import { PlaySound, ShakeCamera, visualRandom } from "../events.ts"
 import { landState } from "../land/land.ts"
 import { themeState } from "../land/theme.ts"
-import { TVisualGearType } from "../types.ts"
+import { TSound, TVisualGearType } from "../types.ts"
 import { vars } from "../variables.ts"
 import {
   AddVisualGear,
   cExplFrameTicks,
   DeleteVisualGear,
   type TVisualGear,
+  VisualGears,
 } from "./visualGears.ts"
 
 const cDrownSpeedf = 0.06
@@ -111,6 +111,32 @@ export function doStepDust(Gear: TVisualGear, Steps: number): void {
   }
 }
 
+// uVisualGearsHandlers.pas:496 (Egg shares it, plus a fade through the Tint alpha byte, :292)
+export function doStepFeather(Gear: TVisualGear, Steps: number): void {
+  Gear.X += Gear.dX * Steps
+  Gear.Y += Gear.dY * Steps
+  Gear.dY += vars.cGravityf * Steps
+  Gear.Angle = Math.round(Gear.Angle + Steps) % cMaxAngle
+  if (Gear.FrameTicks <= Steps) {
+    DeleteVisualGear(Gear)
+    return
+  }
+  Gear.FrameTicks -= Steps
+  if (Gear.Kind === TVisualGearType.vgtEgg && Gear.FrameTicks < 0xff)
+    Gear.Tint = ((Gear.Tint & 0xff_ff_ff_00) | Gear.FrameTicks) >>> 0
+}
+
+// uVisualGearsHandlers.pas:262
+export function doStepNote(Gear: TVisualGear, Steps: number): void {
+  Gear.X += Gear.dX * Steps
+  Gear.Y += Gear.dY * Steps
+  Gear.dY += (vars.cGravityf * Steps) / 2
+  Gear.Angle += ((Gear.Frame + 1) * Steps) / 10
+  while (Gear.Angle > cMaxAngle) Gear.Angle -= cMaxAngle
+  if (Gear.FrameTicks <= Steps) DeleteVisualGear(Gear)
+  else Gear.FrameTicks -= Steps
+}
+
 // uVisualGearsHandlers.pas:967 (Tint is RGBA: alpha fades with the remaining time)
 export function doStepNoPlaceWarn(Gear: TVisualGear, Steps: number): void {
   if (Gear.FrameTicks <= Steps) {
@@ -149,7 +175,7 @@ function respawnFlake(Gear: TVisualGear): void {
     Gear.X -= cScreenSpace()
     moved = true
   }
-  const rising = vars.cGravityf * themeState.vobFallSpeed < 0
+  const rising = vars.cGravityf * flakeParams().fall < 0
   const margin = Gear.Layer === 2 ? 400 : 200
   const H = landState.LAND_HEIGHT
   const outside = rising
@@ -170,18 +196,44 @@ function respawnFlake(Gear: TVisualGear): void {
   Gear.tdY = 0
 }
 
+// vob* theme values, the vobSD* set once Sudden Death damage is active
+function flakeParams(): {
+  count: number
+  frames: number
+  ticks: number
+  velocity: number
+  fall: number
+} {
+  const t = themeState
+  return vars.SuddenDeathDmg
+    ? {
+        count: t.vobSDCount,
+        frames: t.vobSDFramesCount,
+        ticks: t.vobSDFrameTicks,
+        velocity: t.vobSDVelocity,
+        fall: t.vobSDFallSpeed,
+      }
+    : {
+        count: t.vobCount,
+        frames: t.vobFramesCount,
+        ticks: t.vobFrameTicks,
+        velocity: t.vobVelocity,
+        fall: t.vobFallSpeed,
+      }
+}
+
 // uVisualGearsHandlers.pas:80
 export function doStepFlake(Gear: TVisualGear, Steps: number): void {
-  const t = themeState
-  if (t.vobCount === 0) return
+  const t = flakeParams()
+  if (t.count === 0) return
   Gear.X += (vars.cWindSpeedf * 400 + Gear.dX + Gear.tdX) * Steps * Gear.Scale
-  Gear.Y += (Gear.dY + Gear.tdY + vars.cGravityf * t.vobFallSpeed) * Steps * Gear.Scale
-  if (t.vobFrameTicks > 0) {
+  Gear.Y += (Gear.dY + Gear.tdY + vars.cGravityf * t.fall) * Steps * Gear.Scale
+  if (t.ticks > 0) {
     Gear.FrameTicks += Steps
-    if (Gear.FrameTicks > t.vobFrameTicks) {
-      Gear.FrameTicks -= t.vobFrameTicks
+    if (Gear.FrameTicks > t.ticks) {
+      Gear.FrameTicks -= t.ticks
       Gear.Frame++
-      if (Gear.Frame === t.vobFramesCount) Gear.Frame = 0
+      if (Gear.Frame === t.frames) Gear.Frame = 0
     }
   }
   Gear.Angle += Gear.dAngle * Steps
@@ -203,17 +255,27 @@ export function doStepFlake(Gear: TVisualGear, Steps: number): void {
 const r = visualRandom
 const randSign = (): number => (r(2) === 0 ? -1 : 1)
 
+// uVisualGearsList.pas:163,262 (Egg and Feather share the same defaults)
+function initFeather(g: TVisualGear): void {
+  const a = (r(1024) * Math.PI) / 2048
+  const sp = 0.001 * (r(85) + 95)
+  g.dX = Math.sin(a) * sp * randSign()
+  g.dY = Math.cos(a) * sp * randSign()
+  g.Frame = 7 - r(3)
+  g.FrameTicks = cExplFrameTicks
+}
+
 // uVisualGearsList.pas:97-235 per-kind defaults
 const initKinds: Partial<Record<TVisualGearType, (g: TVisualGear) => void>> = {
   [TVisualGearType.vgtFlake]: (g) => {
-    const t = themeState
+    const t = flakeParams()
     g.Scale = 1
-    if (t.vobFrameTicks > 0) g.FrameTicks = r(t.vobFrameTicks)
-    g.Frame = r(t.vobFramesCount)
+    if (t.ticks > 0) g.FrameTicks = r(t.ticks)
+    g.Frame = r(t.frames)
     g.Angle = r(360)
     g.dX = K * r(10_000) * randSign()
     g.dY = 0.000_003_506_096 * r(7000)
-    g.dAngle = ((r(2) * 2 - 1) * (t.vobVelocity + r(t.vobVelocity))) / 1000
+    g.dAngle = ((r(2) * 2 - 1) * (t.velocity + r(t.velocity))) / 1000
   },
   [TVisualGearType.vgtCloud]: (g) => {
     g.Frame = r(4)
@@ -227,6 +289,47 @@ const initKinds: Partial<Record<TVisualGearType, (g: TVisualGear) => void>> = {
     g.dY = Math.cos(a) * sp * randSign()
     g.FrameTicks = 650 + r(250)
     g.Frame = r(8)
+  },
+  [TVisualGearType.vgtExplPart]: initExplPart,
+  [TVisualGearType.vgtExplPart2]: initExplPart,
+  [TVisualGearType.vgtShell]: (g) => {
+    g.FrameTicks = 500
+  },
+  [TVisualGearType.vgtSplash]: (g) => {
+    g.FrameTicks = 740
+    g.Frame = 19
+    g.Scale = 0.75
+    g.Timer = 1
+  },
+  [TVisualGearType.vgtDroplet]: (g) => {
+    // uVisualGearsList.pas:234 speed 0.098..0.218, angle 129..1919 of 4096, halved dX = eliptic shape
+    const speed = 0.001 * (98 + r(121))
+    const a = ((129 + r(1791)) * Math.PI) / 2048
+    g.dY = -speed * Math.sin(a)
+    g.dX = (speed * Math.cos(a)) / 2
+    g.FrameTicks = 250 + r(1751)
+    g.Frame = r(3)
+  },
+  [TVisualGearType.vgtSmokeRing]: (g) => {
+    g.FrameTicks = 600
+    g.Scale = 0.6
+    g.Alpha = 1
+    g.Angle = r(360)
+  },
+  [TVisualGearType.vgtBigExplosion]: (g) => {
+    g.Angle = r(360)
+  },
+  [TVisualGearType.vgtBulletHit]: (g) => {
+    g.FrameTicks = 350
+    g.Frame = 7
+  },
+  [TVisualGearType.vgtFeather]: initFeather,
+  [TVisualGearType.vgtEgg]: initFeather,
+  [TVisualGearType.vgtNote]: (g) => {
+    g.dX = 0.005 * (r(15) + 10) * randSign()
+    g.dY = -0.001 * (r(40) + 20)
+    g.Frame = r(4)
+    g.FrameTicks = r(2000) + 1500
   },
   [TVisualGearType.vgtBubble]: (g) => {
     g.dX = K * r(10_000) * randSign()
@@ -265,6 +368,16 @@ const initKinds: Partial<Record<TVisualGearType, (g: TVisualGear) => void>> = {
     g.FrameTicks = 2000
     g.Tint = 0xff_00_00_ff
   },
+}
+
+// uVisualGearsList.pas:136 (cos/sin of a 1024-step quarter turn)
+function initExplPart(g: TVisualGear): void {
+  const a = (r(1024) * Math.PI) / 2048
+  const sp = 0.001 * (r(95) + 70)
+  g.dX = Math.sin(a) * sp * randSign()
+  g.dY = Math.cos(a) * sp * randSign()
+  g.FrameTicks = 650 + r(250)
+  g.Frame = 1
 }
 
 export const initParticle = (g: TVisualGear): void => initKinds[g.Kind]?.(g)
@@ -307,12 +420,149 @@ export function addBackgroundVisuals(): void {
       H - 1184,
       TVisualGearType.vgtCloud,
     )
-  let n = Math.trunc((themeState.vobCount * space) / 4096)
+  addFlakes(themeState.vobCount)
+}
+
+function addFlakes(count: number): void {
+  const space = cScreenSpace()
+  let n = Math.trunc((count * space) / 4096)
   if (!landState.hasBorder && themeState.cSnow) n = Math.trunc(n / 3)
   for (let i = 0; i < n; i++)
     AddVisualGear(
       cLeftScreenBorder() + visualRandom(space),
-      visualRandom(1024 + 200) - 100 + H,
+      visualRandom(1024 + 200) - 100 + landState.LAND_HEIGHT,
       TVisualGearType.vgtFlake,
     )
+}
+
+function removeVisuals(kind: TVisualGearType): void {
+  for (const g of VisualGears.filter((v) => v.Kind === kind)) DeleteVisualGear(g)
+}
+
+// uVisualGears.pas:471 (the original re-adds the clouds inside its 7-layer loop: 7x as many)
+export function ChangeToSDClouds(): void {
+  const t = themeState
+  if (t.cCloudsNumber === t.cSDCloudsNumber) return
+  removeVisuals(TVisualGearType.vgtCloud)
+  const space = cScreenSpace()
+  for (let layer = 0; layer <= 6; layer++)
+    for (let j = 0; j < t.cSDCloudsNumber; j++)
+      AddVisualGear(
+        cLeftScreenBorder() + j * Math.trunc(space / (t.cSDCloudsNumber + 1)),
+        landState.LAND_HEIGHT - 1184,
+        TVisualGearType.vgtCloud,
+      )
+}
+
+// uVisualGears.pas:505; call after SuddenDeathDmg is set
+export function ChangeToSDFlakes(): void {
+  const t = themeState
+  if (
+    t.vobCount === t.vobSDCount &&
+    t.vobFrameTicks === t.vobSDFrameTicks &&
+    t.vobFramesCount === t.vobSDFramesCount &&
+    t.vobVelocity === t.vobSDVelocity &&
+    t.vobFallSpeed === t.vobSDFallSpeed
+  )
+    return
+  removeVisuals(TVisualGearType.vgtFlake)
+  addFlakes(t.vobSDCount)
+}
+
+// uVisualGearsHandlers.pas:242
+export function doStepExpl(Gear: TVisualGear, Steps: number): void {
+  const s = Math.min(Steps, cExplFrameTicks)
+  Gear.X += Gear.dX * s
+  Gear.Y += Gear.dY * s
+  if (Gear.FrameTicks > Steps) {
+    Gear.FrameTicks -= Steps
+  } else if (Gear.Frame === 0) {
+    DeleteVisualGear(Gear)
+  } else {
+    Gear.Frame--
+    Gear.FrameTicks = cExplFrameTicks
+  }
+}
+
+// uVisualGearsHandlers.pas:344 (casing, spun by gravity)
+export function doStepShell(Gear: TVisualGear, Steps: number): void {
+  Gear.X += Gear.dX * Steps
+  Gear.Y += Gear.dY * Steps
+  Gear.dY += vars.cGravityf * Steps
+  Gear.Angle = Math.round(Gear.Angle + Steps) % cMaxAngle
+  doStepTimed(Gear, Steps)
+}
+
+// uVisualGearsHandlers.pas:457 splash, :860 bullet hit: plain countdown
+export function doStepTimed(Gear: TVisualGear, Steps: number): void {
+  if (Gear.FrameTicks <= Steps) DeleteVisualGear(Gear)
+  else Gear.FrameTicks -= Steps
+}
+
+// uVisualGearsHandlers.pas:466
+export function doStepDroplet(Gear: TVisualGear, Steps: number): void {
+  Gear.X += Gear.dX * Steps
+  Gear.Y += Gear.dY * Steps
+  Gear.dY += vars.cGravityf * Steps
+  if (CheckCoordInWater(Math.round(Gear.X), Math.round(Gear.Y))) {
+    DeleteVisualGear(Gear)
+    PlaySound(TSound.sndDroplet1 + visualRandom(3))
+  }
+}
+
+// uVisualGearsHandlers.pas:481
+export function doStepSmokeRing(Gear: TVisualGear, Steps: number): void {
+  Gear.Timer += Steps
+  if (Gear.Timer >= Gear.FrameTicks) {
+    DeleteVisualGear(Gear)
+    return
+  }
+  Gear.Scale = 1.25 * (1 - 2 ** ((-10 * Gear.Timer) / Gear.FrameTicks)) + 0.4
+  Gear.Alpha = Math.max(0, 1 - (Gear.Timer / 350) ** 4)
+}
+
+// uVisualGearsHandlers.pas:754
+export function doStepExplosionWork(Gear: TVisualGear, Steps: number): void {
+  Gear.Timer += Steps
+  if (Gear.Timer > 75) {
+    Gear.State += Math.trunc(Gear.Timer / 76)
+    Gear.Timer %= 76
+    if (Gear.State > 5) DeleteVisualGear(Gear)
+  }
+}
+
+// uVisualGearsHandlers.pas:767,807 embers of Explosion (32 fire, 9+9 parts) / BigExplosion (47, 16+16, ring)
+function spawnExplosionParticles(Gear: TVisualGear, fires: number, parts: number): void {
+  const gX = Math.round(Gear.X)
+  const gY = Math.round(Gear.Y)
+  for (let i = 0; i < fires; i++) {
+    const vg = AddVisualGear(gX, gY, TVisualGearType.vgtFire)
+    if (vg) {
+      vg.State = gsttmpFlag
+      vg.FrameTicks += vg.FrameTicks
+    }
+  }
+  for (let i = 0; i < parts; i++) AddVisualGear(gX, gY, TVisualGearType.vgtExplPart)
+  for (let i = 0; i < parts; i++) AddVisualGear(gX, gY, TVisualGearType.vgtExplPart2)
+}
+
+export function doStepExplosion(Gear: TVisualGear, Steps: number): void {
+  spawnExplosionParticles(Gear, 32, 9)
+  Gear.doStep = doStepExplosionWork
+  if (Steps > 1) Gear.doStep(Gear, Steps - 1)
+}
+
+// uVisualGearsHandlers.pas:792
+// mobile rumble (performRumble) skipped: no vibration API use on the web
+function doStepBigExplosionWork(Gear: TVisualGear, Steps: number): void {
+  Gear.Timer += Steps
+  if ((Gear.Timer & 5) === 0) ShakeCamera(Math.max(1, 13 - Math.trunc((Gear.Timer * 15) / 250)))
+  if (Gear.Timer > 250) DeleteVisualGear(Gear)
+}
+
+export function doStepBigExplosion(Gear: TVisualGear, Steps: number): void {
+  AddVisualGear(Math.round(Gear.X), Math.round(Gear.Y), TVisualGearType.vgtSmokeRing)
+  spawnExplosionParticles(Gear, 47, 16)
+  Gear.doStep = doStepBigExplosionWork
+  if (Steps > 1) Gear.doStep(Gear, Steps - 1)
 }

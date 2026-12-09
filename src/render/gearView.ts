@@ -1,5 +1,6 @@
 // Gear sprites (subset of uGearsRender.pas): hedgehogs with name/health tags, crosshair,
 // mines, barrels, graves, flames. Reads engine state each frame, never writes it.
+
 import type { GameObjects, Scene } from "phaser"
 import { GetCurAmmoEntry } from "../engine/ammos.ts"
 import {
@@ -13,22 +14,28 @@ import {
   gstHHDriven,
   gstMoving,
   gsttmpFlag,
+  NoPointX,
   posCaseAmmo,
   posCaseHealth,
   posCaseUtility,
 } from "../engine/consts.ts"
 import { visualRandom } from "../engine/events.ts"
-import { hwFloat2Float, hwRound, isZero } from "../engine/fixed.ts"
+import { hwFloat2Float, hwRound, hwSign, isZero } from "../engine/fixed.ts"
 import type { TGear } from "../engine/gears/gear.ts"
 import { RopePoints } from "../engine/gears/handlers/rope.ts"
 import { landState } from "../engine/land/land.ts"
 import { TAmmoType, TGearType, TSprite, TVisualGearType, TWorldEdge } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { AddVisualGear } from "../engine/visual/visualGears.ts"
+import { FingerView, preloadFinger } from "./fingerView.ts"
+import { createFlyerExtras, createFuelText, drawFlyer, flyerSprites } from "./flyerView.ts"
 import { createHogLayers, drawHogLayers, type HogLayers, preloadHogSprites } from "./hogView.ts"
+import { LaserSight } from "./laserSight.ts"
 import { RopeNodes } from "./ropeNodes.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 import { SpritesData } from "./sprites.ts"
+import { preloadSwitcher, SwitcherView } from "./switcherView.ts"
+import { teamColor } from "./teamColor.ts"
 
 const G = "data/Graphics"
 
@@ -39,6 +46,8 @@ const sheets: [string, string, number][] = [
   ["barrel", `${G}/Explosives.png`, 48],
   ["grave", `${G}/Graves/Statue.png`, 32],
   ["crosshair", `${G}/Crosshair.png`, 32],
+  ["drill", `${G}/Drill.png`, 64],
+  ["airdrill", `${G}/AirDrill.png`, 64],
 ]
 
 // gear kinds drawn rotated along their flight path from the generated sprite table
@@ -47,6 +56,7 @@ const flightSprites: Partial<Record<TGearType, TSprite>> = {
   [TGearType.gtShell]: TSprite.sprBazookaShell,
   [TGearType.gtMortar]: TSprite.sprMortar,
   [TGearType.gtAirBomb]: TSprite.sprAirBomb,
+  [TGearType.gtNapalmBomb]: TSprite.sprNapalmBomb,
 }
 
 // turn with DirAngle (CalcRotationDirAngle); cluster fragments keep 0
@@ -55,6 +65,12 @@ const spinSprites: Partial<Record<TGearType, TSprite>> = {
   [TGearType.gtClusterBomb]: TSprite.sprClusterBomb,
   [TGearType.gtCluster]: TSprite.sprClusterParticle,
   [TGearType.gtMine]: TSprite.sprMineOff,
+  [TGearType.gtSMine]: TSprite.sprSMineOff,
+  [TGearType.gtWatermelon]: TSprite.sprWatermelon,
+  [TGearType.gtHellishBomb]: TSprite.sprHellishBomb,
+  [TGearType.gtGasBomb]: TSprite.sprCheese,
+  [TGearType.gtSnowball]: TSprite.sprSnowball,
+  [TGearType.gtKnife]: TSprite.sprKnife,
 }
 
 // uGearsRender.pas:1453 crate sprite per content flag, idle frame from t = RealTicks shr 6
@@ -75,29 +91,65 @@ export function preloadGearSprites(scene: Scene, theme: string): void {
     TSprite.sprParachute,
     TSprite.sprRopeHook,
     TSprite.sprMineOn,
+    TSprite.sprSMineOn,
+    TSprite.sprAirMine,
+    TSprite.sprFrozenAirMine,
+    TSprite.sprPiano,
+    TSprite.sprBee,
+    TSprite.sprSnowDust,
     TSprite.sprMineDead,
     TSprite.sprAirplane,
+    TSprite.sprMolotov,
+    TSprite.sprBalls,
+    TSprite.sprPHammer,
+    TSprite.sprCakeWalk,
+    TSprite.sprCakeDown,
+    TSprite.sprTardis,
+    TSprite.sprPortal,
+    TSprite.sprIceGun,
     ...caseSprites.map(([, spr]) => spr),
   ]
-  for (const spr of [...Object.values(flightSprites), ...Object.values(spinSprites), ...extra])
-    queueSprite(scene, spr, "")
+  const all = [
+    ...Object.values(flightSprites),
+    ...Object.values(spinSprites),
+    ...Object.values(flyerSprites),
+    ...extra,
+  ]
+  for (const spr of all) queueSprite(scene, spr, "")
   for (const spr of [TSprite.sprAmGirder, TSprite.sprAmRubber, TSprite.sprRopeNode])
     queueSprite(scene, spr, theme)
   preloadHogSprites(scene)
+  preloadFinger(scene)
+  preloadSwitcher(scene)
 }
 
 // uUtils.pas DxDy2Angle (degrees)
 const dxDy2Angle = (g: TGear): number =>
   (Math.atan2(hwFloat2Float(g.dY), hwFloat2Float(g.dX)) * 180) / Math.PI
 
+// sheets Pascal draws with DrawSpriteRotatedF: frame 0, not the whole texture
+const framedFlight = new Set<TSprite>([TSprite.sprWatermelon, TSprite.sprKnife])
+
 // DrawTextureRotated stretches the whole texture over 2·Width × 2·Height
 function addFlightSprite(scene: Scene, spr: TSprite): GameObjects.Sprite {
+  if (framedFlight.has(spr))
+    return scene.add.sprite(0, 0, spriteKey(spr), frameIndex(scene, spr, 0)).setDepth(5)
   const d = SpritesData[spr] as (typeof SpritesData)[number]
   return scene.add
     .sprite(0, 0, spriteKey(spr), "__BASE")
     .setDisplaySize(d.w * 2, d.h * 2)
     .setDepth(5)
 }
+
+type Drawer = (g: TGear, s: Shown, x: number, y: number) => void
+
+const flyerKeys = (): Record<number, string> =>
+  Object.fromEntries(Object.entries(flyerSprites).map(([k, spr]) => [k, spriteKey(spr)]))
+
+const flyerDrawers = (scene: () => Scene): Record<number, Drawer> =>
+  Object.fromEntries(
+    Object.keys(flyerSprites).map((k) => [k, (g, s, x, y) => drawFlyer(scene(), g, s, x, y)]),
+  )
 
 const POWER_SEGMENTS = 25 // (cMaxPower * 24) div cPowerDivisor + 1
 
@@ -113,13 +165,58 @@ interface Shown {
   tag?: GameObjects.Text
   layers?: HogLayers
   extras?: GameObjects.Sprite[] // overlay sprites (airplane frames)
+  gfx?: GameObjects.Graphics // ice beam
 }
 
 const css = (rgb: number): string => `#${(rgb & 0xff_ff_ff).toString(16).padStart(6, "0")}`
 
+// uGearsRender.pas:1692 time box: clan-tinted frame 0 + white frame 1, pulsing with Power (solid while Pos 2)
+function drawTardis(g: TGear, s: Shown, x: number, y: number): void {
+  const pulse = 1 - Math.abs(0.5 - (vars.GameTicks % 2000) / 2000)
+  const alpha = g.Pos === 2 ? 1 : Math.max(0, Math.round(g.Power * pulse)) / 255
+  const visible = g.Pos !== 4
+  s.sprite
+    .setFrame(frameIndex(s.sprite.scene, TSprite.sprTardis, 0))
+    .setPosition(x, y - 24)
+    .setTint(teamColor(g.Hedgehog?.Team))
+    .setAlpha(alpha)
+    .setVisible(visible)
+  s.extras?.[0]
+    ?.setPosition(x, y - 24)
+    .setAlpha(alpha)
+    .setVisible(visible)
+}
+
+// uGearsRender.pas:1707 ice beam from the hog to its target (or the beam tip), fuel text above the hog;
+// the gun in the hog's hand is a hog-render leftover
+function drawIceGun(g: TGear, s: Shown): void {
+  s.sprite.setVisible(false)
+  s.gfx?.clear()
+  const hg = g.Hedgehog?.Gear
+  if (!hg) return
+  const hx = hwRound(hg.X)
+  const hy = hwRound(hg.Y)
+  const aimed = g.Target.X !== NoPointX
+  const i = 100 + Math.floor(Math.random() * 100) // NOSONAR render-only flicker
+  s.gfx
+    ?.lineStyle(4, (i << 16) | (i << 8) | 0xff, 0x40 / 255)
+    .lineBetween(hx, hy, aimed ? g.Target.X : hwRound(g.X), aimed ? g.Target.Y : hwRound(g.Y))
+  s.tag?.setText(`Fuel: ${g.Damage}`).setPosition(hx, hy - 40)
+}
+
+// uGearsRender.pas:346 land gun: only "Fuel: n" above the hog (sprite stays hidden)
+function drawLandGun(g: TGear, s: Shown): void {
+  s.sprite.setVisible(false)
+  const hg = g.Hedgehog?.Gear
+  if (hg) s.tag?.setText(`Fuel: ${g.Damage}`).setPosition(hwRound(hg.X), hwRound(hg.Y) - 40)
+}
+
 export class GearView {
   private readonly shown = new Map<TGear, Shown>()
   private readonly crosshair: GameObjects.Sprite
+  private readonly laser: LaserSight
+  private readonly finger: FingerView
+  private readonly switcher: SwitcherView
   private readonly placing: GameObjects.Sprite
   private readonly power: GameObjects.Sprite[]
   private readonly rope: GameObjects.Graphics
@@ -128,6 +225,9 @@ export class GearView {
 
   constructor(private readonly scene: Scene) {
     this.crosshair = scene.add.sprite(0, 0, "crosshair").setDepth(6).setVisible(false)
+    this.laser = new LaserSight(scene)
+    this.finger = new FingerView(scene)
+    this.switcher = new SwitcherView(scene)
     this.placing = scene.add.sprite(0, 0, spriteKey(TSprite.sprAmGirder)).setDepth(6).setAlpha(0.6)
     this.placing.setVisible(false)
     this.rope = scene.add.graphics().setDepth(4)
@@ -158,13 +258,43 @@ export class GearView {
       [TGearType.gtDynamite]: spriteKey(TSprite.sprDynamite),
       [TGearType.gtParachute]: spriteKey(TSprite.sprParachute),
       [TGearType.gtCase]: spriteKey(caseSprite(g)[1]),
+      [TGearType.gtMolotov]: spriteKey(TSprite.sprMolotov),
+      [TGearType.gtBall]: spriteKey(TSprite.sprBalls),
+      [TGearType.gtPickHammer]: spriteKey(TSprite.sprPHammer),
+      [TGearType.gtDrill]: "drill",
+      [TGearType.gtAirMine]: spriteKey(TSprite.sprAirMine),
+      [TGearType.gtPiano]: spriteKey(TSprite.sprPiano),
+      [TGearType.gtBee]: spriteKey(TSprite.sprBee),
+      [TGearType.gtFlake]: spriteKey(TSprite.sprSnowDust),
+      [TGearType.gtCake]: spriteKey(TSprite.sprCakeWalk),
+      [TGearType.gtTardis]: spriteKey(TSprite.sprTardis),
+      [TGearType.gtPortal]: spriteKey(TSprite.sprPortal),
+      [TGearType.gtIceGun]: spriteKey(TSprite.sprIceGun),
+      [TGearType.gtLandGun]: spriteKey(TSprite.sprIceGun),
+      ...flyerKeys(),
     }[g.Kind as number]
     if (!key) return null
     const sprite = this.scene.add.sprite(0, 0, key).setDepth(5)
     const s: Shown = { sprite }
+    if (g.Kind === TGearType.gtPiano) s.extras = this.createPianoTrail()
+    if (g.Kind === TGearType.gtTardis)
+      s.extras = [
+        this.scene.add.sprite(0, 0, key, frameIndex(this.scene, TSprite.sprTardis, 1)).setDepth(5),
+      ]
+    if (g.Kind === TGearType.gtCase)
+      s.extras = [
+        this.scene.add.sprite(0, 0, spriteKey(TSprite.sprPortal)).setDepth(5).setAngle(270),
+      ]
+    if (flyerSprites[g.Kind] !== undefined) s.extras = createFlyerExtras(this.scene, g)
+    if (g.Kind === TGearType.gtJetpack || g.Kind === TGearType.gtLandGun)
+      s.tag = createFuelText(this.scene)
+    if (g.Kind === TGearType.gtIceGun) {
+      s.tag = createFuelText(this.scene)
+      s.gfx = this.scene.add.graphics().setDepth(4)
+    }
     const hh = g.Hedgehog
     if (g.Kind === TGearType.gtHedgehog && hh) {
-      const color = css(hh.Team.Clan?.Color ?? 0xff_ff_ff)
+      const color = css(teamColor(hh.Team))
       s.tag = this.scene.add.text(0, 0, "", {
         fontFamily: "sans-serif",
         fontSize: "11px",
@@ -199,12 +329,47 @@ export class GearView {
     s.sprite.setTint(g.Tint >>> 8)
   }
 
-  // uGearsRender.pas:1409 mine sprite by state
+  // uGearsRender.pas:1409/1446 mine and sticky mine sprite by state
   private drawMine(g: TGear, s: Shown): void {
     const armed = (g.State & gstAttacking) !== 0 && (g.Timer & 0x3_ff) >= 420
-    const spr =
-      g.Health === 0 ? TSprite.sprMineDead : armed ? TSprite.sprMineOn : TSprite.sprMineOff
+    const sticky = g.Kind === TGearType.gtSMine
+    const off = sticky ? TSprite.sprSMineOff : TSprite.sprMineOff
+    const on = sticky ? TSprite.sprSMineOn : TSprite.sprMineOn
+    const spr = g.Health === 0 ? TSprite.sprMineDead : armed ? on : off
     s.sprite.setTexture(spriteKey(spr), "__BASE").setAngle(g.DirAngle)
+  }
+
+  // uGearsRender.pas:1643 eight faint copies trail the falling piano
+  private createPianoTrail(): GameObjects.Sprite[] {
+    return Array.from({ length: 8 }, () =>
+      this.scene.add
+        .sprite(0, 0, spriteKey(TSprite.sprPiano))
+        .setDepth(4.9)
+        .setAlpha(16 / 255),
+    )
+  }
+
+  private drawPiano(g: TGear, s: Shown, x: number, y: number): void {
+    const drowning = (g.State & gstDrowning) !== 0
+    for (const [i, o] of (s.extras ?? []).entries())
+      o.setVisible(!drowning).setPosition(x, y - Math.round(hwFloat2Float(g.dY) * 4 * (8 - i)))
+  }
+
+  // uGearsRender.pas:1415 air mine: frozen, stunned sparks, dark while inactive, signal lamp flashing/on/off
+  private drawAirMine(g: TGear, s: Shown): void {
+    const t = this.scene.time.now
+    const hunting = g.Hedgehog?.Gear != null
+    let frame = 15
+    if ((g.State & gstFrozen) !== 0) frame = 0
+    else if (g.Tag !== 0) frame = 16 + (Math.trunc(t / 50 + g.uid) % 16)
+    else if ((g.State & gsttmpFlag) === 0) frame = 15
+    else if (hunting) frame = Math.trunc(t / 25 + g.uid) % 16
+    else if ((g.State & gstChooseTarget) !== 0) frame = 3
+    const spr = (g.State & gstFrozen) === 0 ? TSprite.sprAirMine : TSprite.sprFrozenAirMine
+    s.sprite.setTexture(spriteKey(spr), frameIndex(this.scene, spr, frame))
+    if ((g.State & gstFrozen) === 0 && g.Tag === 0 && (g.State & gsttmpFlag) === 0)
+      s.sprite.setTint(0x96_96_96)
+    else s.sprite.clearTint()
   }
 
   // uGearsRender.pas:1514 fuse sparks, spawned by the view as unsynced visual gears
@@ -224,13 +389,12 @@ export class GearView {
     s.tag?.setText(`${hh?.Name ?? ""}\n${g.Health}`).setPosition(x, y - 14)
   }
 
-  // uGearsRender.pas:1497 rolling barrels turn along DirAngle, resting ones show health
+  // uGearsRender.pas:1497 rolling barrels turn along DirAngle, resting ones wobble
   private drawBarrel(g: TGear, s: Shown, x: number, y: number): void {
     if ((g.State & gstAnimation) === 0) {
-      s.sprite.setTexture(
-        "barrel",
-        colMajor(Math.min(19, Math.trunc((60 - Math.max(g.Health, 0)) / 3)), 10, 2),
-      )
+      // idle wobble: frames 0..18 run through once per 64 ticks of 64 ms, offset by uid
+      const i = (Math.trunc(this.scene.time.now / 64) + g.uid * 3) % 64
+      s.sprite.setTexture("barrel", colMajor(i > 18 ? 0 : i, 10, 2))
       s.sprite.setAngle(0)
       return
     }
@@ -250,11 +414,18 @@ export class GearView {
   }
 
   // uGearsRender.pas:1453 DrawSprite(spr, x - 24, y - 24, i), frozen crates show frame 0
-  // shortcut: the spawn drop-in animation (Timer <= 1000, sprites scaled in) is not drawn
-  private drawCase(g: TGear, s: Shown): void {
+  // uGearsRender.pas:1491 spawn: a portal at the origin height (Angle) opens and closes while the crate drops in
+  private drawCase(g: TGear, s: Shown, x: number): void {
     const [, spr, frame] = caseSprite(g)
     const i = (g.State & gstFrozen) === 0 ? frame(Math.trunc(this.scene.time.now / 64)) : 0
     s.sprite.setVisible(g.Timer > 1000).setFrame(frameIndex(this.scene, spr, i))
+    const portal = s.extras?.[0]
+    const scale = Math.min(Math.abs(1.25 - (g.Timer % 1333) / 400), 1.25)
+    portal
+      ?.setVisible(g.Timer < 1833)
+      .setScale(scale)
+      .setFrame(frameIndex(this.scene, TSprite.sprPortal, 4 + g.Tag))
+      .setPosition(x, g.Angle - 16)
   }
 
   // per-kind drawing after the sprite got its position; flight/spin sprites only turn
@@ -263,17 +434,84 @@ export class GearView {
   > = {
     [TGearType.gtHedgehog]: (g, s, x, y) => this.drawHog(g, s, x, y),
     [TGearType.gtMine]: (g, s) => this.drawMine(g, s),
+    [TGearType.gtSMine]: (g, s) => this.drawMine(g, s),
+    [TGearType.gtAirMine]: (g, s) => this.drawAirMine(g, s),
+    [TGearType.gtPiano]: (g, s, x, y) => this.drawPiano(g, s, x, y),
+    // uGearsRender.pas:1670 land gun flake: tinted 8x8 dust (shortcut: whole 22 px frame scaled down)
+    [TGearType.gtFlake]: (g, s) =>
+      s.sprite
+        .setVisible((g.State & gsttmpFlag) !== 0)
+        .setDisplaySize(8, 8)
+        .setTint(g.Tint >>> 8)
+        .setAngle(g.DirAngle),
     [TGearType.gtExplosives]: (g, s, x, y) => this.drawBarrel(g, s, x, y),
     [TGearType.gtFlame]: (g, s) => this.drawFlame(g, s),
-    [TGearType.gtCase]: (g, s) => this.drawCase(g, s),
+    [TGearType.gtCase]: (g, s, x) => this.drawCase(g, s, x),
     // uGearsRender.pas:1512 sprDynamite frame (Tag and 1, Tag shr 1) = raw index Tag in the 2-column sheet
     [TGearType.gtDynamite]: (g, s) => {
       s.sprite.setFrame(Math.min(g.Tag, 31))
       this.dynamiteSparks(g)
     },
     [TGearType.gtAirAttack]: (g, s, x, y) => this.drawPlane(g, s, x, y),
+    ...flyerDrawers(() => this.scene),
+    // uGearsRender.pas:1404 DrawSpriteRotatedF(sprBee, frame (RealTicks shr 5) mod 2, DxDy2Angle(dY, dX))
+    [TGearType.gtBee]: (g, s) =>
+      s.sprite
+        .setFrame(frameIndex(this.scene, TSprite.sprBee, Math.trunc(this.scene.time.now / 32) % 2))
+        .setAngle(dxDy2Angle(g)),
+    // uGearsRender.pas:1451 knife: mirrored with its direction
+    [TGearType.gtKnife]: (g, s) => s.sprite.setFlipX(g.dX.isNegative).setAngle(g.DirAngle),
+    // uGearsRender.pas:1347 molotov: 8 frames cycling every 125 ms, mirrored with its direction
+    [TGearType.gtMolotov]: (g, s) => {
+      const dir = hwSign(g.dX)
+      s.sprite
+        .setFrame(
+          frameIndex(this.scene, TSprite.sprMolotov, Math.trunc(this.scene.time.now / 125) % 8),
+        )
+        .setFlipX(dir < 0)
+        .setAngle(g.DirAngle * dir)
+    },
+    // uGearsRender.pas:1359 ball: frame = Tag
+    [TGearType.gtBall]: (g, s) => {
+      s.sprite.setFrame(frameIndex(this.scene, TSprite.sprBalls, g.Tag)).setAngle(g.DirAngle)
+    },
+    // uGearsRender.pas:1405 DrawSprite(sprPHammer, x - 16, y - 50 + ((GameTicks shr 5) and 1) * 2)
+    [TGearType.gtPickHammer]: (_g, s, _x, y) =>
+      s.sprite.setY(y - 18 + ((vars.GameTicks >> 5) & 1) * 2),
+    // uGearsRender.pas:1381 drill rocket: 2x2 frames, spinning while drilling (Pos = 1)
+    [TGearType.gtDrill]: (g, s) => {
+      const f = g.Pos === 1 ? (Math.trunc(this.scene.time.now / 32) + g.uid) % 4 : g.uid % 4
+      s.sprite
+        .setTexture((g.State & gsttmpFlag) === 0 ? "drill" : "airdrill", (f % 2) * 2 + (f >> 1))
+        .setDisplaySize(32, 32)
+        .setAngle(dxDy2Angle(g))
+    },
     // uGearsRender.pas:1540 DrawSprite(sprParachute, x - 24, y - 48): canopy sits above the hog
     [TGearType.gtParachute]: (_g, s, _x, y) => s.sprite.setY(y - 24),
+    // uGearsRender.pas:1598 walking (Pos 6) or getting up/down, mirrored with dX, turned with DirAngle
+    [TGearType.gtCake]: (g, s) => {
+      const dir = hwSign(g.dX)
+      const walk = g.Pos === 6
+      const spr = walk ? TSprite.sprCakeWalk : TSprite.sprCakeDown
+      const frame = walk ? Math.trunc(vars.GameTicks / 40) % 6 : 5 - g.Pos
+      s.sprite
+        .setTexture(spriteKey(spr), frameIndex(this.scene, spr, frame))
+        .setFlipX(dir < 0)
+        .setAngle(g.DirAngle * dir + 90)
+    },
+    [TGearType.gtTardis]: (g, s, x, y) => drawTardis(g, s, x, y),
+    [TGearType.gtIceGun]: (g, s) => drawIceGun(g, s),
+    [TGearType.gtLandGun]: (g, s) => drawLandGun(g, s),
+    // uGearsRender.pas:1361 portal: frame Tag until both portals are open, then 4 + Tag div 2
+    [TGearType.gtPortal]: (g, s) => {
+      const lg = g.LinkedGear
+      const open = (g.Tag & 1) !== 0 && lg?.LinkedGear === g && (lg.Tag & 1) !== 0
+      const dir = hwSign(g.dX)
+      s.sprite
+        .setFrame(frameIndex(this.scene, TSprite.sprPortal, open ? 4 + (g.Tag >> 1) : g.Tag))
+        .setFlipX(dir < 0)
+        .setAngle(g.DirAngle * dir)
+    },
     [TGearType.gtGrave]: (g, s) =>
       s.sprite.setFrame(Math.trunc(this.scene.time.now / 128 + g.uid) & 15),
   }
@@ -292,14 +530,15 @@ export class GearView {
       (g.State & gstHHDriven) !== 0 &&
       vars.CurAmmoGear === null &&
       (g.State & gstMoving) === 0
-    this.crosshair.setVisible(show)
+    this.crosshair.setVisible(show).setScale(0.75)
+    this.laser.update(g, show)
     if (!(show && g)) return
-    // uWorld.pas DrawCrosshair: 32 px from the hog along the aim angle
+    // uGearsRender.pas:593 80 px along the aim (GetLaunchX/Y are 0), drawn 24 px of the 32 px frame
     const a = (g.Angle * Math.PI) / cMaxAngle
     const dir = g.dX.isNegative ? -1 : 1
     this.crosshair.setPosition(
-      hwRound(g.X) + dir * Math.sin(a) * 32,
-      hwRound(g.Y) - Math.cos(a) * 32,
+      hwRound(g.X) + dir * Math.sin(a) * 80,
+      hwRound(g.Y) - Math.cos(a) * 80,
     )
   }
 
@@ -319,7 +558,7 @@ export class GearView {
         .setTexture(spriteKey(spr), frameIndex(this.scene, spr, GetCurAmmoEntry(hh).Pos))
         .setPosition(p.worldX, p.worldY)
     } else {
-      this.crosshair.setVisible(true).setPosition(p.worldX, p.worldY)
+      this.crosshair.setVisible(true).setScale(1).setPosition(p.worldX, p.worldY)
     }
   }
 
@@ -380,6 +619,14 @@ export class GearView {
     }
   }
 
+  private updateFinger(): void {
+    const g = vars.CurrentHedgehog?.Gear ?? null
+    const tag = g && this.shown.get(g)?.tag
+    const tagTop = tag ? tag.y - tag.displayHeight : g ? hwRound(g.Y) : 0
+    this.finger.update(g, tagTop)
+    this.switcher.update(tagTop)
+  }
+
   // sync sprites with the engine gear list
   update(): void {
     const seen = new Set<TGear>()
@@ -396,9 +643,11 @@ export class GearView {
       if (seen.has(g)) continue
       s.sprite.destroy()
       s.tag?.destroy()
+      s.gfx?.destroy()
       for (const o of [...Object.values(s.layers ?? {}), ...(s.extras ?? [])]) o.destroy()
       this.shown.delete(g)
     }
+    this.updateFinger()
     this.drawCrosshair()
     this.drawTargetCursor()
     this.drawPowerBar()

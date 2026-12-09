@@ -34,6 +34,7 @@ export const defaultBinds: Binds = {
   ArrowUp: "up",
   ArrowDown: "down",
   ShiftLeft: "precise",
+  ShiftRight: "ammoMenu", // web addition: binds.cpp has ammomenu on the right mouse button only
   Enter: "jump",
   Backspace: "backjump",
   Space: "attack",

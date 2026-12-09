@@ -1,5 +1,6 @@
 // Port of uGearsUtils.pas (phase 4 subset: explosions, damage, drowning, placement, stepping).
 // Visual gears (bubbles, chunks, dust, splashes) are render-only and become events or are skipped.
+
 import { AwareOfExplosion } from "../ai/misc.ts"
 import {
   CalcSlopeBelowGear,
@@ -56,6 +57,7 @@ import {
   lfLandMask,
   ouchDmg,
 } from "../consts.ts"
+import { GetEventString, TEventId } from "../eventStrings.ts"
 import { emit, PlaySound, visualRandom } from "../events.ts"
 import {
   Distance,
@@ -65,9 +67,12 @@ import {
   hwDiv,
   hwDivI,
   type hwFloat,
+  hwFloat2Float,
   hwGt,
+  hwLt,
   hwMul,
   hwMulI,
+  hwNeg,
   hwRound,
   hwSign,
   hwSqr,
@@ -114,7 +119,7 @@ import {
   TWorldEdge,
 } from "../types.ts"
 import { vars } from "../variables.ts"
-import { AddVisualGear } from "../visual/visualGears.ts"
+import { AddVisualGear, type TVisualGear } from "../visual/visualGears.ts"
 import type { TGear, THedgehog } from "./gear.ts"
 import { doStepDrowningGear } from "./handlers/falling.ts"
 import { DeleteGear } from "./list.ts"
@@ -178,7 +183,7 @@ function explosionPoison(g: TGear, AttackingHog: THedgehog | null): void {
   )
     return
   if (hh.Effects[THogEffect.hePoisoned] === 0) {
-    emit({ type: "caption", text: `${hh.Name} has been poisoned!` })
+    emit({ type: "caption", text: GetEventString(TEventId.eidPoisoned, hh.Name) })
     HedgehogPoisoned(g, AttackingHog)
   }
   hh.Effects[THogEffect.hePoisoned] = 5
@@ -239,7 +244,7 @@ function explodeAllGears(
 
 // uGearsUtils.pas:90 (visual tint and gfx are the view's job)
 // uGearsUtils.pas:100
-// shortcut: vgtBigExplosion (Radius > 50) and Tint not ported
+// shortcut: the explosion Tint is not ported
 function addExplosionGfx(X: number, Y: number, Radius: number, Mask: number): void {
   if ((Mask & EXPLNoGfx) !== 0) return
   if (CheckCoordInWater(X, Y - Radius)) {
@@ -252,6 +257,8 @@ function addExplosionGfx(X: number, Y: number, Radius: number, Mask: number): vo
       )
       if (bubble) bubble.dY = 0.1 + visualRandom(20) / 10
     }
+  } else if (Radius > 50) {
+    AddVisualGear(X, Y, TVisualGearType.vgtBigExplosion)
   } else if (Radius > 10) {
     AddVisualGear(X, Y, TVisualGearType.vgtExplosion)
   }
@@ -419,22 +426,91 @@ export function CalcRotationDirAngle(Gear: TGear): void {
   else if (Gear.DirAngle > 360) Gear.DirAngle -= 360
 }
 
-// uGearsUtils.pas:497 splash sound only (droplets are visual)
+// uGearsUtils.pas:497
 export function AddSplashForGear(Gear: TGear, justSkipping: boolean): void {
-  if (justSkipping) {
-    PlaySound(TSound.sndSkip)
-    return
-  }
+  const dist2surf = 4
   const s = landState
-  const x = hwRound(Gear.X)
-  const distB = s.cWaterLine - hwRound(Gear.Y)
-  const minDist =
-    s.WorldEdge === TWorldEdge.weSea ? Math.min(distB, x - s.leftX, s.rightX - x) : distB
-  const speed = hwAbs(minDist === distB ? Gear.dY : Gear.dX)
+  let x = hwRound(Gear.X)
+  let y = hwRound(Gear.Y)
+  const distL = x - s.leftX
+  const distR = s.rightX - x
+  const distB = s.cWaterLine - y
+  const minDist = s.WorldEdge === TWorldEdge.weSea ? Math.min(distB, distL, distR) : distB
+  const isImpactH = minDist !== distB
+  const isImpactRight = minDist === distR
+  let speed: hwFloat
+  if (isImpactH) {
+    x = isImpactRight ? s.rightX - dist2surf : s.leftX + dist2surf
+    speed = hwAbs(Gear.dX)
+  } else {
+    y = s.cWaterLine - dist2surf
+    speed = hwAbs(Gear.dY)
+  }
   const hwTmp = hwAbs(hwMul(Gear.Density, speed))
-  if (hwGt(hwTmp, _1)) PlaySound(TSound.sndSplash)
+  if (justSkipping) PlaySound(TSound.sndSkip)
+  else if (hwGt(hwTmp, _1)) PlaySound(TSound.sndSplash)
   else if (hwGt(hwTmp, _0_5)) PlaySound(TSound.sndSkip)
   else if (hwGt(hwTmp, _0_0002)) PlaySound(TSound.sndDroplet2)
+  addSplashGfx(Gear, { x, y, isImpactH, isImpactRight, speed })
+}
+
+interface SplashSpot {
+  x: number
+  y: number
+  isImpactH: boolean
+  isImpactRight: boolean
+  speed: hwFloat
+}
+
+// uGearsUtils.pas:572 splash angle, scale, offset and low-gravity duration; returns the scale
+function setupSplash(splash: TVisualGear, Gear: TGear, p: SplashSpot): number {
+  if (p.isImpactH) splash.Angle = p.isImpactRight ? -90 : 90
+  const raw = Math.abs((hwFloat2Float(Gear.Density) / 3) * hwFloat2Float(p.speed))
+  const scale = raw > 1 ? raw ** (1 / 3) : raw + (1 - raw) / 2
+  splash.Scale = scale
+  splash.Timer = scale > 1 ? Math.round(Math.min((scale * 0.0005) / vars.cGravityf, 4)) : 1
+  if (scale > 1) {
+    splash.X += p.isImpactH ? (p.isImpactRight ? 10 : -10) : 0 // NOSONAR
+    splash.Y += p.isImpactH ? 0 : 10
+  }
+  splash.FrameTicks *= splash.Timer
+  return scale
+}
+
+// uGearsUtils.pas:561 splash sprite plus ejected droplets
+function addSplashGfx(Gear: TGear, p: SplashSpot): void {
+  const splash = AddVisualGear(p.x, p.y, TVisualGearType.vgtSplash)
+  if (!splash) return
+  const vi = hwFloat2Float(p.speed)
+  const vs = Math.abs(hwFloat2Float(p.isImpactH ? Gear.dY : Gear.dX))
+  const scale = setupSplash(splash, Gear, p)
+  const density = hwRound(Gear.Density)
+  const maxDrops = Math.trunc((density * 3) / 2) + Math.round((vi + vs) * density * 6)
+  const tone = scale > 1 ? scale ** (1 / 3) : scale
+  const n = Math.max(
+    Math.trunc(maxDrops / 3),
+    Math.min(32, maxDrops > 0 ? visualRandom(maxDrops) : 0),
+  )
+  for (let i = n; i >= 0; i--) addDroplet(p, vi, vs, tone)
+}
+
+// uGearsUtils.pas:603 one droplet, dX/dY start random (uVisualGearsList.pas)
+function addDroplet(p: SplashSpot, vi: number, vs: number, tone: number): void {
+  const { x, y, isImpactH, isImpactRight } = p
+  const d = isImpactH
+    ? AddVisualGear(x, y - 3 + visualRandom(7), TVisualGearType.vgtDroplet)
+    : AddVisualGear(x - 3 + visualRandom(7), y, TVisualGearType.vgtDroplet)
+  if (!d) return
+  if (isImpactH) {
+    const tmp = d.dX
+    d.dX = isImpactRight ? d.dY - vi / 5 : -d.dY + vi / 5
+    d.dY = tmp * (1 + vs / 10)
+  } else {
+    d.dX *= 1 + vs / 10
+    d.dY -= vi / 5
+  }
+  d.dX *= tone
+  d.dY *= tone
 }
 
 // uGearsUtils.pas:645
@@ -465,7 +541,10 @@ function drownNonSubmersible(Gear: TGear): { exit: boolean } {
       }
       DrownGear(Gear)
       Gear.State &= ~gstHHDriven
-      emit({ type: "caption", text: hh.King ? `${hh.Name} died (king)` : `${hh.Name} drowned` })
+      emit({
+        type: "caption",
+        text: GetEventString(hh.King ? TEventId.eidKingDied : TEventId.eidDrowned, hh.Name),
+      })
     } else DrownGear(Gear)
   }
   return { exit: Gear.Kind === TGearType.gtFlake }
@@ -1017,6 +1096,26 @@ export function WorldWrap(Gear: TGear): boolean {
   return bounceEdge(Gear)
 }
 
+// uGearsUtils.pas:HomingWrap: aim at the nearest clone of the target across the wrap edge
+export function HomingWrap(Gear: TGear): boolean {
+  const s = landState
+  if (s.WorldEdge !== TWorldEdge.weWrap) return false
+  const w = s.rightX - s.leftX
+  const dist = (tx: number): hwFloat => hwAbs(hwSub(Gear.X, int2hwFloat(tx)))
+  const center = dist(Gear.Target.X)
+  const right = dist(Gear.Target.X + w)
+  const left = dist(Gear.Target.X - w)
+  if (hwLt(left, right) && hwLt(left, center)) {
+    Gear.Target.X -= w
+    return true
+  }
+  if (hwLt(right, left) && hwLt(right, center)) {
+    Gear.Target.X += w
+    return true
+  }
+  return false
+}
+
 // uGearsUtils.pas:1812 bounce off the left or right edge
 function bounceSide(Gear: TGear, left: boolean): void {
   const s = landState
@@ -1069,6 +1168,11 @@ const hitOrderKinds = new Set([
   TGearType.gtKamikaze,
   TGearType.gtWhip,
   TGearType.gtShover,
+])
+const gunBulletKinds = new Set([
+  TGearType.gtDEagleShot,
+  TGearType.gtSniperRifleShot,
+  TGearType.gtMinigunBullet,
 ])
 const shoveKinds = new Set([
   TGearType.gtHedgehog,
@@ -1151,8 +1255,24 @@ function shoveKick(Ammo: TGear, Gear: TGear, Power: number): void {
   liftOverObstacle(Gear)
 }
 
+// uUtils.pas DxDy2Angle(dY, dX) in degrees (real, render-only angle)
+export const DxDy2Angle = (dY: hwFloat, dX: hwFloat): number =>
+  (Math.atan2(hwFloat2Float(dY), hwFloat2Float(dX)) * 180) / Math.PI
+
+// uGearsUtils.pas:1407 spark where a gun bullet hit a gear
+function addBulletHit(Ammo: TGear, spot: { x: number; y: number }): void {
+  if (!gunBulletKinds.has(Ammo.Kind)) return
+  const vg = AddVisualGear(spot.x, spot.y, TVisualGearType.vgtBulletHit)
+  if (vg) vg.Angle = DxDy2Angle(hwNeg(Ammo.dX), Ammo.dY)
+}
+
 // uGearsUtils.pas:1380 one collided gear; true = Ammo stops (drill)
-function shoveGear(Ammo: TGear, Gear: TGear, Damage: number, Power: number): boolean {
+function shoveGear(
+  Ammo: TGear,
+  Gear: TGear,
+  dp: { Damage: number; Power: number },
+  spot: { x: number; y: number },
+): boolean {
   const hh = Gear.Hedgehog
   if (
     (Ammo.Kind === TGearType.gtFlame || Ammo.Kind === TGearType.gtBlowTorch) &&
@@ -1161,7 +1281,7 @@ function shoveGear(Ammo: TGear, Gear: TGear, Damage: number, Power: number): boo
     hh.Effects[THogEffect.heFrozen] > 255
   )
     hh.Effects[THogEffect.heFrozen] = Math.max(255, hh.Effects[THogEffect.heFrozen] - 10_000)
-  const tmpDmg = ModifyDamage(Damage, Gear)
+  const tmpDmg = ModifyDamage(dp.Damage, Gear)
   if ((Gear.State & gstNoDamage) !== 0) return false
   if (
     Gear.Kind === TGearType.gtHedgehog &&
@@ -1175,13 +1295,13 @@ function shoveGear(Ammo: TGear, Gear: TGear, Damage: number, Power: number): boo
     Gear.Kind !== TGearType.gtSMine
   )
     PlaySound(TSound.sndFirePunchHit)
-  // shortcut: vgtBulletHit for deagle/sniper/minigun is visual only, add with those guns
+  addBulletHit(Ammo, spot)
   if (Ammo.Kind === TGearType.gtDrill) {
     Ammo.Timer = 0
     return true
   }
   shoveDamage(Ammo, Gear, tmpDmg)
-  shoveKick(Ammo, Gear, Power)
+  shoveKick(Ammo, Gear, dp.Power)
   if (Ammo.Kind !== TGearType.gtFlame || (Ammo.State & gsttmpFlag) === 0) vars.FollowGear = Gear
   return false
 }
@@ -1196,7 +1316,8 @@ function AmmoShoveImpl(Ammo: TGear, Damage: number, Power: number, t: TGearArray
     const Gear = t.ar[i] as TGear
     if (hitOrderKinds.has(Ammo.Kind) && (Ammo.Data === Gear || !UpdateHitOrder(Gear, Ammo.WDTimer)))
       continue
-    if (shoveGear(Ammo, Gear, Damage, Power)) return
+    if (shoveGear(Ammo, Gear, { Damage, Power }, { x: t.cX[i] as number, y: t.cY[i] as number }))
+      return
   }
 }
 
@@ -1223,4 +1344,26 @@ export function AmmoShoveCache(Ammo: TGear, Damage: number, Power: number): void
 // uGearsUtils.pas:1508
 export function AmmoShove(Ammo: TGear, Damage: number, Power: number): void {
   AmmoShoveImpl(Ammo, Damage, Power, CheckGearsCollision(Ammo))
+}
+
+// uGearsUtils.pas:1571 gears of Kind within r of (X, Y), also across the wrapped world edge
+export function GearsNear(X: hwFloat, Y: hwFloat, Kind: TGearType, r: number): TGear[] {
+  const lim = int2hwFloat(r * r)
+  const width = int2hwFloat(landState.rightX - landState.leftX)
+  const sq = (a: hwFloat, b: hwFloat) => hwMul(hwSub(a, b), hwSub(a, b))
+  const wrap = landState.WorldEdge === TWorldEdge.weWrap
+  const res: TGear[] = []
+  for (let t = vars.GearsList; t !== null; t = t.NextGear) {
+    if (t.Kind !== Kind) continue
+    const yc = sq(Y, t.Y)
+    if (
+      hwLt(hwAdd(sq(X, t.X), yc), lim) ||
+      (wrap &&
+        (hwLt(hwAdd(sq(hwSub(X, width), t.X), yc), lim) ||
+          hwLt(hwAdd(sq(hwAdd(X, width), t.X), yc), lim)))
+    ) {
+      res.push(t)
+    }
+  }
+  return res
 }

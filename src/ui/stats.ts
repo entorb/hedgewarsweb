@@ -1,11 +1,50 @@
-// End-of-game statistics (QTfrontend/ui/page/pagegamestats.cpp): result, ranking, awards.
-// shortcut: no health graph (siClanHealth) and no "play again", add with the frontend stats work
+// End-of-game statistics (QTfrontend/ui/page/pagegamestats.cpp): result, ranking, health graph, awards.
 import type { GameStats } from "../engine/stats.ts"
 import { button, el, show } from "./dom.ts"
 
+export type HealthSample = { team: string; color: number; health: number }[]
+
 const css = (rgb: number): string => `#${(rgb & 0xff_ff_ff).toString(16).padStart(6, "0")}`
 
-export function showStats(stats: GameStats, onDone: () => void): void {
+const W = 400
+const H = 160
+const NS = "http://www.w3.org/2000/svg"
+
+// siClanHealth: one line per team, x = turn, y = team health
+function healthGraph(samples: HealthSample[]): SVGElement | null {
+  if (samples.length < 2) return null
+  const max = Math.max(1, ...samples.flatMap((s) => s.map((t) => t.health)))
+  const xs = (i: number): number => (i / (samples.length - 1)) * W
+  const svg = document.createElementNS(NS, "svg")
+  svg.setAttribute("viewBox", `-2 -2 ${W + 4} ${H + 4}`)
+  svg.setAttribute("class", "health-graph")
+  svg.setAttribute("role", "img")
+  svg.setAttribute("aria-label", "Team health per turn")
+  for (const [ti, last] of (samples.at(-1) ?? []).entries()) {
+    const pts = samples.map(
+      (s, i) => `${xs(i).toFixed(1)},${(H - ((s[ti]?.health ?? 0) / max) * H).toFixed(1)}`,
+    )
+    const line = document.createElementNS(NS, "polyline")
+    line.setAttribute("fill", "none")
+    line.setAttribute("stroke", css(last.color))
+    line.setAttribute("stroke-width", "2")
+    line.setAttribute("points", pts.join(" "))
+    const title = document.createElementNS(NS, "title")
+    title.textContent = last.team
+    line.append(title)
+    svg.append(line)
+  }
+  return svg
+}
+
+export function showStats(o: {
+  stats: GameStats
+  health: HealthSample[]
+  onDone: () => void
+  onAgain: () => void
+}): void {
+  const { stats } = o
+  const graph = healthGraph(o.health)
   show(
     el(
       "section",
@@ -23,9 +62,12 @@ export function showStats(stats: GameStats, onDone: () => void): void {
           ),
         ),
       ),
+      graph && el("h2", {}, "Health"),
+      graph,
       stats.awards.length > 0 && el("h2", {}, "Details"),
       ...stats.awards.map((a) => el("p", {}, a)),
-      button("Back to menu", onDone),
+      button("Play again", o.onAgain),
+      button("Back to menu", o.onDone),
     ),
   )
 }

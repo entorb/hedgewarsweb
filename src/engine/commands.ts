@@ -39,7 +39,7 @@ import {
   NoPointX,
 } from "./consts.ts"
 import { PlaySound } from "./events.ts"
-import type { TGear } from "./gears/gear.ts"
+import type { TGear, THedgehog, TTeam } from "./gears/gear.ts"
 import { HHGetBouncinessMsg, HHGetTimerMsg } from "./gears/hedgehog.ts"
 import { processState } from "./gears/process.ts"
 import { CalcWorldWrap } from "./gears/utils.ts"
@@ -49,6 +49,7 @@ import { Skipped } from "./stats.ts"
 import { AddHH, AddTeam } from "./teams.ts"
 import { TAmmoType, type TMapGen, TSound, TWorldEdge } from "./types.ts"
 import { vars } from "./variables.ts"
+import { AddSpeechBubble } from "./visual/visualGears.ts"
 
 type TCommandHandler = (s: string) => void
 interface TVariable {
@@ -249,6 +250,37 @@ function chPut(s: string): void {
   doPut(x ?? NoPointX, y ?? 0)
 }
 
+// uGears.pas chHogSay team-bubble target: current hog of that team, else the i-th (0 = first) placed hog
+function sayTarget(team: TTeam, i: number): THedgehog | null {
+  const cur = vars.CurrentHedgehog
+  if (i === 0 && cur?.Team === team && !cur.Unplaced) return cur
+  let c = 0
+  for (const hh of team.Hedgehogs) {
+    if (hh.Gear === null || hh.Unplaced) continue
+    c++
+    if (i === 0 || i === c) return hh
+  }
+  return null
+}
+
+// uGears.pas:1319 chHogSay: s[0] = type (1-3 bubble now, 4-6 on next attack), s[1] team, s[2] optional hog digit.
+// shortcut: AddChatString (sidChatHog) skipped, no chat log yet
+function chHogSay(s: string): void {
+  const x = s.codePointAt(0) ?? 0
+  const h = x < 4 ? (s.codePointAt(2) ?? 0) : 0
+  const i = h > 48 && h < 57 ? h - 48 : 0
+  const skip = i === 0 ? 2 : 3
+  const text = s.slice(x < 4 ? skip : 1) || "..."
+  const team = x < 4 ? vars.TeamsArray[s.codePointAt(1) ?? 0] : undefined
+  if (team) {
+    const hh = sayTarget(team, i)
+    if (hh) AddSpeechBubble(hh, text, x)
+  } else if (x >= 4) {
+    vars.SpeechType = x - 3
+    vars.SpeechText = text
+  }
+}
+
 // uGears.pas chSkip
 function chSkip(): void {
   Skipped()
@@ -320,6 +352,7 @@ function registerCosmetics(): void {
     false,
   )
   RegisterVariable("scriptparam", () => undefined, false)
+  RegisterVariable("hogsay", chHogSay, true)
 }
 
 // uCommandHandlers.pas:933 initModule (gameplay + scheme subset) + uAmmos/uTeams config commands

@@ -33,7 +33,7 @@ import {
   lfCurHogCrate,
   NoPointX,
 } from "../consts.ts"
-import { PlaySound } from "../events.ts"
+import { LoopSound, PlaySound, StopSound } from "../events.ts"
 import {
   AngleCos,
   AngleSin,
@@ -52,15 +52,22 @@ import {
   int2hwFloat,
   SignAs,
 } from "../fixed.ts"
-import { _0, _0_5, _0_02, _0_03, _1, _1_5, _1000 } from "../fixedConsts.ts"
+import { _0, _0_5, _0_6, _0_8, _0_02, _0_03, _1, _1_5, _1000, cLittle } from "../fixedConsts.ts"
 import { landState } from "../land/land.ts"
 import { AmmoUsed } from "../stats.ts"
 import { TAmmoType, TGearType, THogEffect, TSound } from "../types.ts"
 import { vars } from "../variables.ts"
+import { AddSpeechBubble } from "../visual/visualGears.ts"
 import type { TGear, THedgehog } from "./gear.ts"
 import { AfterAttack } from "./hedgehog.ts"
 import { AddGear } from "./list.ts"
 import { IsHogFacingLeft } from "./utils.ts"
+
+// uGearsHedgehog.pas: newGear^.SoundChannel := LoopSound(snd)
+function withLoop(g: TGear | null, snd: TSound): TGear | null {
+  if (g) g.SoundChannel = LoopSound(snd)
+  return g
+}
 
 const gf = (flag: number): boolean => (landState.GameFlags & flag) !== 0
 const ammoz = (a: TAmmoType) => vars.Ammoz[a] as (typeof vars.Ammoz)[number]
@@ -81,10 +88,58 @@ export interface AttackCtx {
 }
 
 // uGearsHedgehog.pas:96 `case CurAmmoType of`: creates the weapon gear (or applies the effect)
+// uGearsHedgehog.pas:366-368 SMine/knife: xx*Power/cPowerDivisor even on alt use (not newDx)
+function powerSpeed(c: AttackCtx): [hwFloat, hwFloat, number] {
+  const p = c.Gear.Power
+  return [hwDivI(hwMulI(c.xx, p), cPowerDivisor), hwDivI(hwMulI(c.yy, p), cPowerDivisor), 0]
+}
+
+// hitscan gear spawned one hog radius along the aim
+function gunShot(c: AttackCtx, kind: TGearType): TGear {
+  return AddGear(
+    hwRound(hwAdd(c.Gear.X, hwMulI(c.xx, cHHRadius))),
+    hwRound(hwAdd(c.Gear.Y, hwMulI(c.yy, cHHRadius))),
+    kind,
+    0,
+    hwMul(c.xx, _0_5),
+    hwMul(c.yy, _0_5),
+    0,
+  )
+}
+
 const attackCases: Partial<Record<TAmmoType, (c: AttackCtx) => TGear | null>> = {
   [TAmmoType.amBazooka]: (c) => AddGear(c.lx, c.ly, TGearType.gtShell, 0, c.newDx, c.newDy, 0),
   [TAmmoType.amGrenade]: (c) =>
     AddGear(c.lx, c.ly, TGearType.gtGrenade, 0, c.newDx, c.newDy, c.CurWeapon.Timer),
+  [TAmmoType.amWatermelon]: (c) =>
+    AddGear(c.lx, c.ly, TGearType.gtWatermelon, 0, c.newDx, c.newDy, c.CurWeapon.Timer),
+  [TAmmoType.amHellishBomb]: (c) =>
+    AddGear(c.lx, c.ly, TGearType.gtHellishBomb, 0, c.newDx, c.newDy, 0),
+  [TAmmoType.amGasBomb]: (c) =>
+    AddGear(c.lx, c.ly, TGearType.gtGasBomb, 0, c.newDx, c.newDy, c.CurWeapon.Timer),
+  [TAmmoType.amSnowball]: (c) => AddGear(c.lx, c.ly, TGearType.gtSnowball, 0, c.newDx, c.newDy, 0),
+  // uGearsHedgehog.pas:450 starts at the hog itself, half speed aim vector
+  [TAmmoType.amBallgun]: (c) =>
+    AddGear(
+      hwRound(c.Gear.X),
+      hwRound(c.Gear.Y),
+      TGearType.gtBallGun,
+      0,
+      hwMul(c.xx, _0_5),
+      hwMul(c.yy, _0_5),
+      0,
+    ),
+  [TAmmoType.amMolotov]: (c) => AddGear(c.lx, c.ly, TGearType.gtMolotov, 0, c.newDx, c.newDy, 0),
+  [TAmmoType.amFlamethrower]: (c) =>
+    AddGear(
+      hwRound(c.Gear.X),
+      hwRound(c.Gear.Y),
+      TGearType.gtFlamethrower,
+      0,
+      hwMul(c.xx, _0_5),
+      hwMul(c.yy, _0_5),
+      0,
+    ),
   [TAmmoType.amClusterBomb]: (c) =>
     AddGear(c.lx, c.ly, TGearType.gtClusterBomb, 0, c.newDx, c.newDy, c.CurWeapon.Timer),
   // always full power regardless of the power bar
@@ -98,18 +153,62 @@ const attackCases: Partial<Record<TAmmoType, (c: AttackCtx) => TGear | null>> = 
     PlaySound(TSound.sndShotgunReload)
     return AddGear(c.lx, c.ly, TGearType.gtShotgunShot, 0, hwMul(c.xx, _0_5), hwMul(c.yy, _0_5), 0)
   },
-  [TAmmoType.amDEagle]: (c) =>
+  [TAmmoType.amDEagle]: (c) => gunShot(c, TGearType.gtDEagleShot),
+  [TAmmoType.amSineGun]: (c) => gunShot(c, TGearType.gtSineGunShot),
+  // uGearsHedgehog.pas:378 portal ball, Timer = selected color
+  [TAmmoType.amPortalGun]: (c) =>
     AddGear(
       hwRound(hwAdd(c.Gear.X, hwMulI(c.xx, cHHRadius))),
       hwRound(hwAdd(c.Gear.Y, hwMulI(c.yy, cHHRadius))),
-      TGearType.gtDEagleShot,
+      TGearType.gtPortal,
       0,
-      hwMul(c.xx, _0_5),
-      hwMul(c.yy, _0_5),
-      0,
+      hwMul(c.xx, _0_6),
+      hwMul(c.yy, _0_6),
+      c.CurWeapon.Pos,
     ),
+  [TAmmoType.amMinigun]: (c) => {
+    PlaySound(TSound.sndMinigun)
+    return gunShot(c, TGearType.gtMinigun)
+  },
+  [TAmmoType.amSniperRifle]: (c) => {
+    PlaySound(TSound.sndSniperReload)
+    return gunShot(c, TGearType.gtSniperRifleShot)
+  },
   [TAmmoType.amFirePunch]: (c) =>
     AddGear(c.lx + hwSign(c.Gear.dX) * 10, c.ly, TGearType.gtFirePunch, 0, c.xx, _0, 0),
+  [TAmmoType.amWhip]: (c) => {
+    const g = AddGear(
+      c.lx + hwSign(c.Gear.dX) * 10,
+      c.ly,
+      TGearType.gtWhip,
+      0,
+      SignAs(_1, c.Gear.dX),
+      hwNeg(_0_8),
+      0,
+    )
+    PlaySound(TSound.sndWhipCrack)
+    return g
+  },
+  [TAmmoType.amHammer]: (c) => {
+    const g = AddGear(
+      c.lx + hwSign(c.Gear.dX) * 10,
+      c.ly,
+      TGearType.gtHammer,
+      0,
+      SignAs(_1, c.Gear.dX),
+      hwNeg(_0_8),
+      0,
+    )
+    PlaySound(TSound.sndWhack)
+    return g
+  },
+  [TAmmoType.amSeduction]: (c) => AddGear(c.lx, c.ly, TGearType.gtSeduction, 0, _0, _0, 0),
+  [TAmmoType.amKnife]: (c) => {
+    const g = AddGear(c.lx, c.ly, TGearType.gtKnife, 0, ...powerSpeed(c))
+    g.State |= gstMoving
+    g.Radius = 4 // temporarily shrink so it doesn't instantly embed in the ground
+    return g
+  },
   [TAmmoType.amBaseballBat]: (c) => {
     const g = AddGear(
       c.lx + hwSign(c.Gear.dX) * 10,
@@ -134,6 +233,57 @@ const attackCases: Partial<Record<TAmmoType, (c: AttackCtx) => TGear | null>> = 
       _0,
       0,
     ),
+  [TAmmoType.amAirMine]: (c) => AddGear(c.lx, c.ly, TGearType.gtAirMine, 0, c.newDx, c.newDy, 0),
+  // uGearsHedgehog.pas:485 the piano drops from above the target point
+  [TAmmoType.amPiano]: () => AddGear(vars.TargetPoint.X, -1024, TGearType.gtPiano, 0, _0, _0, 0),
+  // uGearsHedgehog.pas:487 starts at the hog, half speed aim vector
+  [TAmmoType.amLandGun]: (c) =>
+    AddGear(
+      hwRound(c.Gear.X),
+      hwRound(c.Gear.Y),
+      TGearType.gtLandGun,
+      0,
+      hwMul(c.xx, _0_5),
+      hwMul(c.yy, _0_5),
+      0,
+    ),
+  // uGearsHedgehog.pas:357
+  [TAmmoType.amBee]: (c) => AddGear(c.lx, c.ly, TGearType.gtBee, 0, c.newDx, c.newDy, 0),
+  // uGearsHedgehog.pas:444
+  [TAmmoType.amKamikaze]: (c) =>
+    AddGear(c.lx, c.ly, TGearType.gtKamikaze, 0, hwMul(c.xx, _0_5), hwMul(c.yy, _0_5), 0),
+  // uGearsHedgehog.pas:440
+  [TAmmoType.amRCPlane]: (c) =>
+    withLoop(
+      AddGear(
+        c.lx,
+        c.ly,
+        TGearType.gtRCPlane,
+        0,
+        hwDivI(hwDivI(hwMulI(c.xx, cMaxPower), cPowerDivisor), 4),
+        hwDivI(hwDivI(hwMulI(c.yy, cMaxPower), cPowerDivisor), 4),
+        0,
+      ),
+      TSound.sndRCPlane,
+    ),
+  // uGearsHedgehog.pas:445
+  [TAmmoType.amCake]: (c) =>
+    AddGear(c.lx + hwSign(c.Gear.dX) * 3, c.ly, TGearType.gtCake, 0, SignAs(cLittle, c.xx), _0, 0),
+  // uGearsHedgehog.pas:492
+  [TAmmoType.amTardis]: (c) =>
+    AddGear(hwRound(c.Gear.X), hwRound(c.Gear.Y), TGearType.gtTardis, 0, _0, _0, 0),
+  // uGearsHedgehog.pas:493
+  [TAmmoType.amIceGun]: (c) =>
+    AddGear(hwRound(c.Gear.X), hwRound(c.Gear.Y), TGearType.gtIceGun, 0, _0, _0, 0),
+  // uGearsHedgehog.pas:451
+  [TAmmoType.amJetpack]: (c) => AddGear(c.lx, c.ly, TGearType.gtJetpack, 0, _0, _0, 0),
+  // uGearsHedgehog.pas:452
+  [TAmmoType.amBirdy]: (c) => {
+    PlaySound(TSound.sndWhistle)
+    return AddGear(c.lx, c.ly - 32, TGearType.gtBirdy, 0, _0, _0, 0)
+  },
+  // uGearsHedgehog.pas:366
+  [TAmmoType.amSMine]: (c) => AddGear(c.lx, c.ly, TGearType.gtSMine, 0, ...powerSpeed(c)),
   // uGearsHedgehog.pas:387
   [TAmmoType.amDynamite]: (c) =>
     AddGear(
@@ -164,7 +314,15 @@ const attackCases: Partial<Record<TAmmoType, (c: AttackCtx) => TGear | null>> = 
   },
   // Pos (cursor direction) travels as the plane's X
   [TAmmoType.amAirAttack]: (c) => AddGear(c.CurWeapon.Pos, 0, TGearType.gtAirAttack, 0, _0, _0, 0),
+  [TAmmoType.amNapalm]: (c) => AddGear(c.CurWeapon.Pos, 0, TGearType.gtAirAttack, 2, _0, _0, 0),
   [TAmmoType.amMineStrike]: (c) => AddGear(c.CurWeapon.Pos, 0, TGearType.gtAirAttack, 1, _0, _0, 0),
+  [TAmmoType.amDrillStrike]: (c) =>
+    AddGear(c.CurWeapon.Pos, 0, TGearType.gtAirAttack, 3, _0, _0, c.CurWeapon.Timer),
+  [TAmmoType.amPickHammer]: (c) =>
+    AddGear(c.lx, c.ly + cHHRadius, TGearType.gtPickHammer, 0, _0, _0, 0),
+  [TAmmoType.amBlowTorch]: (c) =>
+    AddGear(c.lx, c.ly, TGearType.gtBlowTorch, 0, SignAs(_0_5, c.Gear.dX), _0, 0),
+  [TAmmoType.amDrill]: (c) => AddGear(c.lx, c.ly, TGearType.gtDrill, 0, c.newDx, c.newDy, 0),
   [TAmmoType.amTeleport]: (c) => AddGear(c.CurWeapon.Pos, 0, TGearType.gtTeleport, 0, _0, _0, 0),
   // uGearsHedgehog.pas:456
   [TAmmoType.amLowGravity]: () => {
@@ -187,6 +345,27 @@ const attackCases: Partial<Record<TAmmoType, (c: AttackCtx) => TGear | null>> = 
       vars.TurnTimeLeft <= cMaxTurnTime - ExtraTime ? vars.TurnTimeLeft + ExtraTime : cMaxTurnTime
     return null
   },
+  // uGearsHedgehog.pas:466
+  [TAmmoType.amInvulnerable]: (c) => {
+    PlaySound(TSound.sndInvulnerable)
+    c.hh.Effects[THogEffect.heInvulnerable] = 1
+    return null
+  },
+  // uGearsHedgehog.pas:477
+  [TAmmoType.amLaserSight]: () => {
+    PlaySound(TSound.sndLaserSight)
+    vars.cLaserSighting = true
+    return null
+  },
+  // uGearsHedgehog.pas:481
+  [TAmmoType.amVampiric]: (c) => {
+    PlaySound(TSound.sndOw1, c.hh.Team.voicepack)
+    vars.cVampiric = true
+    return null
+  },
+  // uGearsHedgehog.pas:488
+  [TAmmoType.amResurrector]: (c) =>
+    withLoop(AddGear(c.lx, c.ly, TGearType.gtResurrector, 0, _0, _0, 0), TSound.sndResurrector),
   // uGearsHedgehog.pas:435
   [TAmmoType.amSwitch]: (c) => AddGear(c.lx, c.ly, TGearType.gtSwitcher, 0, _0, _0, 0),
   [TAmmoType.amSkip]: () => {
@@ -377,8 +556,10 @@ export function Attack(Gear: TGear): void {
   Gear.State |= gstAttacking
   attackCharge(Gear, hh)
   if ((Gear.Message & gmAttack) !== 0) return
-  // shortcut: StopSound(sndThrowPowerUp) has no view event yet, add with looped sounds
-  if ((propz(hh.CurAmmoType) & ammoprop_Power) !== 0) PlaySound(TSound.sndThrowRelease)
+  if ((propz(hh.CurAmmoType) & ammoprop_Power) !== 0) {
+    StopSound(TSound.sndThrowPowerUp)
+    PlaySound(TSound.sndThrowRelease)
+  }
   const altUse = isAltUse(Gear, hh)
   const c = launchCtx(Gear, hh, altUse)
   const voice = ammoz(hh.CurAmmoType).Ammo.AttackVoice
@@ -387,7 +568,11 @@ export function Attack(Gear: TGear): void {
   applyAltUse(c, newGear, altUse)
   setupNewGear(c, newGear, altUse)
   AmmoUsed(hh.CurAmmoType)
-  // shortcut: SpeechText bubble skipped, add with vgtSpeechBubble
+  if (vars.SpeechText !== "") {
+    // shortcut: AddChatString (sidChatHog) skipped, no chat log yet
+    AddSpeechBubble(hh, vars.SpeechText, vars.SpeechType)
+    vars.SpeechText = ""
+  }
   Gear.Power = 0
   finishAttack(Gear, hh)
   vars.TargetPoint.X = NoPointX

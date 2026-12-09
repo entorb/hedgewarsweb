@@ -1,4 +1,6 @@
 import { Scene } from "phaser"
+import { parseEventStrings, parseLocale, setLocale } from "../../data/locale.ts"
+import { setEventStrings } from "../../engine/eventStrings.ts"
 import { showMainMenu } from "../../ui/menu.ts"
 import { state } from "../../ui/state.ts"
 import { buildLand } from "../landLoader.ts"
@@ -14,9 +16,13 @@ export class Boot extends Scene {
   preload(): void {
     this.load.image("sky", `${THEME}/Sky.png`)
     this.load.image("horizont", `${THEME}/horizont.png`)
+    this.load.text("locale", "data/Locale/en.txt")
   }
 
   create(): void {
+    const locale = this.cache.text.get("locale") as string
+    setLocale(parseLocale(locale))
+    setEventStrings(parseEventStrings(locale))
     // tiles horizontally only; above it the game background (theme sky color) shows
     const sky = this.add.tileSprite(0, 0, 0, 0, "sky").setOrigin(0, 1)
     const hor = this.add.tileSprite(0, 0, 0, 0, "horizont").setOrigin(0, 1)
@@ -25,7 +31,10 @@ export class Boot extends Scene {
       hor.setPosition(0, h).setSize(w, hor.height)
     }
     layout(this.scale.width, this.scale.height)
-    this.scale.on("resize", (s: { width: number; height: number }) => layout(s.width, s.height))
+    // the ScaleManager is game-wide: drop the listener when Boot shuts down (each game start)
+    const onResize = (s: { width: number; height: number }): void => layout(s.width, s.height)
+    this.scale.on("resize", onResize)
+    this.events.once("shutdown", () => this.scale.off("resize", onResize))
     // theme/map PNGs load asynchronously, GenMap runs before the Game scene starts
     showMainMenu((setup) =>
       buildLand(setup, state.settings.halfResLand).then((land) => {

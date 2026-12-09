@@ -1,5 +1,7 @@
 // Bot scenario helpers (Phase 7b): one-weapon bot with hogs placed by hand.
+
 import type { THHAmmo } from "../engine/ammos.ts"
+import { SetAmmo } from "../engine/ammos.ts"
 import { AddCI, DeleteCI } from "../engine/collisions.ts"
 import { int2hwFloat } from "../engine/fixed.ts"
 import type { TGear, TTeam } from "../engine/gears/gear.ts"
@@ -37,6 +39,7 @@ export function weaponGame(ammo: TAmmoType, s: Setup): { me: TGear; enemies: TGe
   for (const slot of hh.Ammo as THHAmmo) {
     for (const e of slot) e.Count = e.AmmoType === ammo ? 9 : 0
   }
+  SetAmmo(hh, ammo, 9) // the default set may not stock it at all
   ;(hh.Team.Clan as NonNullable<typeof hh.Team.Clan>).TurnNumber = 9 // past every SkipTurns
   const myTeam = vars.CurrentTeam as TTeam
   const enemies = vars.TeamsArray.filter((t) => t.Clan !== myTeam.Clan).flatMap(hogs)

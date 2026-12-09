@@ -1,12 +1,13 @@
 // Port of uWorld.DrawWorldStereo sky/horizont/water/waves and uRender.DrawWater/DrawWaves/DrawRepeated.
 // Pascal draws in screen space (x centered: WorldDx = -midX; y: WorldDy = H/2 - midY); every layer here is a
 // world-space object repositioned each frame (update) to cover the camera view.
-// shortcut: sudden death water/tint, weSea water walls, multi-frame water sprites and wrap replication
+// shortcut: weSea water walls, multi-frame water sprites and wrap replication
 // are not ported; upgrade with the sudden death / world edge phases.
 import type { GameObjects, Scene } from "phaser"
 import { landState } from "../engine/land/land.ts"
 import { themeState } from "../engine/land/theme.ts"
 import { TSprite } from "../engine/types.ts"
+import { vars } from "../engine/variables.ts"
 import type { LandBuild } from "./landLoader.ts"
 import { queueSprite, spriteKey } from "./spriteStore.ts"
 
@@ -21,6 +22,7 @@ export function preloadBackdrop(scene: Scene, land: LandBuild): void {
     if (!scene.textures.exists(k)) scene.load.image(k, `data/Themes/${theme}/${name}.png`)
   }
   queueSprite(scene, TSprite.sprWater, theme)
+  queueSprite(scene, TSprite.sprSDWater, theme)
 }
 
 interface View {
@@ -35,6 +37,12 @@ interface View {
 }
 
 const div = (a: number, b: number): number => Math.trunc(a / b) // Pascal div
+
+// uWorld.pas:1172 SkyOffset: vertical shift of sky, flakes and clouds
+export const skyOffsetOf = (scene: Scene): number => div(viewOf(scene).offsetY, 35) + cWaveHeight
+
+const rgb = (c: { r: number; g: number; b: number } | undefined): number =>
+  c ? (c.r << 16) | (c.g << 8) | c.b : 0
 
 function viewOf(scene: Scene): View {
   const cam = scene.cameras.main
@@ -85,6 +93,10 @@ class Parallax {
     this.center = center
     this.left = make(names.left)
     this.right = make(names.right) ?? make(names.left)
+  }
+
+  setTint(color: number, alpha: number): void {
+    for (const s of [this.center, this.left, this.right]) s?.setTint(color).setAlpha(alpha)
   }
 
   update(v: View, offsetY: number): void {
@@ -163,7 +175,7 @@ export class Backdrop {
   private readonly bodies: GameObjects.Graphics[]
   private readonly waves: GameObjects.TileSprite[]
   private readonly edge?: GameObjects.Graphics
-  private readonly waterSize: { width: number; height: number }
+  private sdSky = false
 
   constructor(
     private readonly scene: Scene,
@@ -183,7 +195,6 @@ export class Backdrop {
     this.bodies = BODIES.map((b) => scene.add.graphics().setDepth(b.depth))
     const wk = spriteKey(TSprite.sprWater)
     const src = scene.textures.get(wk).getSourceImage()
-    this.waterSize = { width: src.width, height: src.height }
     this.waves = WAVES.map((w) =>
       scene.add.tileSprite(0, 0, src.width, src.height, wk).setOrigin(0, 0).setDepth(w.depth),
     )
@@ -202,6 +213,7 @@ export class Backdrop {
     const screenBottom = landState.cWaterLine - v.bottom
     let horizontOffset = skyOffset
     if (screenBottom > skyOffset) horizontOffset += div(screenBottom - skyOffset, 20)
+    this.applySky()
     this.parallax[0]?.update(v, skyOffset)
     this.parallax[1]?.update(v, horizontOffset)
     BODIES.forEach((b, i) => {
@@ -213,32 +225,58 @@ export class Backdrop {
     if (this.edge) this.edge.y = landState.cWaterLine - this.land.waterLine
   }
 
+  // uGears.pas:1258 sky color * SDTint, uWorld.pas:1179 sky tint
+  private applySky(): void {
+    const sd = vars.SuddenDeathDmg
+    if (sd === this.sdSky) return
+    this.sdSky = sd
+    const { SkyColor: c, SDTint: t } = themeState
+    const k = (a: number, b: number): number => Math.round((a * b) / 255)
+    this.scene.cameras.main.setBackgroundColor(
+      sd ? rgb({ r: k(c.r, t.r), g: k(c.g, t.g), b: k(c.b, t.b) }) : this.land.sky,
+    )
+    this.parallax[0]?.setTint(sd ? rgb(t) : 0xff_ff_ff, sd ? t.a / 255 : 1)
+  }
+
   private drawBody(g: GameObjects.Graphics | undefined, v: View, b: BodySpec): void {
     if (!g) return
     const top = Math.max(landState.cWaterLine + b.oy(v.offsetY), v.top)
     g.clear()
     if (top >= v.bottom) return
-    const [bottomColor, topColor] = [this.land.waterBottom, this.land.waterTop]
-    const alpha = b.full ? 1 : this.land.waterOpacity
+    const sd = vars.SuddenDeathDmg
+    const bottomColor = sd ? rgb(themeState.SDWaterColorArray[0]) : this.land.waterBottom
+    const topColor = sd ? rgb(themeState.SDWaterColorArray[1]) : this.land.waterTop
+    const opacity = sd ? themeState.SDWaterOpacity / 255 : this.land.waterOpacity
+    const alpha = b.full ? 1 : opacity
     g.fillGradientStyle(topColor, topColor, bottomColor, bottomColor, alpha)
     g.fillRect(v.left, top, v.width, v.bottom - top)
   }
 
   private drawWave(s: GameObjects.TileSprite | undefined, v: View, w: WaveSpec, now: number): void {
     if (!s) return
-    const { width: spriteWidth, height: spriteHeight } = this.waterSize
+    const sd = vars.SuddenDeathDmg
+    const wk = spriteKey(sd ? TSprite.sprSDWater : TSprite.sprWater)
+    if (s.texture.key !== wk) s.setTexture(wk)
+    const { width: spriteWidth, height: spriteHeight } = s.frame
     const worldDx = -v.midX
     const top = landState.cWaterLine - cWaveHeight + w.dy(v.offsetY)
     const visible = top < v.bottom && top + spriteHeight > v.top
     s.setVisible(visible)
     if (!visible) return
     const move =
-      (div(div(now * themeState.watMove, 100), 64) * w.dir + w.dx(worldDx) + v.midX) % spriteWidth
+      (div(div(now * (sd ? themeState.watSDMove : themeState.watMove), 100), 64) * w.dir +
+        w.dx(worldDx) +
+        v.midX) %
+      spriteWidth
     s.setPosition(v.left, top)
     s.setSize(Math.ceil(v.width), spriteHeight)
     // texture u = -nWaves/2 + move/(w-1) at the left view edge (DrawWaves TextureBuffer[3])
     s.tilePositionX = -v.width / 2 + (move * spriteWidth) / (spriteWidth - 1)
-    const c = themeState.WaterColorArray[1] ?? { r: 255, g: 255, b: 255 }
+    const c = (sd ? themeState.SDWaterColorArray : themeState.WaterColorArray)[1] ?? {
+      r: 255,
+      g: 255,
+      b: 255,
+    }
     const t = (x: number): number => div(w.tnt * x, 255) + 255 - w.tnt
     s.setTint((t(c.r) << 16) | (t(c.g) << 8) | t(c.b))
   }

@@ -1,4 +1,5 @@
 // Port of uTeams.pas: teams/clans, turn switching, win check, team health.
+
 import {
   AddAmmoStore,
   ApplyAmmoChanges,
@@ -7,6 +8,7 @@ import {
   ResetWeapons,
 } from "./ammos.ts"
 import { AddCI, DeleteCI } from "./collisions.ts"
+import { ParseCommand } from "./commands.ts"
 import {
   aihAmmosChanged,
   cCurrHHZ,
@@ -23,11 +25,15 @@ import {
   gfSharedAmmo,
   gfSwitchHog,
   gfTagTeam,
+  gstAttacked,
+  gstAttacking,
   gstHHDriven,
   gstHHGone,
+  gstInvisible,
   gstWinner,
   NoPointX,
 } from "./consts.ts"
+import { GetEventString, TEventId } from "./eventStrings.ts"
 import { emit, PlaySound } from "./events.ts"
 import { hwFloat2Float, hwMul, hwMulI, hwRound, int2hwFloat } from "./fixed.ts"
 import { _0, _0_375 } from "./fixedConsts.ts"
@@ -37,8 +43,9 @@ import { FindPlace } from "./gears/utils.ts"
 import { landState } from "./land/land.ts"
 import { GetRandomf, rndSign } from "./random.ts"
 import { SendStats, statsState, TurnStats, TurnStatsReset } from "./stats.ts"
-import { TAmmoType, TGearType, THogEffect, TSound } from "./types.ts"
+import { TAmmoType, TGearType, THogEffect, TSound, TVisualGearType } from "./types.ts"
 import { vars } from "./variables.ts"
+import { AddVisualGear } from "./visual/visualGears.ts"
 
 // uTeams.pas:27-36 unit globals
 const fresh = () => ({
@@ -98,7 +105,7 @@ export function CheckForWin(): boolean {
 // uTeams.pas:57 draw (null) or winner announcement, returns the game result text
 function announceResult(clan: TClan | null): string {
   if (clan !== null) return announceWinner(clan)
-  emit({ type: "caption", text: "Round draw" })
+  emit({ type: "caption", text: GetEventString(TEventId.eidRoundDraw) })
   PlaySound(TSound.sndStupid, (vars.PreviousTeam ?? vars.TeamsArray[0])?.voicepack)
   return "Round draw"
 }
@@ -106,9 +113,14 @@ function announceResult(clan: TClan | null): string {
 // uTeams.pas:107 win caption, winner state, camera
 function announceWinner(clan: TClan): string {
   const teams = clan.Teams.slice(0, clan.TeamsNumber) as TTeam[]
-  const allWin = teams.length === cMaxTeams || teams.length === vars.TeamsCount
+  const single = teams.length === 1
+  const allWin = !single && (teams.length === cMaxTeams || teams.length === vars.TeamsCount)
   const text = allWin ? "Everyone wins!" : `${teams.map((t) => t.TeamName).join(", ")} wins!`
-  emit({ type: "caption", text })
+  // single team: random eidRoundWin caption (synced RNG), result text stays sidWinner
+  emit({
+    type: "caption",
+    text: single ? GetEventString(TEventId.eidRoundWin, teams[0]?.TeamName) : text,
+  })
   let winCamera = false
   for (const team of teams) {
     for (let i = 0; i <= cMaxHHIndex; i++) {
@@ -309,12 +321,19 @@ function startTurnTime(cur: THedgehog): void {
     vars.TagTurnTimeLeft = 0
     teamsState.NextClan = false
   }
+  startSwitcherOrFinger(cur)
+}
+
+// uTeams.pas:455 switch-hog round starts a switcher, else the finger points at the hog
+function startSwitcherOrFinger(cur: THedgehog): void {
   const kingPlacingRound = gf(gfKing) && !gf(gfPlaceHog) && statsState.TotalRoundsReal === -1
   if (gf(gfSwitchHog) && !(vars.CurrentTeam as TTeam).hasGone && !kingPlacingRound) {
     const g = cur.Gear as TGear
     const sw = AddGear(hwRound(g.X), hwRound(g.Y), TGearType.gtSwitcher, 0, _0, _0, 0)
     vars.CurAmmoGear = sw
     vars.lastGearByUID = sw
+  } else {
+    vars.bShowFinger = true
   }
 }
 
@@ -472,13 +491,32 @@ export function RecountTeamHealth(team: TTeam): void {
 
 // uTeams.pas:681 (shortcut: hasGone teams arrive with net play, v3)
 export function TeamGoneEffect(Team: TTeam): void {
+  if (Team.skippedTurns < 3) {
+    Team.skippedTurns++
+    for (const hh of Team.Hedgehogs) if (hh.Gear) hh.Gear.State &= ~gstHHDriven
+    ParseCommand("/skip")
+    return
+  }
   for (const hh of Team.Hedgehogs) {
+    if (hh.GearHidden !== null) RestoreHog(hh)
     if (hh.Gear) {
       hh.Effects[THogEffect.heInvulnerable] = 0
       hh.Gear.Damage = hh.Gear.Health
       hh.Gear.State = (hh.Gear.State | gstHHGone) & ~gstHHDriven
     }
   }
+}
+
+// uTeams.pas:662 hog back from the tardis
+export function RestoreHog(HH: THedgehog): void {
+  const g = HH.GearHidden as TGear
+  HH.Gear = g
+  HH.GearHidden = null
+  InsertGearToList(g)
+  g.State = (g.State & ~(gstHHDriven | gstInvisible | gstAttacking)) | gstAttacked
+  AddCI(g)
+  g.Active = true
+  AddVisualGear(0, 0, TVisualGearType.vgtTeamHealthSorter)
 }
 
 // uTeams.pas:736 "addhh <botlevel> <health> <name>"

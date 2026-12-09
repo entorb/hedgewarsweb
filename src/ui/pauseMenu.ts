@@ -1,0 +1,58 @@
+// Pause menu (web addition): Escape while the weapon menu is closed. Local pause only:
+// Game.update stops ticking while it is open. Game keys are blocked like in controlsOverlay.
+
+import { applyVolume } from "../render/sound.ts"
+import { closeControls, isControlsOpen, openControls } from "./controlsOverlay.ts"
+import { button, el, input } from "./dom.ts"
+import { toggleFullscreen } from "./settings.ts"
+import { saveSettings, state } from "./state.ts"
+
+let close: (() => void) | null = null
+
+export const isPauseOpen = (): boolean => close !== null
+
+export const closePause = (): void => close?.()
+
+export function openPause(onQuit: () => void): void {
+  const ui = document.getElementById("ui")
+  if (close || !ui) return
+  globalThis.dispatchEvent(new Event("blur"))
+  const resume = button("Resume", closePause, { class: "primary" })
+  const box = el(
+    "section",
+    { class: "menu", role: "dialog", "aria-modal": "true", "aria-label": "Paused" },
+    el("h1", {}, "Paused"),
+    resume,
+    button("Controls", openControls),
+    input(
+      "Volume",
+      String(state.settings.volume),
+      (v) => {
+        state.settings.volume = Number(v)
+        applyVolume()
+        void saveSettings()
+      },
+      { type: "range", min: 0, max: 100 },
+    ),
+    button("Fullscreen", toggleFullscreen, { disabled: !document.fullscreenEnabled }),
+    button("Quit to menu", () => {
+      closePause()
+      closeControls()
+      onQuit()
+    }),
+  )
+  const onKey = (e: KeyboardEvent): void => {
+    if (isControlsOpen()) return // the controls overlay handles its own keys
+    e.stopImmediatePropagation()
+    // !repeat: the held Escape that opened the menu must not close it again
+    if (e.type === "keydown" && e.key === "Escape" && !e.repeat) closePause()
+  }
+  for (const t of ["keydown", "keyup"] as const) globalThis.addEventListener(t, onKey, true)
+  close = () => {
+    for (const t of ["keydown", "keyup"] as const) globalThis.removeEventListener(t, onKey, true)
+    box.remove()
+    close = null
+  }
+  ui.append(box)
+  resume.focus()
+}

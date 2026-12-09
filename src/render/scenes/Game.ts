@@ -4,7 +4,7 @@ import { defaultSchemes, defaultWeaponSets } from "../../data/presets.ts"
 import { sampleTeams } from "../../data/teams.ts"
 import { setThinker } from "../../engine/ai/ai.ts"
 import { ParseCommand } from "../../engine/commands.ts"
-import { EXPLAutoSound } from "../../engine/consts.ts"
+import { ammoprop_Timerable, EXPLAutoSound } from "../../engine/consts.ts"
 import { onEngineEvent } from "../../engine/events.ts"
 import { hwRound } from "../../engine/fixed.ts"
 import { applyConfig, initEngine, startGame, tick } from "../../engine/game.ts"
@@ -18,28 +18,54 @@ import {
   type Action,
   actionCommand,
   attachKeyboard,
-  type Binds,
   createActionInput,
+  defaultBinds,
 } from "../../input/actions.ts"
-import { state } from "../../ui/state.ts"
-import { showStats } from "../../ui/stats.ts"
-import { isTouchDevice, mountTouchControls } from "../../ui/touchControls.ts"
+import { createGamepad } from "../../input/gamepad.ts"
+import {
+  attachControlsKey,
+  closeControls,
+  isControlsOpen,
+  openControls,
+} from "../../ui/controlsOverlay.ts"
+import { clearUi } from "../../ui/dom.ts"
+import { closePause, isPauseOpen, openPause } from "../../ui/pauseMenu.ts"
+import { saveSettings, state } from "../../ui/state.ts"
+import { type HealthSample, showStats } from "../../ui/stats.ts"
+import { isTouchDevice, mountHudButtons, mountTouchControls } from "../../ui/touchControls.ts"
 import { createWorkerThinker } from "../../workers/aiThinker.ts"
+import type { AmmoMenu } from "../ammoMenu.ts"
 import { Backdrop, preloadBackdrop } from "../backdrop.ts"
 import { GearView, preloadGearSprites } from "../gearView.ts"
 import { buildLand, type LandBuild } from "../landLoader.ts"
 import { LandView } from "../landView.ts"
 import { attachSound, playMusic } from "../sound.ts"
+import { teamColor } from "../teamColor.ts"
 import { createTickRunner } from "../tickRunner.ts"
 import { preloadVisualSprites, VisualView } from "../visualView.ts"
+import { curAmmoProps, type Hud, humanTurn } from "./Hud.ts"
 
 const aiThinker = createWorkerThinker()
 
-// uInputHandler.pas:196 Trusted: keys only drive local human hogs, bots ignore them
-const humanTurn = (): boolean =>
-  vars.CurrentTeam != null && !vars.CurrentTeam.ExtDriven && vars.CurrentHedgehog?.BotLevel === 0
-
 const DEBUG_RADIUS = 50
+
+// web addition: arrow key-downs steer the open weapon menu instead of the hog
+const menuSteps: Partial<Record<Action, [number, number]>> = {
+  left: [-1, 0],
+  right: [1, 0],
+  up: [0, -1],
+  down: [0, 1],
+}
+
+// true: the key-down went to the open weapon menu (key-ups always reach the engine)
+function menuKey(menu: AmmoMenu | undefined, action: Action): boolean {
+  if (!(menu && vars.bShowAmmoMenu && humanTurn())) return false
+  const step = menuSteps[action]
+  if (step) menu.move(step[0], step[1])
+  else if (action === "jump" || action === "attack") menu.confirm()
+  else return false
+  return true
+}
 
 // ?seed= debugging without the menu: default scheme, weapons and the two sample teams
 function debugSetup(seed: string): GameSetup {
@@ -54,6 +80,8 @@ function debugSetup(seed: string): GameSetup {
 export class Game extends Scene {
   private view!: LandView
   private land: LandBuild | undefined
+  private pollPad: ((muted: boolean) => void) | undefined
+  private wasPaused = false
   private setup!: GameSetup
   private gears!: GearView
   private backdrop!: Backdrop
@@ -61,6 +89,9 @@ export class Game extends Scene {
   private readonly runTicks = createTickRunner(tick)
   private readonly cleanup: (() => void)[] = []
   private stats: GameStats | null = null
+  // per turn: health of each team (siClanHealth graph on the stats page)
+  private health: HealthSample[] = []
+  private landSize = { width: 1, height: 1 }
 
   constructor() {
     super("Game")
@@ -69,6 +100,7 @@ export class Game extends Scene {
   // setup: from the menu (engine config, see data/gameConfig.ts engineConfig); ?seed= for debugging
   init(data: { land?: LandBuild; setup?: GameSetup }): void {
     this.stats = null
+    this.health = []
     const seed =
       data.setup?.map.seed ??
       new URLSearchParams(location.search).get("seed") ??
@@ -110,11 +142,21 @@ export class Game extends Scene {
       () => this.scene.stop("Hud"),
       onEngineEvent((e) => {
         if (e.type === "landChanged") this.view.markDirty(e.rect.x, e.rect.y, e.rect.w, e.rect.h)
-        else if (e.type === "gameStats") this.stats = e.stats
+        else if (e.type === "turnStart") this.sampleHealth()
+        else if (e.type === "shakeCamera") this.shakeCamera(e.amount)
+        else if (e.type === "gameStats") {
+          this.sampleHealth()
+          this.stats = e.stats
+        }
       }),
     )
     this.setupCamera(width, height)
     this.setupInput()
+    if (!state.settings.seenControls) {
+      state.settings.seenControls = true
+      void saveSettings()
+      openControls()
+    }
     this.events.once("shutdown", () => {
       for (const fn of this.cleanup.splice(0)) fn()
     })
@@ -126,16 +168,29 @@ export class Game extends Scene {
       .setBounds(-width, -height, width * 3, height * 2)
       .setZoom(Math.max(this.scale.width / width, 0.5))
     cam.centerOn(width / 2, height / 2)
+    this.landSize = { width, height }
     let dragged = false
+    this.input.addPointer(1) // second finger for pinch zoom
+    let pinch = 0 // previous finger distance while two pointers are down
+    const { pointer1, pointer2 } = this.input
     this.input.on("pointermove", (p: Input.Pointer) => {
       if (!p.isDown) return
+      if (pointer1.isDown && pointer2.isDown) {
+        dragged = true // no tap "put" after the pinch
+        const d = Math.hypot(pointer1.x - pointer2.x, pointer1.y - pointer2.y)
+        if (pinch > 0 && d > 0) this.zoomBy(d / pinch)
+        pinch = d
+        return
+      }
+      pinch = 0
       dragged ||= p.getDistance() > 8
       cam.scrollX -= (p.x - p.prevPosition.x) / cam.zoom
       cam.scrollY -= (p.y - p.prevPosition.y) / cam.zoom
     })
     this.input.mouse?.disableContextMenu()
     this.input.on("pointerdown", (p: Input.Pointer) => {
-      dragged = false
+      dragged = pointer1.isDown && pointer2.isDown // second finger: pinch, never a tap
+      pinch = 0 // a new pinch starts from its own finger distance
       // QTfrontend binds.cpp: right mouse button = "ammomenu"
       if (p.rightButtonDown()) ParseCommand("ammomenu")
     })
@@ -157,8 +212,16 @@ export class Game extends Scene {
         )
     })
     this.input.on("wheel", (_p: Input.Pointer, _o: unknown, _dx: number, dy: number) => {
-      cam.setZoom(Math.min(2, Math.max(0.1, cam.zoom * (dy > 0 ? 0.9 : 1.1))))
+      this.zoomBy(dy > 0 ? 0.9 : 1.1)
     })
+  }
+
+  // zoom out at most until the whole land fits the screen
+  private zoomBy(f: number): void {
+    const cam = this.cameras.main
+    const { width, height } = this.landSize
+    const min = Math.min(this.scale.width / width, this.scale.height / height)
+    cam.setZoom(Math.min(2, Math.max(min, cam.zoom * f)))
   }
 
   // hwengine.pas gsExit: the frontend shows the stats page, then returns to the menu
@@ -166,31 +229,88 @@ export class Game extends Scene {
     const stats = this.stats
     this.stats = null
     if (!stats) return
-    showStats(stats, () => this.scene.start("Boot"))
+    showStats({
+      stats,
+      health: this.health,
+      onDone: () => this.scene.start("Boot"),
+      onAgain: () => {
+        clearUi() // the stats page lives in #ui and would stay over the new game
+        this.scene.restart({ setup: this.setup })
+      },
+    })
   }
 
-  // the team on turn plays with its own keys (Team.Binds), else the global ones
-  private readonly currentBinds = (): Binds => {
-    const name = vars.CurrentTeam?.TeamName
-    const team = this.setup.teams.find((t) => t.team.name === name)?.team
-    return team?.binds ?? state.settings.binds
+  private sampleHealth(): void {
+    this.health.push(
+      vars.TeamsArray.slice(0, vars.TeamsCount).map((t) => ({
+        team: t.TeamName,
+        color: teamColor(t),
+        health: t.TeamHealth,
+      })),
+    )
   }
 
   private setupInput(): void {
-    const cam = this.cameras.main
     const emit = (action: Action, down: boolean): void => {
       if (action === "zoomIn" || action === "zoomOut") {
-        if (down)
-          cam.setZoom(Math.min(2, Math.max(0.1, cam.zoom * (action === "zoomIn" ? 1.25 : 0.8))))
+        if (down) this.zoomBy(action === "zoomIn" ? 1.25 : 0.8)
         return
       }
+      if (down && menuKey((this.scene.get("Hud") as Hud).ammoMenu, action)) return
       const cmd = actionCommand(action, down)
       if (cmd) ParseCommand(cmd, humanTurn())
     }
-    const onAction = createActionInput(this.currentBinds, emit)
-    this.cleanup.push(attachKeyboard(window, onAction))
+    const onAction = createActionInput(() => defaultBinds, emit)
+    // Escape is no bind (nothing in binds.cpp): closes the open weapon menu
+    const pause = (): void => openPause(() => this.scene.start("Boot"))
+    const onKey = (code: string, down: boolean): boolean => {
+      if (code !== "Escape") return onAction(code, down)
+      if (!(vars.bShowAmmoMenu && humanTurn())) {
+        if (down) pause()
+        return true
+      }
+      if (down) ParseCommand("ammomenu")
+      return true
+    }
+    const ammoMenuOpen = (): boolean => vars.bShowAmmoMenu && humanTurn()
+    this.pollPad = createGamepad({
+      emit,
+      pause: () => {
+        if (!(isPauseOpen() || isControlsOpen())) pause()
+      },
+      curSlot: () => {
+        const a = vars.CurrentHedgehog?.CurAmmoType
+        const slot = a === undefined ? 10 : (vars.Ammoz[a]?.Slot ?? 10)
+        return slot < 10 ? slot + 1 : 0
+      },
+      back: () => {
+        if (!ammoMenuOpen()) return false
+        ParseCommand("ammomenu")
+        return true
+      },
+    })
+    this.cleanup.push(attachControlsKey(), attachKeyboard(window, onKey), closeControls, closePause)
     const ui = document.getElementById("ui")
-    if (ui && isTouchDevice()) this.cleanup.push(mountTouchControls(ui, emit))
+    if (ui) {
+      // HUD buttons stay inert (presses only, releases pass) while pause/controls are open
+      const hudEmit: typeof emit = (a, down) => {
+        if (!(down && (isPauseOpen() || isControlsOpen()))) emit(a, down)
+      }
+      const mount = isTouchDevice()
+        ? mountTouchControls(ui, hudEmit, pause)
+        : mountHudButtons(ui, hudEmit)
+      this.cleanup.push(mount, () => ui.classList.remove("timerable", "ammo-open"))
+    }
+  }
+
+  // uWorld.pas ShakeCamera: WorldDx/Dy jump by up to amount * zoom / 2 screen px, follow eases back
+  private shakeCamera(amount: number): void {
+    if (vars.isCursorVisible) return
+    const cam = this.cameras.main
+    const a = Math.max(1, Math.round((amount * cam.zoom) / 2))
+    const jitter = (): number => (Math.floor(Math.random() * (1 + a * 2)) - a) / cam.zoom
+    cam.scrollX += jitter()
+    cam.scrollY += jitter()
   }
 
   update(time: number, delta: number): void {
@@ -199,9 +319,18 @@ export class Game extends Scene {
       this.endGame()
       return
     }
-    this.runTicks(delta)
+    // local pause (pause menu or controls overlay): engine and visual gears stand still
+    const paused = isPauseOpen() || isControlsOpen()
+    // padNav may close the overlay earlier in this frame: the closing press must not reach the hog
+    this.pollPad?.(paused || this.wasPaused)
+    this.wasPaused = paused
+    if (!paused) this.runTicks(delta)
+    const timerable = humanTurn() && (curAmmoProps() & ammoprop_Timerable) !== 0
+    const ui = document.getElementById("ui")
+    ui?.classList.toggle("timerable", timerable)
+    ui?.classList.toggle("ammo-open", vars.bShowAmmoMenu)
     this.view.flush()
-    ProcessVisualGears(Math.round(delta))
+    if (!paused) ProcessVisualGears(Math.round(delta))
     this.gears.update()
     this.visuals.update()
     const f = vars.FollowGear

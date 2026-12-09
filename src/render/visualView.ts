@@ -2,8 +2,12 @@
 import type { GameObjects, Scene } from "phaser"
 import { gsttmpFlag } from "../engine/consts.ts"
 import { TSprite, TVisualGearType } from "../engine/types.ts"
+import { vars } from "../engine/variables.ts"
 import { type TVisualGear, VisualGears } from "../engine/visual/visualGears.ts"
+import { skyOffsetOf } from "./backdrop.ts"
+import { renderSpeechBubbleTex, speechBubbleSprites } from "./speechBubble.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
+import { teamColor } from "./teamColor.ts"
 
 const css = (rgb: number): string => `#${(rgb & 0xff_ff_ff).toString(16).padStart(6, "0")}`
 
@@ -18,11 +22,31 @@ export const preloadVisualSprites = (scene: Scene, theme: string): void => {
     TSprite.sprSnowDust,
     TSprite.sprFlame,
     TSprite.sprFlake,
+    TSprite.sprSDFlake,
+    TSprite.sprSDCloud,
+    TSprite.sprSDSplash,
+    TSprite.sprSDDroplet,
     TSprite.sprCloud,
     TSprite.sprStar,
+    TSprite.sprSeduction,
+    TSprite.sprFeather,
+    TSprite.sprEgg,
+    TSprite.sprNote,
+    TSprite.sprExplPart,
+    TSprite.sprExplPart2,
+    TSprite.sprSplash,
+    TSprite.sprDroplet,
+    TSprite.sprBigExplosion,
+    TSprite.sprSmokeRing,
+    TSprite.sprShell,
+    TSprite.sprBulletHit,
+    ...speechBubbleSprites,
   ])
     queueSprite(scene, s, theme)
 }
+
+// uVisualGears.pas GetSprite
+const sdOr = (normal: TSprite, sd: TSprite): TSprite => (vars.SuddenDeathDmg ? sd : normal)
 
 // layer (uVisualGearsList.pas) -> Phaser depth: 0/4/5 behind the land (depth 0), 2/6 in front of it
 const LAYER_DEPTH = [-5, 4, 12, 11, -3, -1, 12]
@@ -51,7 +75,8 @@ const particles: Partial<Record<TVisualGearType, Particle>> = {
     style: (o, g) => o.setScale((g.State & gsttmpFlag) === 0 ? 1 : g.FrameTicks / 900),
   },
   [TVisualGearType.vgtStraightShot]: {
-    spr: () => TSprite.sprStar,
+    // State = sprite (seduction hearts), 0 = dynamite spark
+    spr: (g) => (g.State === 0 ? TSprite.sprStar : (g.State as TSprite)),
     frame: () => 0,
     style: (o, g) =>
       o
@@ -61,13 +86,70 @@ const particles: Partial<Record<TVisualGearType, Particle>> = {
         .setTint((g.Tint >>> 8) & 0xff_ff_ff)
         .setAlpha((g.Tint & 0xff) / 255),
   },
+  // uVisualGears.pas:290 feather fades out below 255 ms, egg/note spin
+  [TVisualGearType.vgtFeather]: {
+    spr: () => TSprite.sprFeather,
+    frame: (g) => g.Frame,
+    style: (o, g) => o.setAngle(g.Angle).setAlpha(Math.min(1, g.FrameTicks / 255)),
+  },
+  [TVisualGearType.vgtEgg]: {
+    spr: () => TSprite.sprEgg,
+    frame: (g) => g.Frame,
+    style: (o, g) => o.setAngle(g.Angle).setAlpha((g.Tint & 0xff) / 255),
+  },
+  [TVisualGearType.vgtNote]: {
+    spr: () => TSprite.sprNote,
+    frame: (g) => g.Frame,
+    style: (o, g) => o.setAngle(g.Angle),
+  },
+  [TVisualGearType.vgtExplPart]: { spr: () => TSprite.sprExplPart, frame: flip7 },
+  [TVisualGearType.vgtExplPart2]: { spr: () => TSprite.sprExplPart2, frame: flip7 },
+  [TVisualGearType.vgtDroplet]: {
+    spr: () => sdOr(TSprite.sprDroplet, TSprite.sprSDDroplet),
+    frame: (g) => g.Frame,
+  },
+  // uVisualGears.pas:224 centered on X, sprite bottom on the surface (Y is the water line)
+  [TVisualGearType.vgtSplash]: {
+    spr: () => sdOr(TSprite.sprSplash, TSprite.sprSDSplash),
+    frame: (g) => 19 - Math.trunc(g.FrameTicks / g.Timer / 37),
+    style: (o, g) => {
+      const half = ((50 + 8) * g.Scale) / 2
+      o.setScale(g.Scale).setAngle(g.Angle)
+      if (g.Angle === 0) o.setY(g.Y - half)
+      else o.setX(g.X + half * Math.sign(g.Angle))
+    },
+  },
+  [TVisualGearType.vgtBigExplosion]: {
+    spr: () => TSprite.sprBigExplosion,
+    frame: () => 0,
+    style: (o, g) =>
+      o
+        .setAngle(g.Angle)
+        .setScale(0.85 * (1 - 2 ** ((-10 * g.Timer) / 250)) + 0.4)
+        .setAlpha(1 - (g.Timer / 250) ** 4),
+  },
+  [TVisualGearType.vgtSmokeRing]: {
+    spr: () => TSprite.sprSmokeRing,
+    frame: () => 0,
+    style: (o, g) => o.setAngle(g.Angle).setScale(g.Scale).setAlpha(g.Alpha),
+  },
+  [TVisualGearType.vgtShell]: {
+    spr: () => TSprite.sprShell,
+    frame: (g) => g.Frame,
+    style: (o, g) => o.setAngle(g.Angle).setAlpha(Math.min(1, g.FrameTicks / 255)),
+  },
+  [TVisualGearType.vgtBulletHit]: {
+    spr: () => TSprite.sprBulletHit,
+    frame: (g) => 7 - Math.trunc(g.FrameTicks / 50),
+    style: (o, g) => o.setAngle(g.Angle),
+  },
   [TVisualGearType.vgtFlake]: {
-    spr: () => TSprite.sprFlake,
+    spr: () => sdOr(TSprite.sprFlake, TSprite.sprSDFlake),
     frame: (g) => g.Frame,
     style: (o, g) => o.setAngle(g.Angle).setScale(g.Scale),
   },
   [TVisualGearType.vgtCloud]: {
-    spr: () => TSprite.sprCloud,
+    spr: () => sdOr(TSprite.sprCloud, TSprite.sprSDCloud),
     frame: (g) => g.Frame,
     style: (o, g) => o.setScale(g.Scale),
   },
@@ -107,7 +189,7 @@ export class VisualView {
       case TVisualGearType.vgtSmokeTrace:
         return add.sprite(0, 0, spriteKey(TSprite.sprSmokeTrace)).setOrigin(0).setDepth(4)
       case TVisualGearType.vgtHealthTag: {
-        const color = g.Hedgehog?.Team.Clan?.Color ?? 0xff_ff_ff
+        const color = teamColor(g.Hedgehog?.Team)
         return add
           .text(0, 0, String(g.State), {
             fontFamily: "sans-serif",
@@ -118,6 +200,11 @@ export class VisualView {
           })
           .setOrigin(0.5, 1)
           .setDepth(11)
+      }
+      case TVisualGearType.vgtSpeechBubble: {
+        const key = `speech${g.uid}`
+        if (!renderSpeechBubbleTex(this.scene, key, g.Text, g.FrameTicks)) return null
+        return add.sprite(0, 0, key).setOrigin(0, 1).setDepth(11)
       }
       default:
         return this.createParticle(g)
@@ -144,6 +231,26 @@ export class VisualView {
     p.style?.(o, g, t)
   }
 
+  private place(g: TVisualGear, o: GameObjects.Sprite): void {
+    const sky = g.Kind === TVisualGearType.vgtFlake || g.Kind === TVisualGearType.vgtCloud
+    o.setPosition(Math.round(g.X), Math.round(g.Y) + (sky ? skyOffsetOf(this.scene) : 0))
+    this.updateParticle(g, o)
+    if (g.Kind === TVisualGearType.vgtExplosion)
+      o.setFrame(frameIndex(this.scene, TSprite.sprExplosion50, g.State))
+    else if (g.Kind === TVisualGearType.vgtSmoke)
+      o.setFrame(frameIndex(this.scene, TSprite.sprSmoke, 7 - g.Frame))
+    else if (g.Kind === TVisualGearType.vgtSpeechBubble)
+      // uVisualGears.pas:258: hidden until placed, other teams' bubbles at alpha $66
+      o.setVisible(g.Angle !== 0).setAlpha(
+        g.State === 1 || (g.State === 0 && g.Hedgehog?.Team !== vars.CurrentTeam) ? 0x66 / 255 : 1,
+      )
+    else if (g.Kind === TVisualGearType.vgtSmokeTrace)
+      // uVisualGears.pas: drawn top-left (X/Y already shifted by -16) while State < 8
+      o.setVisible(g.State < 8).setFrame(
+        frameIndex(this.scene, TSprite.sprSmokeTrace, Math.min(g.State, 7)),
+      )
+  }
+
   update(): void {
     this.drawLines()
     for (const g of VisualGears) {
@@ -154,22 +261,13 @@ export class VisualView {
         o = made
         this.shown.set(g, o)
       }
-      o.setPosition(Math.round(g.X), Math.round(g.Y))
-      this.updateParticle(g, o as GameObjects.Sprite)
-      if (g.Kind === TVisualGearType.vgtExplosion)
-        (o as GameObjects.Sprite).setFrame(frameIndex(this.scene, TSprite.sprExplosion50, g.State))
-      else if (g.Kind === TVisualGearType.vgtSmoke)
-        (o as GameObjects.Sprite).setFrame(frameIndex(this.scene, TSprite.sprSmoke, 7 - g.Frame))
-      else if (g.Kind === TVisualGearType.vgtSmokeTrace)
-        // uVisualGears.pas: drawn top-left (X/Y already shifted by -16) while State < 8
-        (o as GameObjects.Sprite)
-          .setVisible(g.State < 8)
-          .setFrame(frameIndex(this.scene, TSprite.sprSmokeTrace, Math.min(g.State, 7)))
+      this.place(g, o as GameObjects.Sprite)
     }
     for (const [g, o] of this.shown)
       if (!VisualGears.includes(g)) {
         o.destroy()
         this.shown.delete(g)
+        if (g.Kind === TVisualGearType.vgtSpeechBubble) this.scene.textures.remove(`speech${g.uid}`)
       }
   }
 }
