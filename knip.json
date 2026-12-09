@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.ts", "scripts/*.mjs"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": [],
+  "ignoreIssues": {
+    "src/engine/{consts,fixedConsts,types,fixed,random}.ts": [
+      "files",
+      "exports",
+      "types",
+      "enumMembers"
+    ],
+    "src/engine/land/graphics.ts": ["exports", "enumMembers"],
+    "src/engine/{ammos,collisions,commands,teams}.ts": ["exports"],
+    "src/engine/gears/{list,process,utils}.ts": ["exports"],
+    "src/engine/ai/{actions,misc}.ts": ["exports"]
+  }
+}

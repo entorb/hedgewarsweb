@@ -1,0 +1,8 @@
+.codegraph/
+.vitest/
+dist/
+node_modules/
+original/
+public/data
+public/icons/
+tmp/
