@@ -1,4 +1,5 @@
 // Port of uGearsHandlersMess.pas: utility weapons (parachute, girder, teleport, hog switcher).
+
 import { ApplyAmmoChanges, GetAmmoEntry, OnUsedAmmo } from "../../ammos.ts"
 import { DeleteCI, TestCollisionXwithGear, TestCollisionYwithGear } from "../../collisions.ts"
 import {
@@ -9,6 +10,7 @@ import {
   gfInfAttack,
   gmAddToList,
   gmAttack,
+  gmDestroy,
   gmDown,
   gmLeft,
   gmPrecise,
@@ -26,11 +28,13 @@ import {
   gstHHHJump,
   gstHHJumping,
   gstMoving,
+  gstWait,
   lfBouncy,
   lfIce,
   NoPointX,
 } from "../../consts.ts"
-import { PlaySound } from "../../events.ts"
+import { GetEventString, TEventId } from "../../eventStrings.ts"
+import { emit, PlaySound, StopSoundChan } from "../../events.ts"
 import {
   Distance,
   hwAdd,
@@ -48,14 +52,23 @@ import { _0, _1, cLittle } from "../../fixedConsts.ts"
 import { landState } from "../../land/land.ts"
 import { CheckGearsUnderSprite, spriteFrameSize, TryPlaceOnLand } from "../../land/placement.ts"
 import { themeState } from "../../land/theme.ts"
-import { SwitchCurrentHedgehog } from "../../teams.ts"
-import { TAmmoType, THogEffect, TSound, TSprite, TVisualGearType, TWorldEdge } from "../../types.ts"
+import { RecountTeamHealth, SwitchCurrentHedgehog } from "../../teams.ts"
+import {
+  TAmmoType,
+  TGearType,
+  THogEffect,
+  TSound,
+  TSprite,
+  TVisualGearType,
+  TWorldEdge,
+} from "../../types.ts"
 import { vars } from "../../variables.ts"
 import { AddVisualGear } from "../../visual/visualGears.ts"
 import type { TGear, THedgehog, TTeam } from "../gear.ts"
 import { AfterAttack, doStepHedgehogMoving } from "../hedgehog.ts"
-import { DeleteGear } from "../list.ts"
-import { CalcWorldWrap, CheckGearDrowning, SetAllHHToActive } from "../utils.ts"
+import { AddGear, DeleteGear } from "../list.ts"
+import { CalcWorldWrap, CheckGearDrowning, GearsNear, SetAllHHToActive } from "../utils.ts"
+import { doStepIdle } from "./melee.ts"
 
 // uGearsHandlersMess.pas:3009 hog drifts down under the canopy, steered by Left/Right/Up/Down
 export function doStepParachuteWork(Gear: TGear): void {
@@ -321,4 +334,100 @@ export function doStepSwitcher(Gear: TGear): void {
   OnUsedAmmo(HHGear.Hedgehog as THedgehog)
   HHGear.State &= ~gstAttacking
   HHGear.Message &= ~(gmAttack | gmSwitch)
+}
+
+// uGearsHandlersMess.pas:6162 hog Health is drained into the graves, which turn into hogs on release
+function resurrectorFeed(Gear: TGear, graves: TGear[]): boolean {
+  const hh = Gear.Hedgehog as THedgehog
+  const HHGear = hh.Gear as TGear
+  if ((Gear.Message & gmAttack) === 0 || HHGear.Health <= 0 || vars.TurnTimeLeft <= 0) return false
+  if (graves.length <= Gear.Tag) Gear.Tag = 0
+  HHGear.Health--
+  if (HHGear.Health === 0 && HHGear.Damage === 0) HHGear.Damage = 1
+  RecountTeamHealth(hh.Team)
+  ;(graves[Gear.Tag] as TGear).Health++
+  Gear.Tag++
+  return true
+}
+
+// uGearsHandlersMess.pas:6162 (resurrect loop body)
+function resurrectGrave(grave: TGear): void {
+  const resgear = AddGear(
+    hwRound(grave.X),
+    hwRound(grave.Y),
+    TGearType.gtHedgehog,
+    gstWait,
+    _0,
+    _0,
+    0,
+    grave.Pos,
+  )
+  const rh = grave.Hedgehog as THedgehog
+  resgear.Hedgehog = rh
+  resgear.Health = grave.Health
+  rh.Gear = resgear
+  grave.Message |= gmDestroy
+  grave.Active = true
+  RecountTeamHealth(rh.Team)
+  rh.Effects[THogEffect.heResurrected] = 1
+  if (rh.King) rh.Team.hasKing = true
+  // a revived hog revives its clan
+  const clan = rh.Team.Clan
+  if (clan !== null) {
+    clan.DeathLogged = false
+    if (!rh.Team.Passive) clan.Passive = false
+  }
+  emit({ type: "caption", text: GetEventString(TEventId.eidResurrected, rh.Name) })
+  // shortcut: zombie hat for hat-less hogs (LoadHedgehogHat 'Reserved/Zombie') not ported, add with Reserved/ hats
+}
+
+function resurrectorDone(Gear: TGear): void {
+  StopSoundChan(Gear.SoundChannel)
+  Gear.Timer = 250
+  Gear.doStep = doStepIdle
+}
+
+// uGearsHandlersMess.pas:6162
+export function doStepResurrectorWork(Gear: TGear): void {
+  vars.AllInactive = false
+  const hh = Gear.Hedgehog as THedgehog
+  const HHGear = hh.Gear
+  // the caster's hog is gone: end the work (stops the sound, idles out, then deletes)
+  if (HHGear === null) {
+    resurrectorDone(Gear)
+    return
+  }
+  if ((Gear.Message & gmUp) === 0 ? (vars.GameTicks & 0x1_ff) !== 0 : (vars.GameTicks & 0xf) !== 0)
+    return
+  if (Gear.Power < 45) {
+    Gear.Power++
+    if (TestCollisionYwithGear(HHGear, -1) === 0) HHGear.Y = hwSub(HHGear.Y, _1)
+  }
+  const graves = GearsNear(Gear.X, Gear.Y, TGearType.gtGrave, Gear.Radius)
+  if (graves.length === 0) {
+    resurrectorDone(Gear)
+    return
+  }
+  if (resurrectorFeed(Gear, graves)) return
+  for (const g of graves) if (g.Health > 0) resurrectGrave(g)
+  HHGear.dY = _0
+  HHGear.dX = _0
+  doStepHedgehogMoving(HHGear)
+  resurrectorDone(Gear)
+}
+
+// uGearsHandlersMess.pas:6247
+export function doStepResurrector(Gear: TGear): void {
+  vars.AllInactive = false
+  const graves = GearsNear(Gear.X, Gear.Y, TGearType.gtGrave, Gear.Radius)
+  if (graves.length === 0) {
+    resurrectorDone(Gear)
+    return
+  }
+  for (const g of graves) {
+    ;(g.Hedgehog as THedgehog).Gear = null
+    g.Health = 0
+  }
+  Gear.doStep = doStepResurrectorWork
+  resurrectorFeed(Gear, graves)
 }

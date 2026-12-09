@@ -64,24 +64,66 @@ import {
   TWorldEdge,
 } from "../types.ts"
 import { vars } from "../variables.ts"
+import { ChangeToSDClouds, ChangeToSDFlakes } from "../visual/particles.ts"
 import { doStepAddAmmo, SpawnBoxOfSmth } from "./crates.ts"
 import type { TClan, TGear, THedgehog, TTeam } from "./gear.ts"
+import { doStepAirMine } from "./handlers/airmine.ts"
 import { doStepAirAttack, doStepAirBomb } from "./handlers/airstrikes.ts"
+import { doStepBee } from "./handlers/bee.ts"
+import { doStepBirdy, doStepEggWork } from "./handlers/birdy.ts"
+import { doStepBlowTorch } from "./handlers/blowtorch.ts"
+import { doStepCake } from "./handlers/cake.ts"
+import { doStepPickHammer } from "./handlers/digging.ts"
+import { doStepDrill } from "./handlers/drill.ts"
 import { doStepGrave } from "./handlers/falling.ts"
 import { doStepFlame } from "./handlers/fire.ts"
-import { doStepDEagleShot, doStepShotgunShot } from "./handlers/guns.ts"
-import { doStepFirePunch, doStepShover } from "./handlers/melee.ts"
-import { doStepCase, doStepMine } from "./handlers/mines.ts"
-import { doStepActionTimer, doStepGenericFaller, doStepWaterUp } from "./handlers/misc.ts"
 import {
+  doStepDEagleShot,
+  doStepMinigun,
+  doStepMinigunBullet,
+  doStepShotgunShot,
+  doStepSineGunShot,
+  doStepSniperRifleShot,
+} from "./handlers/guns.ts"
+import { doStepIceGun } from "./handlers/icegun.ts"
+import { doStepJetpack } from "./handlers/jetpack.ts"
+import { doStepKamikaze, initKamikaze } from "./handlers/kamikaze.ts"
+import {
+  doStepFirePunch,
+  doStepHammer,
+  doStepHammerHit,
+  doStepKnife,
+  doStepSeduction,
+  doStepShover,
+  doStepWhip,
+} from "./handlers/melee.ts"
+import { doStepCase, doStepMine, doStepSMine, doStepTarget } from "./handlers/mines.ts"
+import { doStepActionTimer, doStepGenericFaller, doStepWaterUp } from "./handlers/misc.ts"
+import { doStepPortalShot } from "./handlers/portal.ts"
+import {
+  doStepBallgun,
   doStepBomb,
   doStepCluster,
   doStepDynamite,
+  doStepFlamethrower,
+  doStepMolotov,
   doStepMortar,
+  doStepNapalmBomb,
+  doStepPoisonCloud,
   doStepShell,
+  doStepSnowball,
 } from "./handlers/projectiles.ts"
+import { doStepRCPlane } from "./handlers/rcplane.ts"
 import { doStepRope } from "./handlers/rope.ts"
-import { doStepGirder, doStepParachute, doStepSwitcher, doStepTeleport } from "./handlers/tools.ts"
+import { doStepLandGun, doStepPiano, doStepSnowflake } from "./handlers/special.ts"
+import { doStepTardis } from "./handlers/tardis.ts"
+import {
+  doStepGirder,
+  doStepParachute,
+  doStepResurrector,
+  doStepSwitcher,
+  doStepTeleport,
+} from "./handlers/tools.ts"
 import { doStepHedgehog } from "./hedgehog.ts"
 import {
   AddGear,
@@ -148,25 +190,63 @@ export function initGears(): void {
   doStepHandlers.length = 0
   doStepHandlers[TGearType.gtHedgehog] = doStepHedgehog
   doStepHandlers[TGearType.gtMine] = doStepMine
+  doStepHandlers[TGearType.gtSMine] = doStepSMine
+  doStepHandlers[TGearType.gtAirMine] = doStepAirMine
+  doStepHandlers[TGearType.gtPiano] = doStepPiano
+  doStepHandlers[TGearType.gtLandGun] = doStepLandGun
+  doStepHandlers[TGearType.gtFlake] = doStepSnowflake
   doStepHandlers[TGearType.gtDynamite] = doStepDynamite
   doStepHandlers[TGearType.gtCase] = doStepCase
   doStepHandlers[TGearType.gtExplosives] = doStepCase
   doStepHandlers[TGearType.gtGrave] = doStepGrave
   doStepHandlers[TGearType.gtATStartGame] = doStepActionTimer
   doStepHandlers[TGearType.gtATFinishGame] = doStepActionTimer
-  doStepHandlers[TGearType.gtTarget] = doStepCase
+  doStepHandlers[TGearType.gtTarget] = doStepTarget
   doStepHandlers[TGearType.gtGenericFaller] = doStepGenericFaller
   doStepHandlers[TGearType.gtWaterUp] = doStepWaterUp
   doStepHandlers[TGearType.gtShell] = doStepShell
   doStepHandlers[TGearType.gtShotgunShot] = doStepShotgunShot
   doStepHandlers[TGearType.gtDEagleShot] = doStepDEagleShot
+  doStepHandlers[TGearType.gtSniperRifleShot] = doStepSniperRifleShot
+  doStepHandlers[TGearType.gtBee] = doStepBee
+  doStepHandlers[TGearType.gtKamikaze] = doStepKamikaze
+  doStepHandlers[TGearType.gtRCPlane] = doStepRCPlane
+  doStepHandlers[TGearType.gtJetpack] = doStepJetpack
+  doStepHandlers[TGearType.gtBirdy] = doStepBirdy
+  doStepHandlers[TGearType.gtEgg] = doStepEggWork
+  doStepHandlers[TGearType.gtCake] = doStepCake
+  doStepHandlers[TGearType.gtTardis] = doStepTardis
+  doStepHandlers[TGearType.gtPortal] = doStepPortalShot
+  doStepHandlers[TGearType.gtIceGun] = doStepIceGun
+  doStepHandlers[TGearType.gtMinigun] = doStepMinigun
+  doStepHandlers[TGearType.gtSineGunShot] = doStepSineGunShot
+  doStepHandlers[TGearType.gtMinigunBullet] = doStepMinigunBullet
   doStepHandlers[TGearType.gtGrenade] = doStepBomb
   doStepHandlers[TGearType.gtClusterBomb] = doStepBomb
+  doStepHandlers[TGearType.gtWatermelon] = doStepBomb
+  doStepHandlers[TGearType.gtHellishBomb] = doStepBomb
+  doStepHandlers[TGearType.gtGasBomb] = doStepBomb
+  doStepHandlers[TGearType.gtBall] = doStepBomb
+  doStepHandlers[TGearType.gtBallGun] = doStepBallgun
+  doStepHandlers[TGearType.gtMolotov] = doStepMolotov
+  doStepHandlers[TGearType.gtFlamethrower] = doStepFlamethrower
+  doStepHandlers[TGearType.gtNapalmBomb] = doStepNapalmBomb
+  doStepHandlers[TGearType.gtSnowball] = doStepSnowball
+  doStepHandlers[TGearType.gtPoisonCloud] = doStepPoisonCloud
   doStepHandlers[TGearType.gtCluster] = doStepCluster
+  doStepHandlers[TGearType.gtMelonPiece] = doStepCluster
   doStepHandlers[TGearType.gtMortar] = doStepMortar
   doStepHandlers[TGearType.gtFlame] = doStepFlame
   doStepHandlers[TGearType.gtFirePunch] = doStepFirePunch
   doStepHandlers[TGearType.gtShover] = doStepShover
+  doStepHandlers[TGearType.gtWhip] = doStepWhip
+  doStepHandlers[TGearType.gtHammer] = doStepHammer
+  doStepHandlers[TGearType.gtHammerHit] = doStepHammerHit
+  doStepHandlers[TGearType.gtSeduction] = doStepSeduction
+  doStepHandlers[TGearType.gtKnife] = doStepKnife
+  doStepHandlers[TGearType.gtPickHammer] = doStepPickHammer
+  doStepHandlers[TGearType.gtBlowTorch] = doStepBlowTorch
+  doStepHandlers[TGearType.gtDrill] = doStepDrill
   doStepHandlers[TGearType.gtParachute] = doStepParachute
   doStepHandlers[TGearType.gtRope] = doStepRope
   doStepHandlers[TGearType.gtGirder] = doStepGirder
@@ -175,6 +255,8 @@ export function initGears(): void {
   doStepHandlers[TGearType.gtAirBomb] = doStepAirBomb
   doStepHandlers[TGearType.gtAddAmmo] = doStepAddAmmo
   doStepHandlers[TGearType.gtSwitcher] = doStepSwitcher
+  doStepHandlers[TGearType.gtResurrector] = doStepResurrector
+  initKamikaze()
   vars.CurAmmoGear = null
   vars.GearsList = null
   vars.KilledHHs = 0
@@ -628,6 +710,7 @@ function resetCurrentTeamEffects(): void {
 
 // uGears.pas:630
 export function EndTurnCleanup(): void {
+  vars.SpeechText = "" // in case it has not been consumed
   if (!gf(gfLowGravity)) {
     vars.cGravity = hwMulI(vars.cMaxWindSpeed, 2)
     vars.cGravityf = 0.000_25 * 2
@@ -913,7 +996,11 @@ export function StartSuddenDeath(): void {
   if (vars.SuddenDeath) return
   vars.SuddenDeath = true
   vars.SuddenDeathActive = true
-  if (vars.cHealthDecrease !== 0) vars.SuddenDeathDmg = true
+  if (vars.cHealthDecrease !== 0) {
+    vars.SuddenDeathDmg = true
+    ChangeToSDClouds()
+    ChangeToSDFlakes()
+  }
   const tardis = vars.Ammoz[TAmmoType.amTardis]
   if (tardis) {
     tardis.SkipTurns = 9999

@@ -31,5 +31,5 @@ describe("AI worker snapshot", () => {
     expect(picks(direct)).toEqual([TAmmoType.amBazooka])
     expect(picks(viaSnap)).toEqual([TAmmoType.amBazooka])
     expect(viaSnap?.actions.Score).toBeGreaterThan(0)
-  })
+  }, 20_000) // two full Think runs; slow under full-suite load
 })

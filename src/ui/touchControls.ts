@@ -1,13 +1,14 @@
 // Touch overlay (DONE.md Phase 6): on-screen buttons emit the same actions as the keyboard.
 // Cursor targeting needs no button: a tap on the world already sends `put x y` (Game.ts).
 import type { Action, ActionListener } from "../input/actions.ts"
+import { helpButton } from "./controlsOverlay.ts"
 import { el } from "./dom.ts"
 
 export const isTouchDevice = (): boolean => matchMedia("(pointer: coarse)").matches
 
 type Pad = readonly [action: Action, label: string, text: string, area: string]
 
-// grid areas: move (left), aim + fire (right), tools (top right)
+// grid areas: move (left), aim + fire (right), tools (top right), timers (top left)
 const pads: readonly Pad[] = [
   ["left", "Move left", "◀", "l"],
   ["right", "Move right", "▶", "r"],
@@ -18,10 +19,18 @@ const pads: readonly Pad[] = [
   ["attack", "Fire (hold for power)", "Fire", "f"],
   ["ammoMenu", "Weapons", "Ammo", "a"],
   ["switch", "Switch hedgehog", "Switch", "s"],
+  // shown only for timer weapons (#ui.timerable, set by Game.update)
+  ...([1, 2, 3, 4, 5] as const).map(
+    (n): Pad => [`timer${n}`, `Timer ${n} seconds`, `${n}s`, `t${n}`],
+  ),
 ]
 
 // returns detach function; releases held buttons on detach
-export function mountTouchControls(root: HTMLElement, emit: ActionListener): () => void {
+export function mountTouchControls(
+  root: HTMLElement,
+  emit: ActionListener,
+  onPause: () => void,
+): () => void {
   const held = new Set<Action>()
   const set = (action: Action, down: boolean): void => {
     if (down === held.has(action)) return
@@ -46,9 +55,38 @@ export function mountTouchControls(root: HTMLElement, emit: ActionListener): () 
     b.addEventListener("contextmenu", (e) => e.preventDefault())
     box.append(b)
   }
+  box.append(
+    helpButton(),
+    el(
+      "button",
+      { type: "button", class: "touch-p", "aria-label": "Pause", onclick: onPause },
+      "II",
+    ),
+  )
   root.append(box)
   return () => {
     for (const a of [...held]) set(a, false)
     box.remove()
   }
+}
+
+// web addition: desktop HUD buttons for the weapon menu (original: right-click only)
+export function mountHudButtons(root: HTMLElement, emit: ActionListener): () => void {
+  const tap = (action: Action) => (): void => {
+    emit(action, true)
+    emit(action, false)
+  }
+  const box = el(
+    "div",
+    { class: "touch" },
+    el(
+      "button",
+      { type: "button", class: "touch-a hud-weapons", onclick: tap("ammoMenu") },
+      "Weapons",
+      el("small", {}, "Right Shift / right-click"),
+    ),
+    helpButton(),
+  )
+  root.append(box)
+  return () => box.remove()
 }

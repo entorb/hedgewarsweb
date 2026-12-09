@@ -30,19 +30,26 @@ body {
 
 #ui {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid: 100% / 100%; /* overlays (pause over controls) stack instead of sitting side by side */
+  place-items: center;
   pointer-events: none;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--ui-scale, 1));
+  height: calc(100% / var(--ui-scale, 1));
+  transform: scale(var(--ui-scale, 1));
+  transform-origin: 0 0;
 }
 
 .menu {
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   gap: 12px;
   box-sizing: border-box;
-  min-width: 260px;
+  min-width: min(260px, 100%);
+  max-width: 100%;
   max-height: 100%;
   overflow-y: auto;
   padding: 24px;
@@ -120,6 +127,7 @@ body {
 
 .menu fieldset {
   display: flex;
+  min-width: 0; /* fieldset defaults to min-content: long selects overflowed phones */
   flex-direction: column;
   gap: 8px;
   margin: 0 0 12px;
@@ -226,6 +234,16 @@ body {
   overflow-y: auto;
 }
 
+.binds h2 {
+  margin: 8px 0 2px;
+  font-size: 16px;
+}
+
+.binds kbd {
+  font-family: inherit;
+  font-weight: bold;
+}
+
 .credits h2 {
   margin: 16px 0 4px;
   font-size: 20px;
@@ -292,6 +310,18 @@ body {
   flex: 0 0 52px;
   width: 52px;
   text-align: center;
+}
+
+.weapon .grow {
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .weapon input,
+  .weapon.head span:not(.grow) {
+    flex-basis: 44px;
+    width: 44px;
+  }
 }
 
 .touch {
@@ -364,4 +394,80 @@ body {
 .touch-s {
   right: 84px;
   top: 8px;
+}
+
+.hud-weapons small {
+  display: block;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.touch-h {
+  right: 8px;
+  top: 76px;
+}
+
+.touch-p {
+  right: 84px;
+  top: 76px;
+}
+
+.controls [role="tablist"] {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.controls [aria-selected="true"] {
+  background: #ffcc00;
+  color: #13124f;
+}
+
+.binds .grow {
+  text-align: left;
+}
+
+.touch [class^="touch-t"] {
+  display: none;
+  top: 36px;
+}
+
+/* desktop HUD buttons sit where the open weapon menu is */
+.ammo-open .hud-weapons,
+.ammo-open .touch-h {
+  visibility: hidden;
+}
+
+.timerable .touch [class^="touch-t"] {
+  display: block;
+}
+
+.touch-t1 {
+  left: 8px;
+}
+
+.touch-t2 {
+  left: 72px;
+}
+
+.touch-t3 {
+  left: 136px;
+}
+
+.touch-t4 {
+  left: 200px;
+}
+
+.touch-t5 {
+  left: 264px;
+}
+
+.binds kbd.pad {
+  margin-left: 8px;
+  opacity: 0.75;
+}
+
+.health-graph {
+  width: 100%;
+  max-height: 12rem;
+  background: rgb(0 0 0 / 30%);
 }

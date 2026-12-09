@@ -1,13 +1,37 @@
 import { type GameObjects, Scene } from "phaser"
+import { ammoprop_Power } from "../../engine/consts.ts"
 import { onEngineEvent } from "../../engine/events.ts"
 import { hwFloat2Float } from "../../engine/fixed.ts"
 import type { TTeam } from "../../engine/gears/gear.ts"
 import { teamsState } from "../../engine/teams.ts"
+import { TSprite } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
+import { saveSettings, state } from "../../ui/state.ts"
+import { isTouchDevice } from "../../ui/touchControls.ts"
 import { AmmoMenu, preloadAmmoMenu } from "../ammoMenu.ts"
+import { hudSize } from "../hudSize.ts"
+import { queueSprite, spriteKey } from "../spriteStore.ts"
+import { cssColor, teamColor } from "../teamColor.ts"
+import { UtilityIcons } from "../utilityIcons.ts"
 
 const CAPTION_MS = 2500
-const WIND_W = 100
+const BANNER_MS = 2000
+
+// uInputHandler.pas:196 Trusted: keys only drive local human hogs, bots ignore them
+export const humanTurn = (): boolean =>
+  vars.CurrentTeam != null && !vars.CurrentTeam.ExtDriven && vars.CurrentHedgehog?.BotLevel === 0
+
+// Ammoz[].Ammo.Propz of the current hog's weapon (0 without one)
+export function curAmmoProps(): number {
+  const a = vars.CurrentHedgehog?.CurAmmoType
+  return a === undefined ? 0 : (vars.Ammoz[a]?.Ammo.Propz ?? 0)
+}
+
+// web addition: one-time captions at the first human turn (persisted in settings.hintsShown)
+const hintTexts = (touch: boolean) =>
+  touch
+    ? { weapons: "Ammo button: weapons", power: "Hold Fire: power" }
+    : { weapons: "Right Shift / right-click: weapons", power: "Hold Space: power" }
 const cTeamHealthWidth = 128 // uConsts.pas
 const BAR_H = 16 // Clan HealthTex height
 const BAR_EASE = 0.1 // shortcut: exponential ease instead of the linear cSorterWorkTime sorter animation
@@ -29,11 +53,23 @@ const hasHogs = (t: TTeam): boolean => t.TeamHealth > 0 && t.Hedgehogs.some((h) 
 export class Hud extends Scene {
   private timer!: GameObjects.Text
   private caption!: GameObjects.Text
-  private wind!: GameObjects.Graphics
-  private ammoMenu!: AmmoMenu
+  private windBar!: GameObjects.Image
+  private windL!: GameObjects.Image
+  private windR!: GameObjects.Image
+  private windWidth = 0
+  private windAcc = 0
+  private windLast = 0
+  ammoMenu!: AmmoMenu // Game routes keys to it while open
+  private utilityIcons!: UtilityIcons
   private bars!: GameObjects.Graphics
+  private cinema!: GameObjects.Graphics
+  private cinematicSteps = 0
   private readonly teamBars = new Map<TTeam, TeamBar>()
   private captionUntil = 0
+  private banner!: GameObjects.Text
+  private bannerTeam: TTeam | null = null
+  private bannerUntil = 0
+  private readonly hint = hintTexts(isTouchDevice())
 
   constructor() {
     super("Hud")
@@ -41,41 +77,120 @@ export class Hud extends Scene {
 
   preload(): void {
     preloadAmmoMenu(this)
+    for (const s of [TSprite.sprWindBar, TSprite.sprWindL, TSprite.sprWindR])
+      queueSprite(this, s, "")
   }
 
   create(): void {
+    this.cameras.main.setOrigin(0, 0)
     const style = { fontFamily: "sans-serif", color: "#fff", stroke: "#000", strokeThickness: 4 }
     this.timer = this.add.text(8, 8, "", { ...style, fontSize: "16px" })
     this.caption = this.add
-      .text(this.scale.width / 2, 40, "", { ...style, fontSize: "22px" })
+      .text(hudSize(this).width / 2, 40, "", { ...style, fontSize: "22px" })
       .setOrigin(0.5, 0)
-    this.wind = this.add.graphics()
+    this.banner = this.add
+      .text(hudSize(this).width / 2, hudSize(this).height / 3, "", {
+        ...style,
+        fontSize: "56px",
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setVisible(false)
+    this.bannerTeam = null
+    const wsprite = (spr: TSprite): GameObjects.Image =>
+      this.add.image(0, 0, spriteKey(spr), "__BASE").setOrigin(0)
+    this.windBar = wsprite(TSprite.sprWindBar)
+    this.windL = wsprite(TSprite.sprWindL).setVisible(false)
+    this.windR = wsprite(TSprite.sprWindR).setVisible(false)
+    this.windWidth = 0
+    this.windAcc = 0
+    this.windLast = this.time.now
     this.bars = this.add.graphics()
+    this.cinema = this.add.graphics().setDepth(-1)
     this.teamBars.clear()
     this.ammoMenu = new AmmoMenu(this)
+    this.utilityIcons = new UtilityIcons(this)
     const off = onEngineEvent((e) => {
       if (e.type !== "caption") return
       this.caption.setText(e.text)
       this.captionUntil = this.time.now + CAPTION_MS
     })
     this.events.once("shutdown", off)
-    this.scale.on("resize", (s: { width: number }) => this.caption.setX(s.width / 2))
   }
 
-  update(): void {
+  private layout(): void {
+    const { width, height } = hudSize(this)
+    this.cameras.main.setZoom(state.settings.uiScale)
+    this.caption.setX(width / 2)
+    this.banner.setPosition(width / 2, height / 3)
+  }
+
+  update(_time: number, delta: number): void {
+    this.layout()
+    this.drawCinematic(delta)
     const team = vars.CurrentTeam?.TeamName ?? ""
     const ready = vars.ReadyTimeLeft > 0 ? ` ready ${Math.ceil(vars.ReadyTimeLeft / 1000)}` : ""
     this.timer.setText(`${team}  ${Math.ceil(vars.TurnTimeLeft / 1000)}s${ready}`)
     if (this.time.now > this.captionUntil) this.caption.setText("")
+    this.showBanner()
+    this.showHints()
     this.drawWind()
     this.drawTeams()
     this.ammoMenu.update()
+    this.utilityIcons.update()
+  }
+
+  // uWorld.pas:1428 cinematic bars for bot/remote turns (autoCameraOn assumed). Pascal's HUD hide
+  // (isNotHiddenByCinematic) only lasts the one frame steps reach 300, so the HUD stays.
+  private drawCinematic(delta: number): void {
+    const hh = vars.CurrentHedgehog
+    const on = vars.InCinematicMode && (hh === null || hh.Team.ExtDriven || hh.BotLevel !== 0)
+    const steps = this.cinematicSteps + (on ? delta : -delta)
+    this.cinematicSteps = Math.min(300, Math.max(0, steps))
+    this.cinema.clear()
+    if (this.cinematicSteps === 0) return
+    const { width, height } = hudSize(this)
+    const h = (height * this.cinematicSteps) / 2048
+    this.cinema
+      .fillStyle(0x00_00_00)
+      .fillRect(0, 0, width, h)
+      .fillRect(0, height - h, width, h)
+  }
+
+  // web addition: "Next: <team>" banner in clan color when a human team's turn starts
+  private showBanner(): void {
+    const t = vars.CurrentTeam
+    if (t !== this.bannerTeam) {
+      this.bannerTeam = t
+      if (t && humanTurn()) {
+        this.banner.setText(`Next: ${t.TeamName}`).setColor(cssColor(teamColor(t)))
+        this.bannerUntil = this.time.now + BANNER_MS
+      }
+    }
+    const left = this.bannerUntil - this.time.now
+    this.banner.setVisible(left > 0).setAlpha(Math.min(1, left / 400))
+  }
+
+  private showHints(): void {
+    if (!humanTurn() || this.time.now < this.captionUntil) return
+    this.hintOnce(this.hint.weapons)
+    if (curAmmoProps() & ammoprop_Power) this.hintOnce(this.hint.power)
+  }
+
+  // shown after the current caption expired, never over an engine caption
+  private hintOnce(text: string): void {
+    const shown = state.settings.hintsShown
+    if (this.time.now < this.captionUntil || shown.includes(text)) return
+    shown.push(text)
+    void saveSettings()
+    this.caption.setText(text)
+    this.captionUntil = this.time.now + CAPTION_MS
   }
 
   private teamBar(t: TTeam): TeamBar {
     let b = this.teamBars.get(t)
     if (!b) {
-      const color = `#${((t.Clan?.Color ?? 0xff_ff_ff) & 0xff_ff_ff).toString(16).padStart(6, "0")}`
+      const color = cssColor(teamColor(t))
       const name = this.add
         .text(0, 0, t.TeamName, {
           fontFamily: "sans-serif",
@@ -96,7 +211,7 @@ export class Hud extends Scene {
     const teams = vars.TeamsArray.slice(0, vars.TeamsCount).sort(
       (a, b) => sortFactor(a) - sortFactor(b),
     )
-    const cx = this.scale.width / 2
+    const cx = hudSize(this).width / 2
     const maxHealth = Math.max(teamsState.MaxTeamHealth, 1)
     let ny = -4
     this.bars.clear()
@@ -108,26 +223,42 @@ export class Hud extends Scene {
       if (!visible) continue
       ny -= BAR_H + 2
       b.y = b.y === 0 ? ny : b.y + (ny - b.y) * BAR_EASE
-      const y = this.scale.height + b.y
+      const y = hudSize(this).height + b.y
       b.name.setPosition(cx - 4, y)
       this.bars.fillStyle(0x00_00_00, 0.6).fillRect(cx, y, cTeamHealthWidth + 4, BAR_H)
       this.bars
-        .fillStyle(t.Clan?.Color ?? 0xff_ff_ff, 1)
+        .fillStyle(teamColor(t), 1)
         .fillRect(cx + 2, y + 2, (cTeamHealthWidth * b.health) / maxHealth, BAR_H - 4)
     }
   }
 
-  // wind bar: centered at the bottom, length ∝ cWindSpeed / cMaxWindSpeed
+  // uWorld.pas wind indicator; WindBarWidth eases 1 px / 10 ms to cWindSpeed * 72 / cMaxWindSpeed (vgtSmoothWindBar)
   private drawWind(): void {
-    const ratio = hwFloat2Float(vars.cWindSpeed) / hwFloat2Float(vars.cMaxWindSpeed)
-    const cx = this.scale.width - WIND_W - 12
-    const y = this.scale.height - 20
-    this.wind
-      .clear()
-      .fillStyle(0x00_00_00, 0.5)
-      .fillRect(cx - WIND_W, y, WIND_W * 2, 8)
-    this.wind
-      .fillStyle(0x6a_b4_ff, 1)
-      .fillRect(ratio < 0 ? cx + ratio * WIND_W : cx, y, Math.abs(ratio) * WIND_W, 8)
+    const now = this.time.now
+    this.windAcc += Math.min(now - this.windLast, 200)
+    this.windLast = now
+    const target = Math.round(
+      (hwFloat2Float(vars.cWindSpeed) * 72) / (hwFloat2Float(vars.cMaxWindSpeed) || 1),
+    )
+    for (; this.windAcc >= 10; this.windAcc -= 10) {
+      this.windWidth = Math.max(
+        -73,
+        Math.min(73, this.windWidth + Math.sign(target - this.windWidth)),
+      )
+    }
+    const { width, height } = hudSize(this)
+    const x = Math.floor(width / 2) - 180
+    const y = height - 30
+    const w = this.windWidth
+    this.windBar.setPosition(x, y)
+    this.windR.setVisible(w > 0)
+    this.windL.setVisible(w < 0)
+    if (w > 0) {
+      const sx = 8 - (Math.floor(now / 64) % 9)
+      this.windR.setCrop(sx, 0, w, 13).setPosition(x + 77 - sx, y + 2)
+    } else if (w < 0) {
+      const sx = (((w + Math.floor(now / 64)) % 9) + 9) % 9
+      this.windL.setCrop(sx, 0, -w, 13).setPosition(x + 74 + w - sx, y + 2)
+    }
   }
 }

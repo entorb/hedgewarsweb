@@ -1,4 +1,5 @@
 // Port of uGearsHedgehog.pas: hog stepping, jumping, falling, aiming, ammo selection, attack, death.
+
 import { ApplyAmmoChanges, GetCurAmmoEntry, OnUsedAmmo } from "../ammos.ts"
 import {
   AddCI,
@@ -67,7 +68,8 @@ import {
   lfIce,
   MSGPARAM_INVALID,
 } from "../consts.ts"
-import { emit, PlaySound, visualRandom } from "../events.ts"
+import { GetEventString, TEventId } from "../eventStrings.ts"
+import { emit, PlaySound, StopSound, visualRandom } from "../events.ts"
 import {
   hw,
   hwAbs,
@@ -699,7 +701,7 @@ function flightChecks(Gear: TGear, isUnderwater: boolean): void {
       (hwRound(Gear.X) < s.leftX - 250 || hwRound(Gear.X) > s.rightX + 250)
     ) {
       Gear.FlightTime = 0
-      emit({ type: "caption", text: "Home run!" })
+      emit({ type: "caption", text: GetEventString(TEventId.eidHomerun) })
       PlaySound(TSound.sndHomerun)
     }
   } else Gear.FlightTime = 0
@@ -789,11 +791,12 @@ function endDrivenTurn(HHGear: TGear, hh: THedgehog): void {
     !getIsTurnSkipped()
   ) {
     PlaySound(TSound.sndBoring, hh.Team.voicepack)
-    emit({ type: "caption", text: `${hh.Name} ran out of time` })
+    emit({ type: "caption", text: GetEventString(TEventId.eidTimeout, hh.Name) })
   }
   vars.isCursorVisible = false
   HHGear.State &= ~(gstHHDriven | gstAnimation | gstAttacking)
   vars.AttackBar = 0
+  StopSound(TSound.sndThrowPowerUp)
   if (HHGear.Damage > 0 || HHGear.Health === 0) HHGear.State &= ~(gstHHJumping | gstHHHJump)
 }
 
@@ -944,12 +947,15 @@ function killHog(Gear: TGear): void {
     if (hh.Effects[THogEffect.heResurrectable] === 0) {
       Gear.State = (Gear.State | gstHHDeath) & ~gstAnimation
       Gear.doStep = doStepHedgehogDead
-      emit({ type: "caption", text: hh.King ? `${hh.Name} (king) died` : `${hh.Name} died` })
+      emit({
+        type: "caption",
+        text: GetEventString(hh.King ? TEventId.eidKingDied : TEventId.eidDied, hh.Name),
+      })
     } else ResurrectHedgehog(Gear)
   } else {
     Gear.State &= ~gstAnimation
     Gear.doStep = doStepHedgehogGone
-    emit({ type: "caption", text: `${hh.Name} is gone` })
+    emit({ type: "caption", text: GetEventString(TEventId.eidGone, hh.Name) })
   }
 }
 

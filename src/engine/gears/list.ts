@@ -77,6 +77,7 @@ import { RecountTeamHealth } from "../teams.ts"
 import { TAmmoType, TGameType, TGearType, THogEffect, TSound, TWorldEdge } from "../types.ts"
 import { vars } from "../variables.ts"
 import { type TClan, TGear, type TGearStepProcedure, type THedgehog, type TTeam } from "./gear.ts"
+import { newCakeData } from "./handlers/cake.ts"
 import { RopePoints } from "./handlers/rope.ts"
 import { spawnHealthTagForHH } from "./utils.ts"
 
@@ -597,7 +598,7 @@ const kindInit: Partial<Record<TGearType, (g: TGear, Y: number) => void>> = {
     g.DirAngle = -90 * (g.dX.isNegative ? -1 : 1)
     g.FlightTime = 100
     g.Angle = g.dX.isNegative ? 3 : 1
-    g.Data = {} // shortcut: TCakeData filled by the cake port (Phase 8)
+    g.Data = newCakeData()
   },
   [TGearType.gtHellishBomb]: (g) =>
     SetPhys(g, {

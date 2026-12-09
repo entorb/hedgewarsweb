@@ -67,6 +67,8 @@ const defaults = () => ({
   bDuringWaterRise: false,
   isCursorVisible: false,
   isInMultiShoot: false,
+  BTPrevAngle: 0,
+  BTSteps: 0,
   isPaused: false,
   CursorMovementX: 0,
   CursorMovementY: 0,
@@ -78,6 +80,11 @@ const defaults = () => ({
   PrvInactive: false,
   KilledHHs: 0,
   SuddenDeath: false,
+  // uVariables.pas InCinematicMode: cake party / RC plane Valkyries, view draws cinematic bars
+  InCinematicMode: false,
+  // uVariables.pas:2555 speech bubble for the next attack (hogsay types 4..6)
+  SpeechType: 1,
+  SpeechText: "",
   SuddenDeathActive: false,
   SuddenDeathDmg: false,
   PlacingHogs: false,

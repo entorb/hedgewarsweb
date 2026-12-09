@@ -1,10 +1,12 @@
 // Port of the gear/team records of uTypes.pas (TGear, THedgehog, TTeam, TClan).
 // Render-only fields (textures, voicepack chunks) are kept as plain data or omitted.
+
 import type { TAmmo } from "../ammoz.ts"
 import { cMaxHHIndex, cMaxTeams, NoPointX } from "../consts.ts"
 import type { hwFloat } from "../fixed.ts"
 import { _0, _1 } from "../fixedConsts.ts"
 import { type TAmmoType, TGearType, THogEffect, TSound } from "../types.ts"
+import type { TVisualGear } from "../visual/visualGears.ts"
 
 export type TGearStepProcedure = (Gear: TGear) => void
 
@@ -100,6 +102,7 @@ export class THedgehog {
   InitialHealth = 0
   King = false
   Unplaced = false
+  SpeechGear: TVisualGear | null = null
   UnplacedKing = false
   Timer = 0
   HealthBarHealth = 0

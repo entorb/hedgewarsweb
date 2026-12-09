@@ -6,6 +6,7 @@ import { teamColors } from "../data/presets.ts"
 import { HEDGEHOGS_PER_TEAM } from "../data/teams.ts"
 import { landState } from "../engine/land/land.ts"
 import { TMapGen } from "../engine/types.ts"
+import { cssColor, viewColor } from "../render/teamColor.ts"
 import { button, el, input, select, show } from "./dom.ts"
 import { drawPreview, genPreview, PREVIEW_H, PREVIEW_W } from "./mapPreview.ts"
 import { showSchemeEditor } from "./schemeEditor.ts"
@@ -17,7 +18,7 @@ const MAX_TEAMS = 8 // cMaxTeams
 const templateFilters = ["All", "Small", "Medium", "Large", "Cavern", "Wacky"].map(
   (t, i) => [String(i), t] as const,
 )
-const hex = (c: number): string => `#${c.toString(16).padStart(6, "0")}`
+const hex = (c: number): string => cssColor(viewColor(c))
 
 function playingTeams(): PlayingTeam[] {
   const out: PlayingTeam[] = []
@@ -28,7 +29,7 @@ function playingTeams(): PlayingTeam[] {
   return out
 }
 
-function buildSetup(): GameSetup | undefined {
+export function buildSetup(): GameSetup | undefined {
   const scheme = state.schemes.find((s) => s.name === state.prefs.scheme) ?? state.schemes[0]
   const weapons =
     state.weaponSets.find((w) => w.name === state.prefs.weapons) ?? state.weaponSets[0]
@@ -37,7 +38,7 @@ function buildSetup(): GameSetup | undefined {
 }
 
 // Why the game cannot start yet, or "" when it can
-function startProblem(teams: readonly PlayingTeam[]): string {
+export function startProblem(teams: readonly PlayingTeam[]): string {
   if (teams.length < 2) return "Add at least two teams."
   if (new Set(teams.map((t) => t.color)).size < 2) return "All teams share one color (clan)."
   const hogs = teams.reduce((n, t) => n + t.hogCount, 0)

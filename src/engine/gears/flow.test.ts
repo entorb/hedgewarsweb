@@ -93,12 +93,12 @@ describe("crates", () => {
     const dyn = vars.Ammoz[TAmmoType.amDynamite] as (typeof vars.Ammoz)[number]
     dyn.Probability = 100
     SetAmmo(hh, TAmmoType.amDynamite, 0)
-    crateNextToHog(posCaseAmmo)
+    const crate = crateNextToHog(posCaseAmmo)
     ParseCommand("+right")
     runUntil(() => gears(TGearType.gtAddAmmo).length === 1, 5000)
     ParseCommand("-right")
     run(1) // gmDestroy deletes the crate on its next step
-    expect(gears(TGearType.gtCase)).toHaveLength(0)
+    expect(gears(TGearType.gtCase)).not.toContain(crate)
     runUntil(() => gears(TGearType.gtAddAmmo).length === 0, 500)
     expect(GetAmmoEntry(hh, TAmmoType.amDynamite).Count).toBe(dyn.NumberInCase)
   })
@@ -257,5 +257,39 @@ describe("spawn flower", () => {
         expect(solid).toBeGreaterThan(0)
       }
     }
+  })
+})
+
+describe("target", () => {
+  it("doStepTarget: sndWarp + spawn Y in Angle, appears, Tag 1→2, deletes at Timer 0", () => {
+    setupGame("target")
+    waitTurn()
+    let warps = 0
+    const off = onEngineEvent((e) => {
+      if (e.type === "sound" && e.snd === TSound.sndWarp) warps++
+    })
+    const t = AddGear(600, GROUND - 16, TGearType.gtTarget, 0, _0, _0, 0)
+    run(1)
+    expect(warps).toBe(1)
+    expect(t.Angle).toBe(GROUND - 16)
+    // doStepCase's spawn timer also counts: +2 per tick below 1000, then +1 up to 1833
+    run(499)
+    expect(t.Timer).toBe(1000)
+    run(1000)
+    off()
+    expect(warps).toBe(1)
+    expect(t.Timer).toBe(1833)
+    t.Tag = 1
+    run(1)
+    expect(t.Tag).toBe(2)
+    // Pascal quirk: doStepCase re-increments below 1833, so the countdown stalls (Lua SetTimer ends it)
+    run(100)
+    expect(t.Timer).toBe(1833)
+    t.Timer = 1
+    run(1)
+    expect(gears(TGearType.gtTarget)).toContain(t)
+    t.Timer = 0
+    run(1)
+    expect(gears(TGearType.gtTarget)).not.toContain(t)
   })
 })

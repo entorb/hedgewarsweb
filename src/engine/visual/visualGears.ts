@@ -2,20 +2,31 @@
 // vgtSmokeTrace, vgtHealthTag). Render-only and unsynced: randomness only via visualRandom, never GetRandom.
 
 import { CheckCoordInWater } from "../collisions.ts"
+import { cHHRadius } from "../consts.ts"
 import { visualRandom } from "../events.ts"
-import type { TGear } from "../gears/gear.ts"
+import { hwFloat2Float } from "../fixed.ts"
+import type { TGear, THedgehog } from "../gears/gear.ts"
 import { landState } from "../land/land.ts"
 import { TVisualGearType } from "../types.ts"
 import { vars } from "../variables.ts"
 import {
+  doStepBigExplosion,
   doStepBubble,
   doStepCloud,
+  doStepDroplet,
   doStepDust,
+  doStepExpl,
+  doStepExplosion,
+  doStepFeather,
   doStepFire,
   doStepFlake,
   doStepNoPlaceWarn,
+  doStepNote,
+  doStepShell,
+  doStepSmokeRing,
   doStepSteam,
   doStepStraightShot,
+  doStepTimed,
   initParticle,
   layerParticle,
 } from "./particles.ts"
@@ -43,7 +54,9 @@ export interface TVisualGear {
   tdY: number
   Tag: number
   Tint: number
+  Alpha: number
   Hedgehog: TGear["Hedgehog"] | null
+  Text: string
   Layer: number
   doStep: (g: TVisualGear, Steps: number) => void
 }
@@ -100,6 +113,47 @@ function doStepHealthTag(Gear: TVisualGear, Steps: number): void {
   if (Steps > 1) Gear.doStep(Gear, Steps - 1)
 }
 
+// uVisualGearsHandlers.pas doStepSpeechBubbleWork (Lua-only non-hedgehog Frame path not ported).
+// X/Y = bubble bottom-left: the view draws the texture up from there, Pascal's `Tex.w div 2` and
+// `Tex.h` offsets cancel out against DrawTextureCentered.
+function doStepSpeechBubbleWork(Gear: TVisualGear, Steps: number): void {
+  Gear.Timer = Gear.Timer > Steps ? Gear.Timer - Steps : 0
+  const hog = Gear.Hedgehog?.Gear
+  if (hog) {
+    Gear.X = hwFloat2Float(hog.X) - Gear.Tag
+    Gear.Y = hwFloat2Float(hog.Y) - cHHRadius
+    Gear.Angle = 1 // ready for rendering
+  }
+  if (Gear.Timer === 0) {
+    if (Gear.Hedgehog?.SpeechGear === Gear) Gear.Hedgehog.SpeechGear = null
+    DeleteVisualGear(Gear)
+  }
+}
+
+// uVisualGearsHandlers.pas doStepSpeechBubble: SpritesData[tail].Width - 37/29/19 + Radius
+const speechTailTag = [0, 25 - 37, 45 - 29, 30 - 19]
+function doStepSpeechBubble(Gear: TVisualGear, _Steps: number): void {
+  const hh = Gear.Hedgehog
+  if (!hh) {
+    DeleteVisualGear(Gear)
+    return
+  }
+  if (hh.SpeechGear) hh.SpeechGear.Timer = 0
+  hh.SpeechGear = Gear
+  if (hh.Gear) Gear.Tag = (speechTailTag[Gear.FrameTicks] ?? 0) + hh.Gear.Radius
+  Gear.Timer = Math.max(Gear.Text.length * 150, 3000)
+  Gear.doStep = doStepSpeechBubbleWork
+}
+
+// uGearsHedgehog.pas:566 / uGears.pas chHogSay: bubble of type 1 say, 2 think, 3 shout
+export function AddSpeechBubble(hh: THedgehog, text: string, type: number): void {
+  const g = AddVisualGear(0, 0, TVisualGearType.vgtSpeechBubble)
+  if (!g) return
+  g.Hedgehog = hh
+  g.Text = text
+  g.FrameTicks = type
+}
+
 // uVisualGearsHandlers.pas:737
 function doStepSmokeTrace(Gear: TVisualGear, Steps: number): void {
   Gear.Timer += Steps
@@ -115,23 +169,6 @@ function doStepSmokeTrace(Gear: TVisualGear, Steps: number): void {
   Gear.X += Gear.dX
 }
 
-// uVisualGearsHandlers.pas:754
-function doStepExplosionWork(Gear: TVisualGear, Steps: number): void {
-  Gear.Timer += Steps
-  if (Gear.Timer > 75) {
-    Gear.State += Math.trunc(Gear.Timer / 76)
-    Gear.Timer %= 76
-    if (Gear.State > 5) DeleteVisualGear(Gear)
-  }
-}
-
-// uVisualGearsHandlers.pas:767
-// shortcut: vgtFire / vgtExplPart / vgtExplPart2 particles not ported yet, add with the full visual gear set
-function doStepExplosion(Gear: TVisualGear, Steps: number): void {
-  Gear.doStep = doStepExplosionWork
-  if (Steps > 1) Gear.doStep(Gear, Steps - 1)
-}
-
 // uVisualGearsHandlers.pas doStepLineTrail
 function doStepLineTrail(Gear: TVisualGear, Steps: number): void {
   if (Gear.Timer <= Steps) DeleteVisualGear(Gear)
@@ -141,7 +178,16 @@ function doStepLineTrail(Gear: TVisualGear, Steps: number): void {
 const handlers: Partial<Record<TVisualGearType, TVisualGear["doStep"]>> = {
   [TVisualGearType.vgtSmoke]: doStepSmoke,
   [TVisualGearType.vgtHealthTag]: doStepHealthTag,
+  [TVisualGearType.vgtSpeechBubble]: doStepSpeechBubble,
   [TVisualGearType.vgtExplosion]: doStepExplosion,
+  [TVisualGearType.vgtBigExplosion]: doStepBigExplosion,
+  [TVisualGearType.vgtExplPart]: doStepExpl,
+  [TVisualGearType.vgtExplPart2]: doStepExpl,
+  [TVisualGearType.vgtShell]: doStepShell,
+  [TVisualGearType.vgtSplash]: doStepTimed,
+  [TVisualGearType.vgtDroplet]: doStepDroplet,
+  [TVisualGearType.vgtSmokeRing]: doStepSmokeRing,
+  [TVisualGearType.vgtBulletHit]: doStepTimed,
   [TVisualGearType.vgtSmokeTrace]: doStepSmokeTrace,
   [TVisualGearType.vgtLineTrail]: doStepLineTrail,
   [TVisualGearType.vgtSmokeWhite]: doStepSmoke,
@@ -149,6 +195,9 @@ const handlers: Partial<Record<TVisualGearType, TVisualGear["doStep"]>> = {
   [TVisualGearType.vgtBubble]: doStepBubble,
   [TVisualGearType.vgtSteam]: doStepSteam,
   [TVisualGearType.vgtDust]: doStepDust,
+  [TVisualGearType.vgtFeather]: doStepFeather,
+  [TVisualGearType.vgtEgg]: doStepFeather,
+  [TVisualGearType.vgtNote]: doStepNote,
   [TVisualGearType.vgtNoPlaceWarn]: doStepNoPlaceWarn,
   [TVisualGearType.vgtStraightShot]: doStepStraightShot,
   [TVisualGearType.vgtCloud]: doStepCloud,
@@ -181,9 +230,21 @@ const layerOf: Partial<Record<TVisualGearType, number>> = {
   [TVisualGearType.vgtSmokeTrace]: 1,
   [TVisualGearType.vgtLineTrail]: 1,
   [TVisualGearType.vgtExplosion]: 2,
+  [TVisualGearType.vgtBigExplosion]: 2,
+  [TVisualGearType.vgtExplPart]: 2,
+  [TVisualGearType.vgtExplPart2]: 2,
+  [TVisualGearType.vgtShell]: 2,
+  [TVisualGearType.vgtSmokeRing]: 2,
+  [TVisualGearType.vgtBulletHit]: 2,
+  [TVisualGearType.vgtSplash]: 1,
+  [TVisualGearType.vgtDroplet]: 1,
   [TVisualGearType.vgtHealthTag]: 3,
+  [TVisualGearType.vgtSpeechBubble]: 3,
   [TVisualGearType.vgtSmokeWhite]: 1,
   [TVisualGearType.vgtDust]: 1,
+  [TVisualGearType.vgtFeather]: 3,
+  [TVisualGearType.vgtEgg]: 2,
+  [TVisualGearType.vgtNote]: 2,
   [TVisualGearType.vgtFire]: 1,
   [TVisualGearType.vgtBubble]: 1,
   [TVisualGearType.vgtSteam]: 2,
@@ -226,7 +287,9 @@ export function AddVisualGear(
     tdY: 0,
     Tag: 0,
     Tint: 0xff_ff_ff_ff,
+    Alpha: 1,
     Hedgehog: null,
+    Text: "",
     Layer: layerOf[Kind] ?? 0,
     doStep,
   }

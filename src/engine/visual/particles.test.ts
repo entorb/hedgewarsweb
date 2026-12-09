@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from "vitest"
+import { TGear, THedgehog, TTeam } from "../gears/gear.ts"
+import { themeState } from "../land/theme.ts"
 import { TVisualGearType } from "../types.ts"
-import { AddVisualGear, initVisualGears, ProcessVisualGears, VisualGears } from "./visualGears.ts"
+import { vars } from "../variables.ts"
+import { ChangeToSDClouds } from "./particles.ts"
+import {
+  AddSpeechBubble,
+  AddVisualGear,
+  initVisualGears,
+  ProcessVisualGears,
+  VisualGears,
+} from "./visualGears.ts"
 
 // forced visualRandom result (null: real generator)
 const rnd = vi.hoisted(() => ({ forced: null as number | null }))
@@ -10,6 +20,26 @@ vi.mock("../events.ts", async (importOriginal) => {
 })
 
 describe("particle visual gears", () => {
+  it("speech bubble follows its hog, replaces the previous one and expires", () => {
+    initVisualGears()
+    const hh = new THedgehog(new TTeam())
+    hh.Gear = new TGear()
+    hh.Gear.Radius = 9
+    AddSpeechBubble(hh, "hi", 1)
+    AddSpeechBubble(hh, "again", 3)
+    ProcessVisualGears(1)
+    const g = hh.SpeechGear
+    expect(g?.Text).toBe("again")
+    expect(g?.Tag).toBe(30 - 19 + 9)
+    expect(g?.Angle).toBe(0)
+    ProcessVisualGears(1)
+    expect(VisualGears).toEqual([g])
+    expect(g?.Angle).toBe(1)
+    for (let i = 0; i < 3000; i++) ProcessVisualGears(1)
+    expect(VisualGears).toHaveLength(0)
+    expect(hh.SpeechGear).toBeNull()
+  })
+
   it("steam and fire expire, fire embers spawn", () => {
     initVisualGears()
     expect(AddVisualGear(10, 10, TVisualGearType.vgtSteam)).not.toBeNull()
@@ -29,5 +59,28 @@ describe("particle visual gears", () => {
     expect((g?.Tint ?? 0xff) & 0xff).toBeLessThan(0xff)
     ProcessVisualGears(1500)
     expect(VisualGears).toHaveLength(0)
+  })
+
+  it("explosions spawn embers and parts, splash/droplet/smoke ring expire", () => {
+    initVisualGears()
+    AddVisualGear(5, 5, TVisualGearType.vgtBigExplosion)
+    ProcessVisualGears(1)
+    const kinds = new Set(VisualGears.map((g) => g.Kind))
+    expect(kinds.has(TVisualGearType.vgtExplPart2)).toBe(true)
+    expect(kinds.has(TVisualGearType.vgtSmokeRing)).toBe(true)
+    AddVisualGear(5, 5, TVisualGearType.vgtSplash)
+    AddVisualGear(5, 5, TVisualGearType.vgtDroplet)
+    for (let i = 0; i < 3000; i++) ProcessVisualGears(1)
+    expect(VisualGears).toHaveLength(0)
+  })
+
+  it("Sudden Death swaps the clouds", () => {
+    initVisualGears()
+    themeState.cCloudsNumber = 2
+    themeState.cSDCloudsNumber = 3
+    vars.SuddenDeathDmg = true
+    ChangeToSDClouds()
+    vars.SuddenDeathDmg = false
+    expect(VisualGears.filter((g) => g.Kind === TVisualGearType.vgtCloud)).toHaveLength(21)
   })
 })

@@ -1,5 +1,6 @@
 // Weapon scenario tests (testing/scenario.ts): one describe per weapon.
 import { beforeEach, describe, expect, it } from "vitest"
+import { actionCommand } from "../../input/actions.ts"
 import {
   curGear,
   fire,
@@ -10,7 +11,8 @@ import {
   setupGame,
   waitTurn,
 } from "../../testing/scenario.ts"
-import { GetAmmoEntry } from "../ammos.ts"
+import { GetAmmoEntry, SetAmmo } from "../ammos.ts"
+import { AddCI, DeleteCI } from "../collisions.ts"
 import { ParseCommand } from "../commands.ts"
 import {
   cHHRadius,
@@ -18,8 +20,10 @@ import {
   gstAttacked,
   gstChooseTarget,
   gstMoving,
+  gstNotKickable,
   gsttmpFlag,
   lfBasic,
+  lfBouncy,
   NoPointX,
 } from "../consts.ts"
 import { hwFloat2Float, hwLt, hwRound, hwSign, int2hwFloat, isZero } from "../fixed.ts"
@@ -27,12 +31,13 @@ import { _0, _0_3, _1, _1_5 } from "../fixedConsts.ts"
 import { initEngine } from "../game.ts"
 import { landState } from "../land/land.ts"
 import { statsState } from "../stats.ts"
-import { TAmmoType, TGearType, TVisualGearType } from "../types.ts"
+import { TAmmoType, TGearType, THogEffect, TVisualGearType } from "../types.ts"
 import { vars } from "../variables.ts"
 import { VisualGears } from "../visual/visualGears.ts"
 import type { TGear, THedgehog } from "./gear.ts"
+import { doStepBulletWork } from "./handlers/guns.ts"
 import { RopePoints } from "./handlers/rope.ts"
-import { AddGear } from "./list.ts"
+import { AddGear, DeleteGear } from "./list.ts"
 
 beforeEach(() => {
   makeLand()
@@ -214,6 +219,107 @@ describe("cluster bomb", () => {
   })
 })
 
+describe("watermelon", () => {
+  it("splits into 6 melon pieces when the fuse ends, pieces explode on impact", () => {
+    setupGame("melon")
+    waitTurn()
+    enemyAt(150)
+    fire(TAmmoType.amWatermelon, 1024 - 100, 40)
+    run(1)
+    expect(findGear(TGearType.gtWatermelon)).not.toBeNull()
+    runUntil(() => findGear(TGearType.gtWatermelon) === null, 6000)
+    expect(countKind(TGearType.gtMelonPiece)).toBe(6)
+    expect(findGear(TGearType.gtMelonPiece)).toBe(vars.FollowGear)
+    runUntil(() => countKind(TGearType.gtMelonPiece) === 0, 6000)
+  })
+})
+
+describe("hellish bomb", () => {
+  it("explodes after 5 s into up to 256 flames", () => {
+    setupGame("hellish")
+    waitTurn()
+    enemyAt(150)
+    fire(TAmmoType.amHellishBomb, 1024 - 100, 40)
+    run(1)
+    const b = findGear(TGearType.gtHellishBomb) as TGear
+    expect(b).not.toBeNull()
+    expect(b.Timer).toBeGreaterThan(4900)
+    runUntil(() => findGear(TGearType.gtHellishBomb) === null, 6000)
+    expect(countKind(TGearType.gtFlame)).toBeGreaterThan(200)
+    expect(countKind(TGearType.gtFlame)).toBeLessThanOrEqual(256)
+  })
+})
+
+describe("gas bomb", () => {
+  it("explodes at the fuse end into 3 poison clouds that poison the hog inside", () => {
+    setupGame("gas")
+    waitTurn()
+    const e = enemyAt(150)
+    fire(TAmmoType.amGasBomb, 1024 - 100, 40)
+    run(1)
+    expect(findGear(TGearType.gtGasBomb)).not.toBeNull()
+    runUntil(() => findGear(TGearType.gtGasBomb) === null, 6000)
+    expect(countKind(TGearType.gtPoisonCloud)).toBe(3)
+    expect(findGear(TGearType.gtPoisonCloud)).toBe(vars.FollowGear)
+    const c = findGear(TGearType.gtPoisonCloud) as TGear
+    c.X = e.X
+    c.Y = e.Y
+    c.dX = _0
+    c.dY = _0
+    const eh = e.Hedgehog as THedgehog
+    expect(eh.Effects[THogEffect.hePoisoned]).toBe(0)
+    runUntil(() => eh.Effects[THogEffect.hePoisoned] > 0, 600)
+  })
+})
+
+describe("mudball", () => {
+  it("shoves the enemy without damage and vanishes on impact", () => {
+    setupGame("mud")
+    waitTurn()
+    const e = enemyAt(35)
+    fire(TAmmoType.amSnowball, 1024 + 64, 50) // slightly downward: lands on the ground near the enemy
+    run(1)
+    const b = findGear(TGearType.gtSnowball)
+    expect(b).not.toBeNull()
+    expect(vars.FollowGear).toBe(b)
+    runUntil(() => findGear(TGearType.gtSnowball) === null, 6000)
+    expect(e.Damage).toBe(0)
+    expect(isZero(e.dX)).toBe(false) // shoved: the hog slides away
+  })
+})
+
+describe("ball gun", () => {
+  it("shoots a ball every 100 ticks for 5 s, balls explode on contact", () => {
+    setupGame("ballgun")
+    waitTurn()
+    const e = enemyAt(80)
+    fire(TAmmoType.amBallgun, 1024 - 20, 10)
+    run(1)
+    const bg = findGear(TGearType.gtBallGun) as TGear
+    expect(bg).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(bg)
+    run(450)
+    expect(countKind(TGearType.gtBall)).toBeGreaterThanOrEqual(3)
+    runUntil(() => findGear(TGearType.gtBallGun) === null, 6000)
+    expect(e.Damage + e.Health).toBeGreaterThan(0)
+  })
+})
+
+describe("molotov", () => {
+  it("bursts into flames on impact that burn the enemy", () => {
+    setupGame("molotov")
+    waitTurn()
+    const e = enemyAt(25)
+    fire(TAmmoType.amMolotov, 1024 + 64, 40)
+    run(1)
+    expect(findGear(TGearType.gtMolotov)).not.toBeNull()
+    expect(vars.FollowGear).toBe(findGear(TGearType.gtMolotov))
+    runUntil(() => findGear(TGearType.gtMolotov) === null, 6000)
+    expect(countKind(TGearType.gtFlame)).toBeGreaterThan(50)
+    runUntil(() => e.Damage > 0 || e.Health < 100, 30_000)
+  })
+})
+
 describe("mortar", () => {
   it("shell explodes on impact and throws 5 cluster fragments back", () => {
     setupGame("mortar")
@@ -246,6 +352,7 @@ describe("shotgun", () => {
     expect(e.Damage).toBe(0) // still reloading
     runUntil(() => e.Damage > 0, 2000)
     expect(hwSign(e.dX)).toBe(1)
+    expect(VisualGears.some((v) => v.Kind === TVisualGearType.vgtShell)).toBe(true)
     runUntil(() => findGear(TGearType.gtShotgunShot) === null, 1000)
     expect(vars.CurAmmoGear).toBeNull()
   })
@@ -266,6 +373,7 @@ describe("desert eagle", () => {
     runUntil(() => e.Damage > 0, 50)
     expect(e.Damage).toBe(7)
     expect(VisualGears.some((v) => v.Kind === TVisualGearType.vgtLineTrail)).toBe(true)
+    expect(VisualGears.some((v) => v.Kind === TVisualGearType.vgtBulletHit)).toBe(true)
     runUntil(() => findGear(TGearType.gtDEagleShot) === null, 200)
     expect(curGear().State & gstAttacked).toBe(0) // second bullet still available
     expect(vars.isInMultiShoot).toBe(true)
@@ -292,6 +400,74 @@ describe("desert eagle", () => {
     run(1)
     runUntil(() => findGear(TGearType.gtDEagleShot) === null, 200)
     expect(solid()).toBeLessThan(before)
+  })
+})
+
+describe("sniper rifle", () => {
+  it("laser sight aims until attack is pressed again, then a hitscan bullet hurts the enemy", () => {
+    setupGame("sniper")
+    waitTurn()
+    const e = enemyAt(150)
+    fire(TAmmoType.amSniperRifle, 1024 + 32, 1)
+    run(1)
+    const shot = findGear(TGearType.gtSniperRifleShot)
+    expect(shot).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(shot)
+    expect(vars.cLaserSightingSniper).toBe(true)
+    expect(curGear().State & gstNotKickable).not.toBe(0)
+    run(20)
+    expect(shot?.doStep).not.toBe(doStepBulletWork) // still aiming
+    const cmd = (down: boolean): void => {
+      const c = actionCommand("attack", down)
+      if (c) ParseCommand(c)
+    }
+    cmd(true)
+    run(2)
+    cmd(false)
+    runUntil(() => e.Damage > 0, 200)
+    runUntil(() => findGear(TGearType.gtSniperRifleShot) === null, 200)
+    expect(vars.cLaserSightingSniper).toBe(false)
+    expect(e.Damage).toBeGreaterThan(0)
+  })
+})
+
+describe("minigun", () => {
+  it("spins up, sprays 2-damage bullets for 3451 ms and the weapon ends", () => {
+    setupGame("minigun-b")
+    waitTurn()
+    const e = enemyAt(100)
+    fire(TAmmoType.amMinigun, 1024, 1)
+    run(1)
+    const mg = findGear(TGearType.gtMinigun)
+    expect(mg).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(mg)
+    run(300)
+    expect(findGear(TGearType.gtMinigunBullet)).toBeNull() // still spinning up
+    runUntil(() => findGear(TGearType.gtMinigunBullet) !== null, 600)
+    expect(curGear().State & gstNotKickable).not.toBe(0)
+    runUntil(() => findGear(TGearType.gtMinigun) === null, 5000)
+    expect(curGear().State & gstNotKickable).toBe(0)
+    runUntil(() => e.Health < 100, 5000)
+    expect(e.Health).toBeLessThan(100)
+    expect(e.Health % 2).toBe(0) // 2 damage per bullet
+  })
+})
+
+describe("sine gun", () => {
+  it("the wave bullet flies in one tick and its land contact hurts an enemy next to the impact", () => {
+    setupGame("sinegun-c")
+    waitTurn()
+    const e = enemyAt(60)
+    const hh = vars.CurrentHedgehog as THedgehog
+    for (const slot of hh.Ammo ?? [])
+      for (const a of slot) a.Count = a.AmmoType === TAmmoType.amSineGun ? 9 : 0
+    SetAmmo(hh, TAmmoType.amSineGun, 9) // not in the default set
+    fire(TAmmoType.amSineGun, 1024 + 64, 1)
+    run(1)
+    expect(curGear().State & gstAttacked).not.toBe(0)
+    runUntil(() => findGear(TGearType.gtSineGunShot) === null && vars.CurAmmoGear === null, 50)
+    runUntil(() => e.Health < 100, 5000)
+    expect(e.Health).toBeLessThan(100)
   })
 })
 
@@ -578,6 +754,37 @@ describe("air attack", () => {
   })
 })
 
+describe("napalm", () => {
+  it("plane drops napalm bombs that burst into flames", () => {
+    setupGame("napalm")
+    waitTurn()
+    const e = enemyAt(60)
+    putTarget(TAmmoType.amNapalm, hwRound(e.X), GROUND - 50)
+    runUntil(() => findGear(TGearType.gtAirAttack) !== null)
+    runUntil(() => findGear(TGearType.gtNapalmBomb) !== null, 30_000)
+    runUntil(() => findGear(TGearType.gtNapalmBomb) === null, 30_000)
+    expect(countKind(TGearType.gtFlame)).toBeGreaterThan(5)
+    runUntil(() => e.Damage > 0 || e.Health < 100, 30_000)
+  })
+})
+
+describe("flamethrower", () => {
+  it("spits flames while it has fuel and burns the enemy", () => {
+    setupGame("flamethrower")
+    waitTurn()
+    const e = enemyAt(40)
+    fire(TAmmoType.amFlamethrower, 1024 - 20, 10)
+    run(1)
+    const ft = findGear(TGearType.gtFlamethrower) as TGear
+    expect(ft).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(ft)
+    run(400)
+    expect(countKind(TGearType.gtFlame)).toBeGreaterThan(5)
+    runUntil(() => findGear(TGearType.gtFlamethrower) === null, 20_000)
+    runUntil(() => e.Damage > 0 || e.Health < 100, 30_000)
+  })
+})
+
 describe("rope", () => {
   // ceiling slab y 180..199 over x 100..700 above the flat ground
   const ceiling = (x: number, y: number): number =>
@@ -673,5 +880,545 @@ describe("rope", () => {
     runUntil(() => findGear(TGearType.gtGrenade) !== null, 10)
     expect(vars.CurAmmoGear).toBe(rope) // still on the rope
     expect(findGear(TGearType.gtRope)).toBe(rope)
+  })
+})
+
+describe("laser sight / vampirism / invulnerable", () => {
+  it("laser sight and vampirism flags last until the turn ends", () => {
+    setupGame("utils1")
+    waitTurn()
+    fire(TAmmoType.amLaserSight, 1024, 1)
+    run(1)
+    expect(vars.cLaserSighting).toBe(true)
+    const before = vars.CurrentHedgehog
+    runUntil(() => vars.CurrentHedgehog !== before)
+    expect(vars.cLaserSighting).toBe(false)
+    waitTurn()
+    fire(TAmmoType.amVampiric, 1024, 1)
+    run(1)
+    expect(vars.cVampiric).toBe(true)
+  })
+
+  it("invulnerable hog takes no damage", () => {
+    setupGame("invuln")
+    waitTurn()
+    const hh = curGear().Hedgehog as THedgehog
+    fire(TAmmoType.amInvulnerable, 1024, 1)
+    run(1)
+    expect(hh.Effects[THogEffect.heInvulnerable]).toBe(1)
+  })
+})
+
+describe("resurrector", () => {
+  it("drains the caster's health into a nearby grave and revives the hog", () => {
+    setupGame("resurrector")
+    waitTurn()
+    const g = curGear()
+    const e = enemyAt(30)
+    const eh = e.Hedgehog as THedgehog
+    const grave = AddGear(hwRound(e.X), hwRound(e.Y), TGearType.gtGrave, 0, _0, _0, 0)
+    grave.Hedgehog = eh
+    grave.Pos = e.uid
+    eh.Gear = null
+    DeleteGear(e)
+    const hp = g.Health
+    fire(TAmmoType.amResurrector, 1024, 1)
+    run(1)
+    const res = findGear(TGearType.gtResurrector)
+    expect(res).not.toBeNull()
+    runUntil(() => eh.Gear !== null, 20_000)
+    expect((eh.Gear as TGear | null)?.Health).toBeGreaterThan(0)
+    expect(g.Health).toBeLessThan(hp)
+    expect(eh.Effects[THogEffect.heResurrected]).toBe(1)
+  })
+})
+
+// hitscan-by-land weapons (CheckGearsCollision) need the moved enemy's collision pixels re-stamped
+function enemyAtCI(dist: number): TGear {
+  const own = curGear().Hedgehog?.Team
+  const old = vars.TeamsArray.find((t) => t !== own)?.Hedgehogs[0]?.Gear as TGear
+  DeleteCI(old)
+  const e = enemyAt(dist)
+  AddCI(e)
+  return e
+}
+
+describe("whip", () => {
+  it("cracks right away, shoves the enemy in front for 30 and idles out", () => {
+    setupGame("whip")
+    waitTurn()
+    const e = enemyAt(20)
+    fire(TAmmoType.amWhip, 1024, 1)
+    run(1)
+    const w = findGear(TGearType.gtWhip)
+    expect(w).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(w)
+    runUntil(() => e.Damage > 0, 100)
+    expect(e.Damage).toBe(30)
+    expect(hwSign(e.dX)).toBe(1)
+    runUntil(() => findGear(TGearType.gtWhip) === null, 1000)
+    expect(vars.CurAmmoGear).toBeNull()
+  })
+})
+
+describe("hammer", () => {
+  it("hits for a share of the enemy's health and drives it into the ground", () => {
+    setupGame("hammer")
+    waitTurn()
+    const e = enemyAtCI(12)
+    const y0 = hwRound(e.Y)
+    fire(TAmmoType.amHammer, 1024, 1)
+    run(1)
+    expect(findGear(TGearType.gtHammer)).not.toBeNull()
+    runUntil(() => findGear(TGearType.gtHammerHit) !== null, 100)
+    expect(e.Damage).toBeGreaterThan(0)
+    runUntil(() => hwRound(e.Y) > y0, 500)
+    expect(hwRound(e.Y)).toBeGreaterThan(y0)
+    runUntil(() => findGear(TGearType.gtHammer) === null, 1000)
+    expect(vars.CurAmmoGear).toBeNull()
+  })
+})
+
+describe("seduction", () => {
+  it("pulls the enemy in and flings it up after the wear-off", () => {
+    setupGame("seduction")
+    waitTurn()
+    const e = enemyAt(80)
+    fire(TAmmoType.amSeduction, 1024, 1)
+    run(1)
+    expect(findGear(TGearType.gtSeduction)).not.toBeNull()
+    let flung = false
+    runUntil(() => {
+      flung ||= e.dY.isNegative && hwFloat2Float(e.dX) < 0
+      return findGear(TGearType.gtSeduction) === null
+    }, 6000)
+    expect(flung).toBe(true)
+    expect(vars.CurAmmoGear).toBeNull()
+  })
+})
+
+describe("knife", () => {
+  it("flies, sticks into the enemy side and hurts by speed", () => {
+    setupGame("knife")
+    waitTurn()
+    const e = enemyAtCI(80)
+    fire(TAmmoType.amKnife, 1024 - 20, 80)
+    run(1)
+    const k = findGear(TGearType.gtKnife)
+    expect(k).not.toBeNull()
+    expect(k?.Radius).toBe(4)
+    runUntil(() => e.Damage > 0 || findGear(TGearType.gtKnife) === null || k?.Timer === 500, 3000)
+    expect(e.Damage).toBeGreaterThan(0)
+  })
+})
+
+describe("pick hammer", () => {
+  it("digs down under the hog and stops when the timer ends", () => {
+    setupGame("pickhammer")
+    waitTurn()
+    const hog = curGear()
+    hog.X = int2hwFloat(300)
+    hog.Y = int2hwFloat(GROUND - cHHRadius)
+    const y0 = hwRound(hog.Y)
+    const before = landCount(290, GROUND, 20, 60)
+    fire(TAmmoType.amPickHammer, 1024, 1)
+    run(1)
+    const p = findGear(TGearType.gtPickHammer)
+    expect(p).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(p)
+    run(600)
+    expect(landCount(290, GROUND, 20, 60)).toBeLessThan(before)
+    expect(hwRound(hog.Y)).toBeGreaterThan(y0)
+    runUntil(() => findGear(TGearType.gtPickHammer) === null, 6000)
+    expect(vars.CurAmmoGear).toBeNull()
+  })
+})
+
+describe("blow torch", () => {
+  it("burns a tunnel into a wall and the hog follows", () => {
+    setupGame("blowtorch", 45, (x, y) =>
+      y >= GROUND || (x >= 312 && x < 420 && y >= GROUND - 60) ? lfBasic : 0,
+    )
+    waitTurn()
+    const hog = curGear()
+    hog.X = int2hwFloat(300)
+    hog.Y = int2hwFloat(GROUND - cHHRadius)
+    hog.dX = _1
+    const before = landCount(312, GROUND - 40, 80, 30)
+    fire(TAmmoType.amBlowTorch, 1024, 1)
+    run(1)
+    const t = findGear(TGearType.gtBlowTorch)
+    expect(t).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(t)
+    expect(hog.State & gstNotKickable).not.toBe(0)
+    run(1500)
+    expect(landCount(312, GROUND - 40, 80, 30)).toBeLessThan(before)
+    expect(hwRound(hog.X)).toBeGreaterThan(300)
+    runUntil(() => findGear(TGearType.gtBlowTorch) === null, 8000)
+    expect(vars.CurAmmoGear).toBeNull()
+    expect(hog.State & gstNotKickable).toBe(0)
+  })
+})
+
+describe("drill rocket", () => {
+  it("flies, bores into the ground and explodes where it comes out", () => {
+    setupGame("drill")
+    waitTurn()
+    const hog = curGear()
+    hog.X = int2hwFloat(300)
+    hog.Y = int2hwFloat(GROUND - cHHRadius)
+    hog.dX = _1
+    fire(TAmmoType.amDrill, 1200, 30)
+    run(1)
+    const d = findGear(TGearType.gtDrill)
+    expect(d).not.toBeNull()
+    expect(vars.FollowGear).toBe(d)
+    runUntil(() => d?.Pos === 1, 3000)
+    expect(d?.Pos).toBe(1)
+    const before = landCount(0, GROUND, 1500, 100)
+    run(200)
+    expect(landCount(0, GROUND, 1500, 100)).toBeLessThan(before)
+    runUntil(() => findGear(TGearType.gtDrill) === null, 20_000)
+    expect(findGear(TGearType.gtDrill)).toBeNull()
+  })
+})
+
+describe("drill strike", () => {
+  it("plane drops 6 drill rockets that explode after their timer", () => {
+    setupGame("drillstrike")
+    waitTurn()
+    const tx = 1000
+    putTarget(TAmmoType.amDrillStrike, tx, GROUND - 50)
+    runUntil(() => findGear(TGearType.gtAirAttack) !== null)
+    const seen = new Set<TGear>()
+    let flagged = 0
+    runUntil(() => {
+      let n = 0
+      for (let g = vars.GearsList; g; g = g.NextGear) {
+        if (g.Kind === TGearType.gtDrill) {
+          if (!seen.has(g) && (g.State & gsttmpFlag) !== 0) flagged++
+          seen.add(g)
+          n++
+        }
+      }
+      return seen.size === 6 && n === 0
+    }, 40_000)
+    expect(seen.size).toBe(6)
+    expect(flagged).toBe(6)
+  })
+})
+
+describe("sticky mine", () => {
+  it("is thrown, sticks to the ground, arms after the turn and blows up a close enemy", () => {
+    setupGame("smine")
+    waitTurn()
+    fire(TAmmoType.amSMine, 1024, 20)
+    run(1)
+    const m = findGear(TGearType.gtSMine) as TGear
+    expect(m).not.toBeNull()
+    expect(vars.FollowGear).toBe(m)
+    runUntil(() => (m.State & gstMoving) === 0, 5000)
+    expect(isZero(m.dX) && isZero(m.dY)).toBe(true)
+    const e = enemyAt(60)
+    e.X = m.X
+    e.Y = m.Y
+    e.Active = true
+    expect(m.State & gsttmpFlag).toBe(0)
+    vars.TurnTimeLeft = 0
+    runUntil(() => e.Damage > 0, 8000)
+    expect(e.Damage).toBeGreaterThan(0)
+    expect(findGear(TGearType.gtSMine)).toBeNull()
+  })
+})
+
+describe("air mine", () => {
+  it("floats after launch, arms after the turn and hunts the nearest hog once the next turn is 5 s old", () => {
+    setupGame("airmine")
+    waitTurn()
+    fire(TAmmoType.amAirMine, 1024, 1)
+    run(1)
+    const m = findGear(TGearType.gtAirMine) as TGear
+    expect(m).not.toBeNull()
+    expect(vars.FollowGear).toBe(m)
+    expect(m.State & gsttmpFlag).toBe(0)
+    vars.TurnTimeLeft = 0
+    run(2)
+    expect(m.State & gsttmpFlag).not.toBe(0)
+    const first = vars.CurrentHedgehog
+    waitTurn()
+    expect(vars.CurrentHedgehog).not.toBe(first)
+    // park the mine 60 px above the new current hog: it picks it (or a neighbour) and explodes
+    const hog = curGear()
+    m.X = hog.X
+    m.Y = int2hwFloat(hwRound(hog.Y) - 60)
+    m.dX = _0
+    m.dY = _0
+    const hogs = vars.TeamsArray.flatMap((t) => t.Hedgehogs).filter((h) => h.Gear !== null)
+    runUntil(() => findGear(TGearType.gtAirMine) === null, 60_000)
+    runUntil(() => hogs.some((h) => (h.Gear as TGear).Health < 100), 20_000)
+  })
+})
+
+describe("piano", () => {
+  it("drops on the target, hides the hog, hurts the enemy below and finally drowns the caster", () => {
+    setupGame("piano")
+    waitTurn()
+    const hog = curGear()
+    const hh = vars.CurrentHedgehog as THedgehog
+    const e = enemyAt(300)
+    putTarget(TAmmoType.amPiano, hwRound(e.X), GROUND - 100)
+    run(2)
+    const p = findGear(TGearType.gtPiano) as TGear
+    expect(p).not.toBeNull()
+    expect(hwRound(p.X)).toBe(hwRound(e.X))
+    expect(hh.Unplaced).toBe(true)
+    expect(hwRound(hog.X)).toBe(0)
+    runUntil(() => p.Pos >= 1, 5000)
+    expect(e.Damage).toBeGreaterThan(0)
+    // five impacts later it falls through the land into the water and takes the caster along
+    runUntil(() => findGear(TGearType.gtPiano) === null || vars.TurnTimeLeft === 0, 30_000)
+    expect(hh.stats.Sacrificed).toBe(true)
+    expect(hh.Unplaced).toBe(false)
+    expect(vars.TurnTimeLeft).toBe(0)
+  })
+})
+
+describe("land gun", () => {
+  it("spits land flakes that stick to the ground, burns fuel and stops on the next attack", () => {
+    setupGame("landgun")
+    waitTurn()
+    const hh = vars.CurrentHedgehog as THedgehog
+    SetAmmo(hh, TAmmoType.amLandGun, 9)
+    enemyAt(400)
+    const before = landCount(290, 300, 120, GROUND - 300)
+    fire(TAmmoType.amLandGun, 1700, 1)
+    run(2)
+    const gun = findGear(TGearType.gtLandGun) as TGear
+    expect(gun).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(gun)
+    run(600)
+    expect(gun.Health).toBeLessThan(1000)
+    expect(
+      findGear(TGearType.gtFlake) !== null || landCount(290, 300, 120, GROUND - 300) > before,
+    ).toBe(true)
+    run(600)
+    expect(landCount(290, 300, 120, GROUND - 300)).toBeGreaterThan(before)
+    // a second attack key press ends it
+    curGear().Message |= gmAttack
+    runUntil(() => vars.CurAmmoGear === null, 100)
+    expect(findGear(TGearType.gtLandGun)).toBeNull()
+  })
+
+  it("does not paint a landing flake while a rope is the current ammo gear", () => {
+    setupGame("landgun")
+    waitTurn()
+    const count = (): number => landCount(380, GROUND - 30, 40, 30)
+    // steps the flake directly: a fake rope CurAmmoGear would break the hog's step
+    const drop = (): void => {
+      const flake = AddGear(400, GROUND - 15, TGearType.gtFlake, gsttmpFlag, _0, _0, 0)
+      flake.Pos = 30
+      for (let i = 0; i < 500 && findGear(TGearType.gtFlake) !== null; i++) flake.doStep?.(flake)
+    }
+    const before = count()
+    vars.CurAmmoGear = { Kind: TGearType.gtRope } as TGear
+    drop()
+    expect(count()).toBe(before)
+    vars.CurAmmoGear = null
+    drop()
+    expect(count()).toBeGreaterThan(before)
+  })
+})
+
+describe("rubber", () => {
+  it("places a bouncy band into the land at the target (lfBouncy flag, utility: the turn goes on)", () => {
+    setupGame("rubber")
+    waitTurn()
+    const hog = curGear()
+    SetAmmo(vars.CurrentHedgehog as THedgehog, TAmmoType.amRubber, 9)
+    hog.X = int2hwFloat(300)
+    hog.Y = int2hwFloat(GROUND - cHHRadius)
+    const before = vars.CurrentHedgehog
+    putTarget(TAmmoType.amRubber, 500, GROUND - 100)
+    run(3)
+    expect(findGear(TGearType.gtGirder)).toBeNull()
+    expect(vars.CurrentHedgehog).toBe(before)
+    let bouncy = 0
+    const { Land, LAND_WIDTH } = landState
+    for (let y = GROUND - 200; y < GROUND; y++)
+      for (let x = 400; x < 600; x++)
+        if (((Land[y * LAND_WIDTH + x] as number) & lfBouncy) !== 0) bouncy++
+    expect(bouncy).toBeGreaterThan(100)
+  })
+})
+
+describe("bee", () => {
+  it("flies towards the target point, homes in and explodes on the enemy", () => {
+    setupGame("bee")
+    waitTurn()
+    const e = enemyAt(120)
+    putTarget(TAmmoType.amBee, hwRound(e.X), hwRound(e.Y))
+    fire(TAmmoType.amBee, 1024 - 300, 40)
+    run(1)
+    const b = findGear(TGearType.gtBee) as TGear
+    expect(b).not.toBeNull()
+    expect(vars.FollowGear).toBe(b)
+    expect(b.Target.X).toBe(hwRound(e.X))
+    runUntil(() => b.Timer === 5000, 2000)
+    expect(b.doStep).not.toBeNull()
+    // park the bee near the target: homing steers it onto the enemy
+    b.X = int2hwFloat(hwRound(e.X) - 60)
+    b.Y = int2hwFloat(hwRound(e.Y) - 40)
+    runUntil(() => findGear(TGearType.gtBee) === null, 5100)
+    expect(e.Damage).toBeGreaterThan(0)
+    expect(findGear(TGearType.gtBee)).toBeNull()
+  })
+})
+
+describe("kamikaze", () => {
+  it("runs up, flies through an enemy and blows the hog up", () => {
+    setupGame("kamikaze")
+    waitTurn()
+    const e = enemyAt(80)
+    const hh = vars.CurrentHedgehog as THedgehog
+    fire(TAmmoType.amKamikaze, 1024, 1)
+    run(1)
+    const k = findGear(TGearType.gtKamikaze) as TGear
+    expect(k).not.toBeNull()
+    runUntil(() => k.Pos === 1, 700) // run-up pose ends after 550 ticks
+    runUntil(() => e.Damage > 0, 2000)
+    runUntil(() => findGear(TGearType.gtKamikaze) === null, 3000)
+    expect(hh.stats.Sacrificed).toBe(true)
+  })
+})
+
+describe("rc plane", () => {
+  it("flies, steers, drops a bomb and crashes into the land", () => {
+    setupGame("rcplane")
+    waitTurn()
+    const hh = vars.CurrentHedgehog as THedgehog
+    fire(TAmmoType.amRCPlane, 1024 - 100, 1)
+    run(1)
+    const p = findGear(TGearType.gtRCPlane) as TGear
+    expect(p).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(p)
+    const a0 = p.Angle
+    ParseCommand("+right")
+    run(20)
+    ParseCommand("-right")
+    expect(p.Angle - a0).toBeGreaterThanOrEqual(54) // message arrives one tick late
+    ParseCommand("+attack")
+    run(2)
+    ParseCommand("-attack")
+    run(1)
+    expect(p.Health).toBe(2)
+    expect(findGear(TGearType.gtAirBomb)).not.toBeNull()
+    runUntil(() => findGear(TGearType.gtRCPlane) === null, 20_000)
+    expect(vars.CurAmmoGear).toBeNull()
+    expect(hh.Gear).not.toBeNull()
+  })
+})
+
+describe("jetpack", () => {
+  it("lifts the hog while up is held, burns fuel and ends on attack", () => {
+    setupGame("jetpack")
+    waitTurn()
+    const hh = vars.CurrentHedgehog as THedgehog
+    const hog = hh.Gear as TGear
+    fire(TAmmoType.amJetpack, 1024, 1)
+    run(1)
+    const jp = findGear(TGearType.gtJetpack) as TGear
+    expect(jp).not.toBeNull()
+    const y0 = hwFloat2Float(hog.Y)
+    ParseCommand("+up")
+    run(60)
+    ParseCommand("-up")
+    expect(hwFloat2Float(hog.Y)).toBeLessThan(y0 - 5)
+    expect(jp.Health).toBeLessThan(2000)
+    expect(jp.Health).toBeGreaterThan(0)
+    ParseCommand("+attack")
+    run(3)
+    ParseCommand("-attack")
+    run(2)
+    expect(findGear(TGearType.gtJetpack)).toBeNull()
+  })
+})
+
+describe("birdy", () => {
+  it("arrives, carries the hog, lays an egg that poisons and leaves on attack", () => {
+    setupGame("birdy")
+    waitTurn()
+    const hog = (vars.CurrentHedgehog as THedgehog).Gear as TGear
+    fire(TAmmoType.amBirdy, 1024, 1)
+    run(1)
+    const b = findGear(TGearType.gtBirdy) as TGear
+    expect(b).not.toBeNull()
+    runUntil(() => b.doStep?.name === "doStepBirdyFly", 6000)
+    ParseCommand("+up")
+    run(30)
+    ParseCommand("-up")
+    expect(b.Health).toBeLessThan(2000)
+    expect(hog.dY.isNegative || hog.Y.Round < 400).toBe(true)
+    ParseCommand("+attack")
+    run(2)
+    ParseCommand("-attack")
+    run(1)
+    expect(b.FlightTime).toBe(1)
+    expect(findGear(TGearType.gtEgg)).not.toBeNull()
+    runUntil(() => findGear(TGearType.gtEgg) === null, 5000)
+    ParseCommand("+attack")
+    run(3)
+    ParseCommand("-attack")
+    ParseCommand("+attack")
+    run(3)
+    ParseCommand("-attack")
+    runUntil(() => findGear(TGearType.gtBirdy) === null, 6000)
+    expect(vars.CurAmmoGear).toBeNull()
+  })
+})
+
+describe("cake", () => {
+  it("walks along the land, detonates on attack and hurts the enemy", () => {
+    setupGame("cake")
+    waitTurn()
+    const e = enemyAt(60)
+    fire(TAmmoType.amCake, 1024, 1)
+    run(1)
+    const c = findGear(TGearType.gtCake) as TGear
+    expect(c).not.toBeNull()
+    expect(vars.CurAmmoGear).toBe(c)
+    runUntil(() => c.Pos === 6, 2000) // getting-up animation: 6 x 100 ticks
+    const x0 = hwRound(c.X)
+    runUntil(() => hwRound(c.X) >= hwRound(e.X) - 5, 3000)
+    expect(hwRound(c.X)).toBeGreaterThan(x0)
+    ParseCommand("+attack")
+    run(20)
+    ParseCommand("-attack")
+    runUntil(() => findGear(TGearType.gtCake) === null, 4000)
+    expect(e.Damage).toBeGreaterThan(0)
+  })
+})
+
+describe("tardis", () => {
+  it("hides the hog, ends the turn and brings it back later", () => {
+    setupGame("tardis")
+    waitTurn()
+    const hh = vars.CurrentHedgehog as THedgehog
+    const hog = hh.Gear as TGear
+    fire(TAmmoType.amTardis, 1024, 1)
+    run(1)
+    const t = findGear(TGearType.gtTardis) as TGear
+    expect(t).not.toBeNull()
+    runUntil(() => hh.Gear === null, 15_000)
+    expect(hh.GearHidden).toBe(hog)
+    expect(findGear(TGearType.gtHedgehog)).not.toBe(null)
+    runUntil(() => t.Pos === 4, 15_000)
+    runUntil(() => vars.CurrentHedgehog !== hh && vars.CurrentHedgehog?.Gear != null, 20_000)
+    t.Timer = 0 // time is up: warp back
+    runUntil(() => hh.Gear === hog, 15_000)
+    expect(hh.GearHidden).toBeNull()
+    let inList = false
+    for (let g = vars.GearsList; g !== null; g = g.NextGear) inList ||= g === hog
+    expect(inList).toBe(true)
+    runUntil(() => findGear(TGearType.gtTardis) === null, 15_000)
   })
 })

@@ -10,6 +10,9 @@ export const placementSprites = [
   TSprite.sprAmRubber,
   TSprite.sprHHTelepMask,
   TSprite.sprTargetBee,
+  TSprite.sprSnow,
+  TSprite.sprIceTexture,
+  TSprite.sprFrozenAirMine,
 ]
 
 export function loadPlacementSprites(): void {

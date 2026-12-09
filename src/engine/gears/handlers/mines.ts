@@ -1,6 +1,11 @@
 // Port of uGearsHandlersMess.pas: doStepMine, doStepCase (mines, cases, barrels, targets).
 import { FreeActionsList } from "../../ai/ai.ts"
-import { AddCI, DeleteCI, TestCollisionYwithGear } from "../../collisions.ts"
+import {
+  AddCI,
+  DeleteCI,
+  TestCollisionXwithGear,
+  TestCollisionYwithGear,
+} from "../../collisions.ts"
 import {
   cBarrelHealth,
   EXPLAutoSound,
@@ -16,6 +21,7 @@ import {
   gstMoving,
   gsttmpFlag,
   gstWait,
+  lfBouncy,
 } from "../../consts.ts"
 import { PlaySound, visualRandom } from "../../events.ts"
 import {
@@ -207,6 +213,28 @@ function caseFall(Gear: TGear): void {
   if ((Gear.State & gstDrowning) !== 0) Gear.RenderHealth = false
 }
 
+// uGearsHandlersMess.pas:2627. Pascal's dangling else: the DeleteGear branch belongs to `if Timer > 0`
+export function doStepTarget(Gear: TGear): void {
+  if (Gear.Timer === 0 && Gear.Tag === 0) {
+    PlaySound(TSound.sndWarp)
+    // workaround: save spawn Y for doStepCase
+    Gear.Angle = hwRound(Gear.Y)
+  }
+  if (Gear.Tag === 0 && Gear.Timer < 1000) {
+    Gear.Timer++
+  } else if (Gear.Tag === 1) {
+    Gear.Tag = 2
+  } else if (Gear.Tag === 2) {
+    if (Gear.Timer > 0) {
+      Gear.Timer--
+    } else {
+      DeleteGear(Gear)
+      return
+    }
+  }
+  doStepCase(Gear)
+}
+
 // uGearsHandlersMess.pas:2434 destroy condition
 function caseShouldDestroy(Gear: TGear): boolean {
   return Gear.Kind === TGearType.gtExplosives ? Gear.Health <= 0 : Gear.Damage > 0
@@ -314,4 +342,60 @@ export function doStepCase(Gear: TGear): void {
   if (!isZero(Gear.dY) || TestCollisionYwithGear(Gear, 1) === 0) caseFall(Gear)
   if (isZero(Gear.dY)) AddCI(Gear)
   else DeleteCI(Gear)
+}
+
+// uGearsHandlersMess.pas:2287 sticky mine: stick to whatever it touches (unless it bounces)
+function sMineStick(Gear: TGear): void {
+  let land = TestCollisionXwithGear(Gear, 2)
+  if (land === 0) land = TestCollisionYwithGear(Gear, -2)
+  if (land === 0) land = TestCollisionXwithGear(Gear, -2)
+  if (land === 0) land = TestCollisionYwithGear(Gear, 2)
+  if (land !== 0 && ((land & lfBouncy) === 0 || (Gear.State & gstMoving) === 0)) {
+    if ((Gear.State & gstMoving) !== 0 || !isZero(Gear.dX) || !isZero(Gear.dY)) {
+      PlaySound(TSound.sndRopeAttach)
+      Gear.dX = _0
+      Gear.dY = _0
+      Gear.State &= ~gstMoving
+      AddCI(Gear)
+    }
+  } else {
+    Gear.State |= gstMoving
+    DeleteCI(Gear)
+    doStepFallingGear(Gear)
+    vars.AllInactive = false
+    CalcRotationDirAngle(Gear)
+  }
+}
+
+// uGearsHandlersMess.pas:2287 armed sticky mine, returns true when the gear was deleted
+function sMineArmed(Gear: TGear): boolean {
+  if ((Gear.State & gstAttacking) === 0 && (Gear.State & gstFrozen) === 0) {
+    if ((vars.GameTicks & 0x1f) === 0 && CheckGearNear(Gear, TGearType.gtHedgehog, 46, 32) !== null)
+      Gear.State |= gstAttacking
+  } else if ((Gear.State & gstFrozen) === 0) {
+    vars.AllInactive = false
+    if (Gear.Timer === 0) {
+      doMakeExplosion(hwRound(Gear.X), hwRound(Gear.Y), Gear.Boom, Gear.Hedgehog, EXPLAutoSound)
+      DeleteGear(Gear)
+      return true
+    }
+    if ((Gear.Timer & 0xff) === 0) PlaySound(TSound.sndMineTick)
+    Gear.Timer--
+  }
+  return false
+}
+
+// uGearsHandlersMess.pas:2287
+export function doStepSMine(Gear: TGear): void {
+  sMineStick(Gear)
+  Gear.RenderTimer = (Gear.State & (gstFrozen | gstAttacking | gstDrowning)) === 0
+  if ((Gear.State & gsttmpFlag) !== 0 && Gear.Health !== 0) {
+    sMineArmed(Gear)
+  } else if (
+    ((landState.GameFlags & gfInfAttack) === 0 &&
+      (vars.TurnTimeLeft === 0 || Gear.Hedgehog?.Gear == null)) ||
+    ((landState.GameFlags & gfInfAttack) !== 0 && vars.GameTicks > Gear.FlightTime)
+  ) {
+    Gear.State |= gsttmpFlag
+  }
 }

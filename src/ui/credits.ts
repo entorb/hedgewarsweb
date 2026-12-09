@@ -21,9 +21,9 @@ export function showCredits(onBack: () => void): void {
       el(
         "p",
         {},
-        "Hedgewars Web is an unofficial port of ",
+        "Hedgewars Web is an unofficial web port, not made by the original Hedgewars team. It is based on their great work at ",
         el("a", { href: "https://hedgewars.org", target: "_blank", rel: "noopener" }, "Hedgewars"),
-        ", made by the Hedgewars team and contributors below. GPLv2, graphics and sounds under their own licenses.",
+        ". Original authors and contributors are listed below. GPLv2, graphics and sounds under their own licenses.",
       ),
       creditList(),
       button("Back", onBack),

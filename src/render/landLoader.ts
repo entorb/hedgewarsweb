@@ -74,13 +74,16 @@ async function mustPng(url: string): Promise<TRgbaImage> {
   return img
 }
 
-// sprite images the engine reads for placement checks (girder, rubber, teleport mask, spawn flower)
+// sprite images the engine reads (girder, rubber, teleport mask, spawn flower, land gun snow)
 async function loadPlacementSprites(themeName: string): Promise<void> {
   for (const spr of [
     TSprite.sprAmGirder,
     TSprite.sprAmRubber,
     TSprite.sprHHTelepMask,
     TSprite.sprTargetBee,
+    TSprite.sprSnow,
+    TSprite.sprIceTexture,
+    TSprite.sprFrozenAirMine,
   ]) {
     const d = SpritesData[spr] as (typeof SpritesData)[number]
     const themed =

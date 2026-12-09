@@ -9,7 +9,7 @@ import {
   gstSubmersible,
   gsttmpFlag,
 } from "../../consts.ts"
-import { PlaySound, visualRandom } from "../../events.ts"
+import { LoopSound, PlaySound, StopSoundChan, visualRandom } from "../../events.ts"
 import {
   hwAdd,
   hwDiv,
@@ -99,7 +99,6 @@ function airAttackGone(Gear: TGear): boolean {
 }
 
 // uGearsHandlersMess.pas:3172 splash when the plane enters/leaves water
-// shortcut: plane engine loop sounds (LoopSound/StopSoundChan) not ported, add with the sound layer
 function airAttackWater(Gear: TGear): void {
   const uw = Gear.Karma !== 0
   const nuw = CheckCoordInWater(hwRound(Gear.X) + Gear.Radius * Gear.Tag, hwRound(Gear.Y))
@@ -108,7 +107,30 @@ function airAttackWater(Gear: TGear): void {
   Gear.dX = hwMulI(cAirPlaneSpeed, Gear.Tag)
   AddSplashForGear(Gear, false)
   Gear.dX = tmp
+  StopSoundChan(Gear.SoundChannel)
+  if (nuw) {
+    // underwater engine: silenced right away (fade-out of a fresh loop, like Pascal)
+    StopSoundChan(LoopSound(TSound.sndPlaneWater), 4000)
+    Gear.SoundChannel = -1
+  } else {
+    Gear.SoundChannel = LoopSound(TSound.sndPlane)
+  }
   Gear.Karma = nuw ? 1 : 0
+}
+
+function airAttackEngine(Gear: TGear): void {
+  const edge = landState.WorldEdge
+  const water = edge === TWorldEdge.weSea
+  const fade = edge === TWorldEdge.weWrap ? 500 : 4000
+  Gear.SoundChannel = LoopSound(water ? TSound.sndPlaneWater : TSound.sndPlane, fade)
+  Gear.Karma = water ? 1 : 0
+}
+
+function airAttackFade(Gear: TGear): void {
+  if (Gear.SoundChannel === -1 || landState.WorldEdge === TWorldEdge.weSea || Gear.FlightTime <= 20)
+    return
+  StopSoundChan(Gear.SoundChannel, 4000)
+  Gear.SoundChannel = -1
 }
 
 // uGearsHandlersMess.pas:3099
@@ -119,8 +141,12 @@ function doStepAirAttackWork(Gear: TGear): void {
   Gear.X = hwAdd(Gear.X, hwMulI(cAirPlaneSpeed, Gear.Tag))
   if (Gear.Health > 0 && Gear.Power >= Gear.WDTimer && passedTarget(Gear)) airAttackDrop(Gear)
   if (Gear.Health === 0) Gear.FlightTime++
+  airAttackFade(Gear)
   airAttackParticles(Gear)
   if (airAttackGone(Gear)) {
+    // fail-safe: instantly stop the sound if it was not faded out before
+    StopSoundChan(Gear.SoundChannel)
+    Gear.SoundChannel = -1
     if (wrap) AddVisualGear(hwRound(Gear.X), hwRound(Gear.Y), TVisualGearType.vgtBigExplosion)
     DeleteGear(Gear)
     return
@@ -169,7 +195,7 @@ export function doStepAirAttack(Gear: TGear): void {
     if (passedTarget(Gear)) Gear.WDTimer = 1
   }
   Gear.doStep = doStepAirAttackWork
-  Gear.Karma = s.WorldEdge === TWorldEdge.weSea ? 1 : 0
+  airAttackEngine(Gear)
 }
 
 // uGearsHandlersMess.pas:3274

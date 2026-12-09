@@ -4,7 +4,6 @@ import data from "virtual:hw-data"
 import { uniqueName } from "../data/rules.ts"
 import { createNamegen, newTeam, type Team } from "../data/teams.ts"
 import { button, el, input, select, show } from "./dom.ts"
-import { showTeamKeys } from "./settings.ts"
 import { saveTeams, state } from "./state.ts"
 
 const DATA = "data"
@@ -187,11 +186,6 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
         { class: "row" },
         button("Random names", randomize(namegen.randomHogNames)),
         button("Random team", randomize(namegen.randomEverything)),
-        team &&
-          button("Keys", () => {
-            editorGen++ // drop pending randomizations: they would redraw over the keys screen
-            showTeamKeys(team, redraw)
-          }),
         button("Back", back),
       ),
     ),

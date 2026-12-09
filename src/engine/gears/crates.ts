@@ -1,5 +1,6 @@
 // Crates: uGearsUtils.pas SpawnBoxOfSmth/GetAmmo/GetUtility/PlayBoxSpawnTaunt, uGearsHedgehog.pas
 // PickUp/AddPickup, uGearsHandlersMess.pas doStepAddAmmo (ammo type is rolled on pickup).
+
 import { AddAmmo, ammoName } from "../ammos.ts"
 import {
   AMMO_INFINITE,
@@ -19,6 +20,7 @@ import {
   posCasePoison,
   posCaseUtility,
 } from "../consts.ts"
+import { GetEventString, TEventId } from "../eventStrings.ts"
 import { emit, PlaySound, visualRandom } from "../events.ts"
 import { hwAbs, hwMul, hwRound, hwSub, int2hwFloat } from "../fixed.ts"
 import { _0, _90, _360 } from "../fixedConsts.ts"
@@ -80,13 +82,13 @@ const noCrate = (): boolean =>
   GetRandom(vars.cCaseFactor) !== 0
 
 // uGearsUtils.pas:1604 ammo/utility crate; content stays amNothing until pickup (doStepAddAmmo)
-function addContentCase(tot: number, pos: number, caption: string): TGear | null {
+function addContentCase(tot: number, pos: number, caption: TEventId): TGear | null {
   if (tot <= 0) return null
   const g = AddGear(0, 0, TGearType.gtCase, 0, _0, _0, 0)
   GetRandom(tot)
   g.Pos = pos
   g.AmmoType = TAmmoType.amNothing
-  emit({ type: "caption", text: caption })
+  emit({ type: "caption", text: GetEventString(caption) }) // after GetRandom(tot): synced RNG order
   return g
 }
 
@@ -114,10 +116,10 @@ export function SpawnBoxOfSmth(): TGear | null {
     g.Health = vars.cHealthCaseAmount
     g.Pos = posCaseHealth
     g.Radius = cCaseHealthRadius
-    emit({ type: "caption", text: "First aid kit!" })
+    emit({ type: "caption", text: GetEventString(TEventId.eidNewHealthPack) })
     vars.FollowGear = g
-  } else if (t < a + h) vars.FollowGear = addContentCase(aTot, posCaseAmmo, "Ammo crate!")
-  else vars.FollowGear = addContentCase(uTot, posCaseUtility, "Utility crate!")
+  } else if (t < a + h) vars.FollowGear = addContentCase(aTot, posCaseAmmo, TEventId.eidNewAmmoPack)
+  else vars.FollowGear = addContentCase(uTot, posCaseUtility, TEventId.eidNewUtilityPack)
   if (vars.FollowGear === null) return null
   vars.FollowGear = FindPlace(vars.FollowGear, true, 0, landState.LAND_WIDTH)
   if (vars.FollowGear === null) return null

@@ -25,6 +25,7 @@ import {
 import { hwEq, hwFloat2Float, hwRound } from "../fixed.ts"
 import { _1_5 } from "../fixedConsts.ts"
 import { TGear, type TTeam } from "../gears/gear.ts"
+import { CanUseTardis } from "../gears/handlers/tardis.ts"
 import { landState } from "../land/land.ts"
 import { TAmmoType, TGearType, THogEffect } from "../types.ts"
 import { vars } from "../variables.ts"
@@ -527,14 +528,30 @@ function nextHog(team: TTeam, it: number, cur: number): number {
   return i
 }
 
+// uAI.pas:481 tardis brings the hog to a random place: perfect for a clueless AI
+function canTardis(Me: TGear): boolean {
+  return (
+    ((landState.GameFlags & gfInfAttack) !== 0 || vars.CurrentHedgehog?.MultiShootAttacks === 0) &&
+    HHHasAmmoSafe(Me, TAmmoType.amTardis) > 0 &&
+    CanUseTardis(Me.Hedgehog?.Gear ?? null) &&
+    random(4) < 3
+  )
+}
+
 // uAI.pas:475 hog has no idea what to do: use tardis or skip
-// shortcut: no tardis (gtTardis has no handler yet), always skip; add it with the tardis gear
 function noIdea(Me: TGear): void {
   const B = aiState.BestActions
   B.Count = 0
   FillBonuses(false)
-  if (!aiMisc.bonuses.activity && (Me.AIHints & aihAmmosChanged) === 0)
-    AddAction(B, aia_Skip, 0, 250)
+  if (!aiMisc.bonuses.activity && (Me.AIHints & aihAmmosChanged) === 0) {
+    if (canTardis(Me)) {
+      AddAction(B, aia_Weapon, TAmmoType.amTardis, 80)
+      AddAction(B, aia_attack, aim_push, 10)
+      AddAction(B, aia_attack, aim_release, 10)
+    } else {
+      AddAction(B, aia_Skip, 0, 250)
+    }
+  }
   Me.AIHints &= ~aihAmmosChanged
 }
 

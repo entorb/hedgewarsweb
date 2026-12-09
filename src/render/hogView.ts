@@ -1,7 +1,8 @@
 // Hedgehog poses, weapon hands and hats (uGearsRender.pas DrawHH, uStore.pas LoadHedgehogHat). View only.
-// shortcut: hat fade (HatVisibility), chef hat (knife), frozen/poisoned/teleport/death poses, laser sight,
+// shortcut: frozen/poisoned/teleport/death poses, laser sight,
 // pickhammer/blowtorch/jetpack/etc. poses (those weapons are not ported yet), "Reserved/" hats.
 import type { GameObjects, Scene } from "phaser"
+import { GetCurAmmoEntry } from "../engine/ammos.ts"
 import {
   cMaxAngle,
   gmLeft,
@@ -17,10 +18,12 @@ import {
 } from "../engine/consts.ts"
 import { hwFloat2Float, hwRound } from "../engine/fixed.ts"
 import type { TGear } from "../engine/gears/gear.ts"
-import { TAmmoType, TGearType, TSprite } from "../engine/types.ts"
+import { TAmmoType, TGearType, THogEffect, TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
+import { extraGearPose, ICE_FRAME, smokeAngle } from "./hogGearPoses.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 import { SpritesData } from "./sprites.ts"
+import { teamColor } from "./teamColor.ts"
 
 const HAT_DIR = "data/Graphics/Hats"
 // hats requested per scene: a failed load is not retried in this scene, a later scene retries it
@@ -62,6 +65,44 @@ const handSprites: Partial<Record<TAmmoType, TSprite>> = {
   [TAmmoType.amClusterBomb]: TSprite.sprHandCluster,
   [TAmmoType.amDynamite]: TSprite.sprHandDynamite,
   [TAmmoType.amMine]: TSprite.sprHandMine,
+  [TAmmoType.amKnife]: TSprite.sprHandKnife,
+  [TAmmoType.amSnowball]: TSprite.sprHandSnowball,
+  [TAmmoType.amMolotov]: TSprite.sprHandMolotov,
+  [TAmmoType.amBallgun]: TSprite.sprHandBallgun,
+  [TAmmoType.amDrill]: TSprite.sprHandDrill,
+  [TAmmoType.amWatermelon]: TSprite.sprHandMelon,
+  [TAmmoType.amHellishBomb]: TSprite.sprHandHellish,
+  [TAmmoType.amGasBomb]: TSprite.sprHandCheese,
+  [TAmmoType.amAirMine]: TSprite.sprHandAirMine,
+  [TAmmoType.amSMine]: TSprite.sprHandSMine,
+  [TAmmoType.amBlowTorch]: TSprite.sprHandBlowTorch,
+  [TAmmoType.amCake]: TSprite.sprHandCake,
+  [TAmmoType.amLandGun]: TSprite.sprHandLandGun,
+  [TAmmoType.amIceGun]: TSprite.sprIceGun,
+}
+// frame sheets (DrawSpriteRotatedF): sprite + animation frame from the render clock
+const animHandSprites: Partial<Record<TAmmoType, TSprite>> = {
+  [TAmmoType.amBee]: TSprite.sprHandBee,
+  [TAmmoType.amFlamethrower]: TSprite.sprHandFlamethrower,
+  [TAmmoType.amVampiric]: TSprite.sprHandVamp,
+  [TAmmoType.amSineGun]: TSprite.sprHandSineGun,
+  [TAmmoType.amSniperRifle]: TSprite.sprSniperRifle,
+  [TAmmoType.amPortalGun]: TSprite.sprPortalGun,
+}
+
+function animHandFrame(ammo: TAmmoType, g: TGear, now: number, sign: number): number {
+  switch (ammo) {
+    case TAmmoType.amSineGun:
+      return 73 + ((sign * Math.trunc(now / 73)) % 8)
+    case TAmmoType.amSniperRifle:
+      return 0
+    case TAmmoType.amPortalGun: {
+      const w = g.Hedgehog ? GetCurAmmoEntry(g.Hedgehog) : null
+      return w && (w.Timer & 2) === 0 ? 1 + w.Pos : 0
+    }
+    default:
+      return Math.trunc(now / 125) % 4
+  }
 }
 const airHands = new Set([
   TAmmoType.amAirAttack,
@@ -69,23 +110,40 @@ const airHands = new Set([
   TAmmoType.amNapalm,
   TAmmoType.amDrillStrike,
 ])
+// whole-hog sprites replacing the body (uGearsRender.pas:973-983)
+const wholeHog: Partial<Record<TAmmoType, [TSprite, number]>> = {
+  [TAmmoType.amWhip]: [TSprite.sprWhip, 0],
+  [TAmmoType.amHammer]: [TSprite.sprHammer, 1],
+}
 const batAmmo = new Set([TAmmoType.amBaseballBat])
+// whole-hog replacements drawn with DrawSpriteRotatedF in Pascal (frame 0); the air hand is not framed
+const framedHides = new Set([TSprite.sprTeleport, TSprite.sprWhip, TSprite.sprHammer])
 
 export const hogSprites = [
   ...Object.values(handSprites),
+  ...Object.values(animHandSprites),
+  TSprite.sprHandPlane,
+  TSprite.sprKamikaze,
+  TSprite.sprTeleport,
   TSprite.sprFirePunch,
+  TSprite.sprHandSeduction,
+  TSprite.sprWhip,
+  TSprite.sprHammer,
   TSprite.sprHandAirAttack,
   TSprite.sprHandBaseball,
   TSprite.sprHandConstruction,
   TSprite.sprShotgun,
   TSprite.sprDEagle,
+  TSprite.sprHandResurrector,
+  TSprite.sprBlowTorch,
+  TSprite.sprSmokeWhite,
 ]
 
 export const preloadHogSprites = (scene: Scene): void => {
   for (const s of hogSprites) queueSprite(scene, s, "")
 }
 
-interface Hand {
+export interface Hand {
   spr: TSprite
   frame: number
   x: number
@@ -100,7 +158,7 @@ interface Hand {
 
 type Hat = "anim" | "static" | null
 
-interface Pose {
+export interface Pose {
   row: number | null // HHTexture row (Hedgehog.png), null = sprHHIdle animation
   step: number
   dir: number
@@ -115,12 +173,14 @@ export interface HogLayers {
   hand: GameObjects.Sprite
   hat: GameObjects.Sprite
   tint: GameObjects.Sprite
+  smoke: GameObjects.Sprite
+  ice: GameObjects.Sprite
 }
 
 export function createHogLayers(scene: Scene): HogLayers {
   const mk = (depth: number): GameObjects.Sprite =>
     scene.add.sprite(0, 0, "__DEFAULT").setDepth(depth).setVisible(false)
-  return { hand: mk(4.9), hat: mk(5.5), tint: mk(5.6) }
+  return { hand: mk(4.9), hat: mk(5.5), tint: mk(5.6), smoke: mk(5.0), ice: mk(5.7) }
 }
 
 const idlePose = (sign: number): Pose => ({
@@ -154,6 +214,29 @@ function place(o: GameObjects.Sprite, h: Omit<Hand, "spr" | "frame">): void {
     .setFlipX(dir < 0)
 }
 
+// selected ammo whose sprite replaces the whole hog (hand sprite only, body row hidden)
+function wholeHogPose(ammo: TAmmoType, sx: number, sy: number, sign: number): Pose | null {
+  const hide = (spr: TSprite, dx: number, dy: number): Pose => ({
+    ...pose(-1, 0, sign),
+    hand: {
+      spr,
+      frame: 0,
+      x: sx + dx * sign,
+      y: sy + dy,
+      angle: 0,
+      dir: sign,
+      framed: framedHides.has(spr),
+    },
+  })
+  const wh = wholeHog[ammo]
+  if (wh) return hide(wh[0], wh[1], 0)
+  if (ammo === TAmmoType.amKamikaze) return pose(1, 5, sign, "static")
+  if (ammo === TAmmoType.amTeleport || ammo === TAmmoType.amPiano)
+    return hide(TSprite.sprTeleport, 0, 0)
+  if (airHands.has(ammo)) return hide(TSprite.sprHandAirAttack, 0, 3)
+  return null
+}
+
 // ammo selected, hog idle and aiming (uGearsRender.pas:861 and :955)
 function aimPose(g: TGear, sign: number, scene: Scene): Pose {
   const ammo = g.Hedgehog?.CurAmmoType ?? TAmmoType.amNothing
@@ -164,8 +247,22 @@ function aimPose(g: TGear, sign: number, scene: Scene): Pose {
   const aangle = (g.Angle * 180) / cMaxAngle - 90
   const p = pose(0, 4, sign, "static")
   const spr = handSprites[ammo]
-  if (spr !== undefined) p.hand = { spr, frame: 0, x: hx, y: hy, angle: aangle, dir: sign }
-  else if (ammo === TAmmoType.amFirePunch)
+  const animSpr = animHandSprites[ammo]
+  // knife: DrawSpriteRotatedF in Pascal (frame 0)
+  if (spr !== undefined)
+    p.hand = {
+      spr,
+      frame: 0,
+      x: hx,
+      y: hy,
+      angle: aangle,
+      dir: sign,
+      framed: spr === TSprite.sprHandKnife,
+    }
+  else if (animSpr !== undefined) {
+    const frame = animHandFrame(ammo, g, scene.time.now, sign)
+    p.hand = { spr: animSpr, frame, x: hx, y: hy, angle: aangle, dir: sign, framed: true }
+  } else if (ammo === TAmmoType.amFirePunch)
     p.hand = {
       spr: TSprite.sprFirePunch,
       frame: Math.trunc(scene.time.now / 50) % 16,
@@ -175,13 +272,10 @@ function aimPose(g: TGear, sign: number, scene: Scene): Pose {
       dir: sign,
       framed: true,
     }
-  else if (airHands.has(ammo))
-    return {
-      ...p,
-      row: -1, // hidden: the hand sprite is the whole hog
-      hat: null,
-      hand: { spr: TSprite.sprHandAirAttack, frame: 0, x: sx, y: sy + 3, angle: 0, dir: sign },
-    }
+  else if (ammo === TAmmoType.amSeduction) {
+    if ((g.State & gstMoving) === 0)
+      p.hand = { spr: TSprite.sprHandSeduction, frame: 0, x: hx, y: hy, angle: aangle, dir: sign }
+  } else if (wholeHogPose(ammo, sx, sy, sign)) return wholeHogPose(ammo, sx, sy, sign) as Pose
   else if (ammo === TAmmoType.amGirder || ammo === TAmmoType.amRubber) {
     if ((g.State & gstMoving) === 0)
       p.hand = {
@@ -215,6 +309,24 @@ function pivotedBat(g: TGear, sign: number, frame: number): Hand {
     above: true,
     framed: true,
   }
+}
+
+// uGearsRender.pas:362 crouch, then the kamikaze flight frames (hog body hidden)
+function kamikazePose(
+  cur: TGear,
+  c: { sx: number; sy: number; sign: number; aangle: number },
+): Pose {
+  if (cur.Pos === 0) return pose(1, 6, c.sign, "static")
+  const hand = {
+    spr: TSprite.sprKamikaze,
+    frame: cur.Pos - 1,
+    x: c.sx - 1,
+    y: c.sy + 3,
+    angle: c.aangle,
+    dir: c.sign,
+    framed: true,
+  }
+  return { ...pose(-1, 0, c.sign), hand }
 }
 
 // uGearsRender.pas:602 pose while the hog's ammo gear is active
@@ -255,14 +367,32 @@ function ammoGearPose(g: TGear, cur: TGear, sign: number): Pose | null {
       p.hand = pivotedBat(g, sign, cur.Tag)
       return p
     }
+    case TGearType.gtRCPlane: {
+      const p = pose(0, 4, sign, "static")
+      p.hand = { spr: TSprite.sprHandPlane, frame: 0, x: hx + 1, y: sy + 1, angle: 0, dir: sign }
+      return p
+    }
+    case TGearType.gtTeleport:
+      return { ...pose(-1, 0, sign), hat: null } // hidden: gtTeleport draws the vanish/appear frames
+    case TGearType.gtKamikaze:
+      return kamikazePose(cur, { sx, sy, sign, aangle })
     case TGearType.gtParachute:
       return { ...idlePose(cur.Tag), row: null, hat: "static" }
     default:
-      return null
+      return extraGearPose(cur, { g, sx, sy, sign, aangle })
   }
 }
 
 // uGearsRender.pas:421-1070 reduced to the ported weapons
+// uGearsRender.pas:46 thawing hog stands stiff, fully frozen one is an ice block
+const frozenPose = (frozen: number, sign: number): Pose | null => {
+  if (frozen >= 150_000) return pose(2, 4, sign)
+  return frozen > 0 ? pose(0, 0, sign, frozen < 256 ? "static" : null) : null
+}
+
+const restPose = (st: number, sign: number): Pose =>
+  (st & gstHHJumping) === 0 ? idlePose(sign) : pose(1, 1, sign, "static")
+
 export function choosePose(scene: Scene, g: TGear): Pose {
   const sign = g.dX.isNegative ? -1 : 1
   const st = g.State
@@ -270,12 +400,17 @@ export function choosePose(scene: Scene, g: TGear): Pose {
   if ((st & gstLoser) !== 0) return pose(2, 3, sign)
   if ((st & gstWinner) !== 0) return pose(2, 0, sign)
   const hh = g.Hedgehog
-  if (!((st & gstHHDriven) !== 0 && hh === vars.CurrentHedgehog)) {
-    if ((st & gstHHJumping) !== 0) return pose(1, 1, sign, "static")
-    return idlePose(sign)
-  }
+  const iced = frozenPose(hh?.Effects[THogEffect.heFrozen] ?? 0, sign)
+  if (iced) return iced
+  if (!((st & gstHHDriven) !== 0 && hh === vars.CurrentHedgehog)) return restPose(st, sign)
+  return drivenPose(scene, g, sign)
+}
+
+function drivenPose(scene: Scene, g: TGear, sign: number): Pose {
+  const st = g.State
+  const hh = g.Hedgehog
   const cur = vars.CurAmmoGear
-  if (cur) return ammoGearPose(g, cur, sign) ?? idlePose(sign)
+  if (cur && cur.Kind !== TGearType.gtTardis) return ammoGearPose(g, cur, sign) ?? idlePose(sign)
   if ((st & gstHHJumping) !== 0) return pose(1, 1, sign, "static")
   if ((g.Message & (gmLeft | gmRight)) !== 0 && !vars.isCursorVisible)
     return pose(0, (hh?.visStepPos ?? 0) >> 1, sign, "static")
@@ -299,24 +434,77 @@ function hatFrame(
   return [frame, bob, cols === 2 && rows === 1 ? 1 : 0]
 }
 
+// uGearsRender.pas:1083 HatVisibility grows/shrinks 0.2 per drawn frame and scales the hat texture
+// (view-side state: the engine hog is never mutated)
+const hatScale = new WeakMap<object, number>()
+
+function fadeHat(hog: object | null | undefined, visible: boolean): number {
+  if (!hog) return visible ? 1 : 0
+  const now = hatScale.get(hog) ?? 0
+  const next = visible ? Math.min(1, now + 0.2) : Math.max(0, now - 0.2)
+  hatScale.set(hog, next)
+  return next
+}
+
+// uGearsRender.pas:410 the knife turns the current hog's hat into the chef hat
+function hatName(g: TGear): string {
+  const hog = g.Hedgehog
+  if (hog?.CurAmmoType === TAmmoType.amKnife && hog === vars.CurrentHedgehog) return "Reserved/chef"
+  return hog?.Hat ?? "NoHat"
+}
+
 function showHat(scene: Scene, layers: HogLayers, g: TGear, p: Pose): void {
-  const key = p.hat ? hatTexture(scene, g.Hedgehog?.Hat ?? "NoHat") : null
+  const scale = fadeHat(g.Hedgehog, p.hat !== null)
+  if (p.row === -1) hatScale.set(g.Hedgehog ?? g, 0)
+  const key = scale > 0 && p.row !== -1 ? hatTexture(scene, hatName(g)) : null
   layers.hat.setVisible(key !== null)
   layers.tint.setVisible(false)
-  if (!(key && p.hat)) return
-  const [frame, bob, tinted] = hatFrame(scene, key, g, p.hat === "anim")
+  if (!key) return
+  const kind = p.hat ?? "static"
+  const [frame, bob, tinted] = hatFrame(scene, key, g, kind === "anim")
   const at = { x: hwRound(g.X) + 1, y: hwRound(g.Y) - 8 + bob, angle: p.hatAngle ?? 0, dir: p.dir }
   if (p.hatAngle !== undefined)
     Object.assign(at, { x: hwRound(g.X), y: hwRound(g.Y), offX: -1, offY: -6 })
   place(layers.hat, at)
-  layers.hat.setTexture(key, frame)
+  layers.hat.setTexture(key, frame).setScale(scale)
   if (tinted === 0) return
   // two-frame simple hat: second frame is tinted with the clan color
   place(layers.tint, at)
   layers.tint
     .setTexture(key, 1)
-    .setTint(g.Hedgehog?.Team.Clan?.Color ?? 0xff_ff_ff)
+    .setScale(scale)
+    .setTint(teamColor(g.Hedgehog?.Team))
     .setVisible(true)
+}
+
+// poisoned smoke ring and thawing ice (uGearsRender.pas:462, :1284)
+function showOverlays(scene: Scene, g: TGear, layers: HogLayers): void {
+  const eff = g.Hedgehog?.Effects
+  const sx = hwRound(g.X) + 1
+  const sy = hwRound(g.Y) - 3
+  const sign = g.dX.isNegative ? -1 : 1
+  const poisoned = (eff?.[THogEffect.hePoisoned] ?? 0) !== 0
+  layers.smoke.setVisible(poisoned)
+  if (poisoned) {
+    layers.smoke
+      .setTexture(spriteKey(TSprite.sprSmokeWhite), frameIndex(scene, TSprite.sprSmokeWhite, 2))
+      .setScale(1)
+      .setPosition(sx, sy)
+      .setAngle(smokeAngle(scene.time.now))
+      .setTint(0x00_ff_40)
+      .setAlpha(0.25)
+  }
+  const frozen = eff?.[THogEffect.heFrozen] ?? 0
+  const off = Math.min(32, frozen >> 3)
+  const iced = frozen > 0 && frozen < 150_000 && off > 0
+  layers.ice.setVisible(iced)
+  if (!iced) return
+  layers.ice
+    .setTexture("hhwalk", ICE_FRAME)
+    .setCrop(0, 32 - off, 32, off)
+    .setPosition(sx + 2 * sign, sy)
+    .setFlipX(sign < 0)
+    .setAlpha(Math.min(255, 127 + Math.trunc(frozen / 800)) / 255)
 }
 
 // applies the pose to the hog sprite, hand and hat of one hedgehog
@@ -351,6 +539,7 @@ export function drawHogLayers(
     layers.hand.setVisible(false)
   }
   showHat(scene, layers, g, p)
+  showOverlays(scene, g, layers)
 }
 
 // Pascal sprite frames run down the first column, Phaser numbers row-major
