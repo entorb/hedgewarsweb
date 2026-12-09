@@ -14,13 +14,17 @@ export interface TImageMap {
   cfg?: string
 }
 
+// Pascal Val: decimal or $hex, 0 on error
+const pascalVal = (v: string): number =>
+  (v.startsWith("$") ? Number.parseInt(v.slice(1), 16) : Number.parseInt(v, 10)) || 0
+
 // uLand.pas:629 second line of map.cfg is the hedgehog limit
 function LoadMapConfig(cfg: string | undefined): void {
   const s = landState
   if (cfg !== undefined) {
     const lines = cfg.split("\n")
     // Pascal reads a second line only if it is not at EOF after the first
-    if (lines.length > 1) s.MaxHedgehogs = Number.parseInt(lines[1] ?? "", 10) || 0
+    if (lines.length > 1) s.MaxHedgehogs = pascalVal((lines[1] ?? "").trim())
   }
   if (s.MaxHedgehogs === 0) s.MaxHedgehogs = 18
 }
@@ -44,6 +48,9 @@ export function LoadMask(map: TImageMap, LandBackTex: TRgbaImage | undefined): v
     ResizeLand(mask.width, mask.height)
     centerPlayArea(mask.width, mask.height)
   }
+  // Pascal writes out of bounds here; a mask larger than the land would wrap into other rows
+  if (mask.width > s.LAND_WIDTH || mask.height > s.LAND_HEIGHT)
+    throw new Error("LoadMask: mask.png larger than the map")
   s.disableLandBack = true
   const cpX = Math.trunc((s.LAND_WIDTH - mask.width) / 2)
   const cpY = s.LAND_HEIGHT - mask.height

@@ -13,15 +13,13 @@ import type { LandSource } from "./landView.ts"
 
 const DATA = "data"
 
+// undefined only for absent files; network errors and other failures reject
 async function fetchOk(url: string): Promise<Response | undefined> {
-  try {
-    const res = await fetch(url)
-    // the dev server answers missing files with index.html
-    const type = res.headers.get("Content-Type") ?? ""
-    return res.ok && !type.startsWith("text/html") ? res : undefined
-  } catch {
-    return undefined
-  }
+  const res = await fetch(url)
+  if (res.status === 404) return undefined
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+  // the dev server answers missing files with index.html
+  return (res.headers.get("Content-Type") ?? "").startsWith("text/html") ? undefined : res
 }
 
 // PNG → LandPixels byte order. shortcut: canvas premultiplies alpha, so RGB of translucent pixels
@@ -33,13 +31,16 @@ export async function loadPng(url: string): Promise<TRgbaImage | undefined> {
     premultiplyAlpha: "none",
     colorSpaceConversion: "none",
   })
-  const canvas = new OffscreenCanvas(bmp.width, bmp.height)
-  const ctx = canvas.getContext("2d")
-  if (!ctx) throw new Error("loadPng: no 2d context")
-  ctx.drawImage(bmp, 0, 0)
-  const img = ctx.getImageData(0, 0, bmp.width, bmp.height)
-  bmp.close()
-  return { width: img.width, height: img.height, pixels: new Uint32Array(img.data.buffer) }
+  try {
+    const canvas = new OffscreenCanvas(bmp.width, bmp.height)
+    const ctx = canvas.getContext("2d")
+    if (!ctx) throw new Error("loadPng: no 2d context")
+    ctx.drawImage(bmp, 0, 0)
+    const img = ctx.getImageData(0, 0, bmp.width, bmp.height)
+    return { width: img.width, height: img.height, pixels: new Uint32Array(img.data.buffer) }
+  } finally {
+    bmp.close()
+  }
 }
 
 const fetchText = async (url: string): Promise<string | undefined> => (await fetchOk(url))?.text()

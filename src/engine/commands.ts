@@ -26,6 +26,8 @@ import {
   gmTimer,
   gmUp,
   gmWeapon,
+  gstAttacked,
+  gstAttacking,
   gstHHDriven,
   MSGPARAM_INVALID,
 } from "./consts.ts"
@@ -36,7 +38,7 @@ import { landState } from "./land/land.ts"
 import { AddRandomness, SetRandomSeed } from "./random.ts"
 import { Skipped } from "./stats.ts"
 import { AddHH, AddTeam } from "./teams.ts"
-import type { TMapGen, TWorldEdge } from "./types.ts"
+import { TAmmoType, type TMapGen, type TWorldEdge } from "./types.ts"
 import { vars } from "./variables.ts"
 
 type TCommandHandler = (s: string) => void
@@ -45,6 +47,8 @@ interface TVariable {
   Trusted: boolean
   Rand: boolean
 }
+
+const HighAmmo = Math.max(...Object.values(TAmmoType).filter((v) => typeof v === "number"))
 
 const Variables = new Map<string, TVariable>()
 
@@ -184,11 +188,26 @@ function chSlot(s: string): void {
   g.MsgParam = slot
 }
 
+// uCommandHandlers.pas:575 toggles the (view-only) ammo menu
+function chAmmoMenu(): void {
+  if (CheckNoTeamOrHH()) {
+    vars.bShowAmmoMenu = !vars.bShowAmmoMenu
+    return
+  }
+  const g = hogGear()
+  if (vars.bShowAmmoMenu) vars.bShowAmmoMenu = false
+  else if (
+    vars.CurrentTeam?.ExtDriven ||
+    ((g.State & (gstAttacking | gstAttacked)) === 0 && (g.State & gstHHDriven) !== 0)
+  )
+    vars.bShowAmmoMenu = true
+}
+
 // uCommandHandlers.pas:480 ("~" stands for amNothing)
 function chSetWeapon(s: string): void {
   if (CheckNoTeamOrHH()) return
   const code = s === "~" ? 0 : s.charCodeAt(0)
-  if (s.length !== 1) throw new Error("Malformed /setweap")
+  if (s.length !== 1 || code > HighAmmo) throw new Error("Malformed /setweap")
   const g = hogGear()
   g.Message |= gmWeapon & vars.InputMask
   g.MsgParam = code
@@ -200,7 +219,13 @@ function chSkip(): void {
   processState.skipFlag = true
 }
 
-const int = (s: string): number => Number.parseInt(s, 10) | 0 // NOSONAR LongInt wrap
+// Pascal StrToInt: decimal or $hex, anything else is an error
+const int = (s: string): number => {
+  const hex = s.startsWith("$")
+  const digits = hex ? s.slice(1) : s.replace(/^[+-]/u, "")
+  if (!(hex ? /^[\da-f]+$/iu : /^\d+$/u).test(digits)) throw new Error(`Invalid integer "${s}"`)
+  return (hex ? Number.parseInt(digits, 16) : Number(s)) | 0 // NOSONAR LongInt wrap
+}
 
 // uCommandHandlers.pas:864
 function chGameFlags(s: string): void {
@@ -223,7 +248,7 @@ const firstWord = (s: string): [string, string] => {
 function chAddTeam(s: string): void {
   const [hash, rest] = firstWord(s)
   const [color, name] = firstWord(rest)
-  const team = AddTeam((Number.parseInt(color, 10) | 0xff_00_00_00) >>> 0)
+  const team = AddTeam((int(color) | 0xff_00_00_00) >>> 0)
   team.TeamName = name
   team.PlayerHash = hash
 }
@@ -285,6 +310,7 @@ export function initCommands(): void {
   RegisterVariable("timer", chTimer, false, true)
   RegisterVariable("timer_u", chTimerU, true)
   RegisterVariable("skip", chSkip, false)
+  RegisterVariable("ammomenu", chAmmoMenu, true)
   const setters: [string, (v: number) => void][] = [
     [
       "template_filter",

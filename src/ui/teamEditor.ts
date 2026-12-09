@@ -150,6 +150,7 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
     })
   }
   const back = (): void => {
+    editorGen++ // drop pending randomizations of this editor
     void saveTeams()
     onBack()
   }

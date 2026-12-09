@@ -112,6 +112,10 @@ export function BlitOverlayAndGenerateCollisionInfo(
   }
 }
 
+// a mask smaller than its image leaves the uncovered part's collision unchanged
+const maskLand = (Mask: TRgbaImage, x: number, y: number): number | null =>
+  x < Mask.width && y < Mask.height ? SetLand(Mask.pixels[y * Mask.width + x] as number) : null
+
 // uLandObjects.pas:239 object image + collision from a mask image (SetLand colors)
 export function BlitImageUsingMask(
   cpX: number,
@@ -126,7 +130,7 @@ export function BlitImageUsingMask(
       const li = (cpY + y) * LAND_WIDTH + cpX + x
       const lw = Land[li] as number
       if (lw <= lfAllObjMask || (lw & lfObject) !== 0) {
-        const v = SetLand(Mask.pixels[y * Mask.width + x] as number)
+        const v = maskLand(Mask, x, y)
         if (v !== null) Land[li] = v
       }
     }

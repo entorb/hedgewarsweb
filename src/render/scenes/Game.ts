@@ -9,7 +9,9 @@ import { hwRound } from "../../engine/fixed.ts"
 import { applyConfig, initEngine, startGame, tick } from "../../engine/game.ts"
 import { doMakeExplosion } from "../../engine/gears/utils.ts"
 import { landState } from "../../engine/land/land.ts"
+import { themeState } from "../../engine/land/theme.ts"
 import { vars } from "../../engine/variables.ts"
+import { ProcessVisualGears } from "../../engine/visual/visualGears.ts"
 import {
   actionCommand,
   attachKeyboard,
@@ -20,7 +22,9 @@ import { addBackdrop, preloadBackdrop } from "../backdrop.ts"
 import { GearView, preloadGearSprites } from "../gearView.ts"
 import { buildLand, type LandBuild } from "../landLoader.ts"
 import { LandView } from "../landView.ts"
+import { attachSound, playMusic } from "../sound.ts"
 import { createTickRunner } from "../tickRunner.ts"
+import { preloadVisualSprites, VisualView } from "../visualView.ts"
 
 const DEBUG_RADIUS = 50
 
@@ -40,7 +44,7 @@ export class Game extends Scene {
   private setup!: GameSetup
   private gears!: GearView
   private water!: GameObjects.Graphics
-  private hud!: GameObjects.Text
+  private visuals!: VisualView
   private readonly runTicks = createTickRunner(tick)
   private readonly cleanup: (() => void)[] = []
 
@@ -70,6 +74,7 @@ export class Game extends Scene {
   preload(): void {
     if (this.land) preloadBackdrop(this, this.land.theme)
     preloadGearSprites(this)
+    preloadVisualSprites(this, this.setup.map.theme)
   }
 
   create(): void {
@@ -81,16 +86,12 @@ export class Game extends Scene {
     applyConfig(engineConfig(this.setup))
     startGame()
     this.gears = new GearView(this)
-    this.hud = this.add.text(8, 8, "", {
-      fontFamily: "sans-serif",
-      fontSize: "16px",
-      color: "#fff",
-      stroke: "#000",
-      strokeThickness: 4,
-    })
-    this.hud.setScrollFactor(0).setDepth(20)
-
+    this.visuals = new VisualView(this)
+    this.scene.launch("Hud")
     this.cleanup.push(
+      attachSound(this, this.land.theme),
+      playMusic(this, themeState.MusicFN),
+      () => this.scene.stop("Hud"),
       onEngineEvent((e) => {
         if (e.type === "landChanged") this.view.markDirty(e.rect.x, e.rect.y, e.rect.w, e.rect.h)
       }),
@@ -115,12 +116,16 @@ export class Game extends Scene {
       cam.scrollX -= (p.x - p.prevPosition.x) / cam.zoom
       cam.scrollY -= (p.y - p.prevPosition.y) / cam.zoom
     })
-    this.input.on("pointerdown", () => {
+    this.input.mouse?.disableContextMenu()
+    this.input.on("pointerdown", (p: Input.Pointer) => {
       dragged = false
+      // QTfrontend binds.cpp: right mouse button = "ammomenu"
+      if (p.rightButtonDown()) ParseCommand("ammomenu")
     })
     // debug: click = explosion (engine-side, so gears get shoved and damaged)
     this.input.on("pointerup", (p: Input.Pointer) => {
-      if (!dragged)
+      // dev builds only: players must not blow up the map by clicking
+      if (import.meta.env.DEV && !(dragged || vars.bShowAmmoMenu || p.rightButtonReleased()))
         doMakeExplosion(
           Math.round(p.worldX),
           Math.round(p.worldY),
@@ -152,7 +157,9 @@ export class Game extends Scene {
     if (!this.land) return
     this.runTicks(delta)
     this.view.flush()
+    ProcessVisualGears(Math.round(delta))
     this.gears.update()
+    this.visuals.update()
     this.water.y = landState.cWaterLine - this.land.waterLine
     const f = vars.FollowGear
     if (f) {
@@ -162,8 +169,5 @@ export class Game extends Scene {
         cam.midPoint.y + (hwRound(f.Y) - cam.midPoint.y) * 0.1,
       )
     }
-    const team = vars.CurrentTeam?.TeamName ?? ""
-    const ready = vars.ReadyTimeLeft > 0 ? ` ready ${Math.ceil(vars.ReadyTimeLeft / 1000)}` : ""
-    this.hud.setText(`${team}  ${Math.ceil(vars.TurnTimeLeft / 1000)}s${ready}`)
   }
 }

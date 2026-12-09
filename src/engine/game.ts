@@ -14,6 +14,7 @@ import { initStats } from "./stats.ts"
 import { InitTeams, initTeams, RecountAllTeamsHealth, teamsState } from "./teams.ts"
 import { TGameState, TGameType } from "./types.ts"
 import { initVariables, vars } from "./variables.ts"
+import { initVisualGears } from "./visual/visualGears.ts"
 
 // all engine unit initModule calls (hwengine.pas initEverything), keeps the land as generated
 export function initEngine(): void {
@@ -24,6 +25,7 @@ export function initEngine(): void {
   initStats()
   initTeams()
   initGears()
+  initVisualGears()
   initCommands()
   resetGCounter()
   resetHedgehogState()

@@ -66,9 +66,13 @@ const sqr = (x: number): number => x * x
 // uCollisions.pas:1088 initModule
 export function initCollisions(): void {
   Count = 0
+  cinfos.length = 0
   ga.Count = 0
+  ga.ar.length = 0
   ordera.Count = 0
+  ordera.ar.length = 0
   proximitya.Count = 0
+  proximitya.ar.length = 0
 }
 
 const isCurrentOrCase = (Gear: TGear): boolean =>

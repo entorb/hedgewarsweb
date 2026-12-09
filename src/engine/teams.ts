@@ -1,5 +1,11 @@
 // Port of uTeams.pas: teams/clans, turn switching, win check, team health.
-import { ApplyAmmoChanges, GetCurAmmoEntry, ResetWeapons } from "./ammos.ts"
+import {
+  AddAmmoStore,
+  ApplyAmmoChanges,
+  GetCurAmmoEntry,
+  getStoreCnt,
+  ResetWeapons,
+} from "./ammos.ts"
 import { AddCI, DeleteCI } from "./collisions.ts"
 import {
   aihAmmosChanged,
@@ -14,6 +20,7 @@ import {
   gfPerHogAmmo,
   gfPlaceHog,
   gfRandomOrder,
+  gfSharedAmmo,
   gfSwitchHog,
   gfTagTeam,
   gstHHDriven,
@@ -493,7 +500,13 @@ export function AddHH(BotLevel: number, Health: number, Name: string): THedgehog
   hh.Team = team
   const g = AddGear(0, 0, TGearType.gtHedgehog, 0, _0, _0, 0)
   g.Health = Health
-  hh.AmmoStore = vars.TeamsCount - 1 // shortcut: gfSharedAmmo / gfPerHogAmmo stores arrive with the scheme editor
+  if (gf(gfSharedAmmo)) hh.AmmoStore = (team.Clan as TClan).ClanIndex
+  else if (gf(gfPerHogAmmo)) {
+    AddAmmoStore()
+    hh.AmmoStore = getStoreCnt() - 1
+  } else {
+    hh.AmmoStore = vars.TeamsCount - 1
+  }
   hh.Gear = g
   hh.Name = Name
   hh.InitialHealth = Health

@@ -1,8 +1,17 @@
 // Phase 4 acceptance: gear list, collisions, physics, hedgehog, turns, commands on a synthetic flat land.
 // Expected values follow the Pascal semantics (radius 9 hog stands with center 9 px above ground, etc).
 import { beforeEach, describe, expect, it } from "vitest"
-import { defaultSchemes, defaultWeaponSets } from "../../data/presets.ts"
 import { actionCommand } from "../../input/actions.ts"
+import {
+  curGear,
+  GROUND,
+  H,
+  makeLand,
+  run,
+  runUntil,
+  setupGame,
+  waitTurn,
+} from "../../testing/scenario.ts"
 import {
   CalcSlopeBelowGear,
   TestCollisionXwithGear,
@@ -19,32 +28,11 @@ import {
 } from "../consts.ts"
 import { hw, hwFloat2Float, hwRound, int2hwFloat } from "../fixed.ts"
 import { _0, _0_35, _0_999 } from "../fixedConsts.ts"
-import { applyConfig, initEngine, startGame, tick } from "../game.ts"
-import { InitWorldEdges, landState, ResizeLand } from "../land/land.ts"
+import { initEngine } from "../game.ts"
 import { TGearType } from "../types.ts"
 import { vars } from "../variables.ts"
 import type { TGear, TTeam } from "./gear.ts"
 import { AddGear, DeleteGear } from "./list.ts"
-
-const W = 1024
-const H = 512
-const GROUND = 400
-
-// flat basic land from `ground` down to the bottom; optional ramp/wall painters
-function makeLand(paint?: (x: number, y: number) => number): void {
-  ResizeLand(W, H)
-  landState.Land.fill(0)
-  landState.LandPixels.fill(0)
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const v = paint ? paint(x, y) : y >= GROUND ? lfBasic : 0
-      landState.Land[y * W + x] = v
-      if (v !== 0) landState.LandPixels[y * W + x] = 0xff_40_80_40
-    }
-  }
-  landState.cWaterLine = H
-  InitWorldEdges()
-}
 
 function listKinds(): TGearType[] {
   const r: TGearType[] = []
@@ -52,9 +40,6 @@ function listKinds(): TGearType[] {
   return r
 }
 
-const run = (n: number): void => {
-  for (let i = 0; i < n; i++) tick()
-}
 // step one gear alone (no teams/turn machine), as ProcessGears would
 const stepGear = (g: TGear, cond: () => boolean, max = 100_000): void => {
   for (let i = 0; i < max && !cond(); i++) {
@@ -63,45 +48,6 @@ const stepGear = (g: TGear, cond: () => boolean, max = 100_000): void => {
   }
   if (!cond()) throw new Error("condition not reached")
 }
-const runUntil = (cond: () => boolean, max = 200_000): number => {
-  for (let i = 0; i < max; i++) {
-    if (cond()) return i
-    tick()
-  }
-  throw new Error("condition not reached")
-}
-
-function setupGame(seed: string, turnTime = 45, paint?: (x: number, y: number) => number): void {
-  makeLand(paint)
-  initEngine()
-  const scheme = defaultSchemes[0] as (typeof defaultSchemes)[number]
-  const ammo = (defaultWeaponSets[0] as { ammo: string }).ammo
-  const n = ammo.length / 4
-  const team = (name: string, color: number) => [
-    `eammloadt ${ammo.slice(0, n)}`,
-    `eammprob ${ammo.slice(n, 2 * n)}`,
-    `eammdelay ${ammo.slice(2 * n, 3 * n)}`,
-    `eammreinf ${ammo.slice(3 * n)}`,
-    "eammstore",
-    `eaddteam hash ${color} ${name}`,
-    `eaddhh 0 100 ${name}1`,
-    `eaddhh 0 100 ${name}2`,
-  ]
-  applyConfig([
-    "TL",
-    `eseed ${seed}`,
-    "e$gmflags 0",
-    `e$turntime ${turnTime * 1000}`,
-    "e$minesnum 0",
-    "e$explosives 0",
-    `e$sd_turns ${scheme.suddendeath}`,
-    ...team("Red", 0xff_00_00),
-    ...team("Blue", 0x00_00_ff),
-  ])
-  startGame()
-}
-
-const curGear = (): TGear => vars.CurrentHedgehog?.Gear as TGear
 const hogPositions = (): number[][] =>
   vars.TeamsArray.slice(0, vars.TeamsCount).flatMap((t: TTeam) =>
     t.Hedgehogs.filter((h) => h.Gear).map((h) => [
@@ -109,12 +55,6 @@ const hogPositions = (): number[][] =>
       hwRound((h.Gear as TGear).Y),
     ]),
   )
-// wait for the first/next turn: hog driven and ready time over
-const waitTurn = (): number =>
-  runUntil(
-    () => vars.CurrentHedgehog?.Gear != null && vars.ReadyTimeLeft === 0 && vars.TurnTimeLeft > 0,
-  )
-
 beforeEach(() => {
   makeLand()
   initEngine()

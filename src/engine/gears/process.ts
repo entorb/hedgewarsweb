@@ -61,13 +61,11 @@ import {
 import { vars } from "../variables.ts"
 import type { TClan, TGear, THedgehog, TTeam } from "./gear.ts"
 import { doStepGrave } from "./handlers/falling.ts"
-import {
-  doStepActionTimer,
-  doStepCase,
-  doStepGenericFaller,
-  doStepMine,
-  doStepWaterUp,
-} from "./handlers/misc.ts"
+import { doStepFlame } from "./handlers/fire.ts"
+import { doStepDEagleShot, doStepShotgunShot } from "./handlers/guns.ts"
+import { doStepCase, doStepMine } from "./handlers/mines.ts"
+import { doStepActionTimer, doStepGenericFaller, doStepWaterUp } from "./handlers/misc.ts"
+import { doStepBomb, doStepCluster, doStepMortar, doStepShell } from "./handlers/projectiles.ts"
 import { doStepHedgehog } from "./hedgehog.ts"
 import {
   AddGear,
@@ -142,6 +140,14 @@ export function initGears(): void {
   doStepHandlers[TGearType.gtTarget] = doStepCase
   doStepHandlers[TGearType.gtGenericFaller] = doStepGenericFaller
   doStepHandlers[TGearType.gtWaterUp] = doStepWaterUp
+  doStepHandlers[TGearType.gtShell] = doStepShell
+  doStepHandlers[TGearType.gtShotgunShot] = doStepShotgunShot
+  doStepHandlers[TGearType.gtDEagleShot] = doStepDEagleShot
+  doStepHandlers[TGearType.gtGrenade] = doStepBomb
+  doStepHandlers[TGearType.gtClusterBomb] = doStepBomb
+  doStepHandlers[TGearType.gtCluster] = doStepCluster
+  doStepHandlers[TGearType.gtMortar] = doStepMortar
+  doStepHandlers[TGearType.gtFlame] = doStepFlame
   vars.CurAmmoGear = null
   vars.GearsList = null
   vars.KilledHHs = 0
@@ -755,7 +761,7 @@ function shuffledClanHogs(clan: TClan): THedgehog[] {
   for (const team of clan.Teams.slice(0, clan.TeamsNumber) as TTeam[]) {
     for (const hh of team.Hedgehogs) if (hh.Gear) clar.push(hh)
   }
-  for (let i = 0; i < clar.length; i++) {
+  for (let i = 0; i < clar.length; i++ /* NOSONAR */) {
     const j = GetRandom(clar.length)
     const k = GetRandom(clar.length)
     if (clar[j] !== clar[k]) [clar[j], clar[k]] = [clar[k] as THedgehog, clar[j] as THedgehog]

@@ -7,7 +7,6 @@ import type { TSound } from "./types.ts"
 export type EngineEvent =
   | { type: "sound"; snd: TSound; voicepack?: string; gear?: TGear }
   | { type: "landChanged"; rect: LandRect }
-  | { type: "healthTag"; gear: TGear; dmg: number }
   | { type: "turnStart"; hogUid: number }
   | { type: "caption"; text: string }
   | { type: "ammo"; hog: THedgehog; ammo: TAmmo }
@@ -26,7 +25,7 @@ export function onEngineEvent(fn: (e: EngineEvent) => void): () => void {
 // snapshot: (un)subscribing during dispatch affects the next event only; a throwing view
 // listener must not abort the engine tick that emitted the event
 export function emit(e: EngineEvent): void {
-  for (const { fn } of [...listeners]) {
+  for (const { fn } of [...listeners] /* NOSONAR */) {
     try {
       fn(e)
     } catch (err) {
