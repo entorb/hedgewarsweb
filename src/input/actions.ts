@@ -49,10 +49,10 @@ export type ActionListener = (action: Action, down: boolean) => void
 // Turns raw key down/up into action start/stop: ignores unbound keys and auto-repeat,
 // stops an action only when its last held key is released.
 // returns whether the key is bound (the caller then suppresses the browser default, e.g. F5 reload)
-export function createActionInput(binds: Binds, emit: ActionListener) {
+export function createActionInput(getBinds: () => Binds, emit: ActionListener) {
   const held = new Map<Action, Set<string>>()
   return (code: string, down: boolean): boolean => {
-    const action = binds[code]
+    const action = getBinds()[code]
     if (!action) return false
     let keys = held.get(action)
     if (!keys) {

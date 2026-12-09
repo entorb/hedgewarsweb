@@ -2,14 +2,16 @@
 // map with live preview, scheme, weapon set, playing teams with color and hog count.
 import data from "virtual:hw-data"
 import type { GameSetup, MapSettings, PlayingTeam } from "../data/gameConfig.ts"
-import { defaultSchemes, defaultWeaponSets, teamColors } from "../data/presets.ts"
+import { teamColors } from "../data/presets.ts"
 import { HEDGEHOGS_PER_TEAM } from "../data/teams.ts"
 import { landState } from "../engine/land/land.ts"
 import { TMapGen } from "../engine/types.ts"
 import { button, el, input, select, show } from "./dom.ts"
 import { drawPreview, genPreview, PREVIEW_H, PREVIEW_W } from "./mapPreview.ts"
+import { showSchemeEditor } from "./schemeEditor.ts"
 import { randomSeed, savePrefs, state } from "./state.ts"
 import { showTeamEditor } from "./teamEditor.ts"
+import { showWeaponEditor } from "./weaponEditor.ts"
 
 const MAX_TEAMS = 8 // cMaxTeams
 const templateFilters = ["All", "Small", "Medium", "Large", "Cavern", "Wacky"].map(
@@ -27,9 +29,9 @@ function playingTeams(): PlayingTeam[] {
 }
 
 function buildSetup(): GameSetup | undefined {
-  const scheme = defaultSchemes.find((s) => s.name === state.prefs.scheme) ?? defaultSchemes[0]
+  const scheme = state.schemes.find((s) => s.name === state.prefs.scheme) ?? state.schemes[0]
   const weapons =
-    defaultWeaponSets.find((w) => w.name === state.prefs.weapons) ?? defaultWeaponSets[0]
+    state.weaponSets.find((w) => w.name === state.prefs.weapons) ?? state.weaponSets[0]
   if (!(scheme && weapons)) return undefined
   return { map: { ...state.prefs.map }, scheme, ammo: weapons.ammo, teams: playingTeams() }
 }
@@ -171,27 +173,29 @@ function mapPanel(onChange: () => void): HTMLElement {
   )
 }
 
-function rulesPanel(): HTMLElement {
+function rulesPanel(again: () => void): HTMLElement {
   return el(
     "fieldset",
     {},
     el("legend", {}, "Rules"),
     select(
       "Scheme",
-      defaultSchemes.map((s) => s.name),
+      state.schemes.map((s) => s.name),
       state.prefs.scheme,
       (v) => {
         state.prefs.scheme = v
       },
     ),
+    button("Edit schemes", () => showSchemeEditor(again)),
     select(
       "Weapons",
-      defaultWeaponSets.map((w) => w.name),
+      state.weaponSets.map((w) => w.name),
       state.prefs.weapons,
       (v) => {
         state.prefs.weapons = v
       },
     ),
+    button("Edit weapons", () => showWeaponEditor(again)),
   )
 }
 
@@ -284,7 +288,7 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
       "section",
       { class: "menu wide", "aria-label": "Local game" },
       el("h1", {}, "Local game"),
-      el("div", { class: "columns" }, mapPanel(update), el("div", {}, rulesPanel(), teams)),
+      el("div", { class: "columns" }, mapPanel(update), el("div", {}, rulesPanel(again), teams)),
       status,
       el(
         "div",

@@ -14,12 +14,15 @@ import { TGameState } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
 import { ProcessVisualGears } from "../../engine/visual/visualGears.ts"
 import {
+  type Action,
   actionCommand,
   attachKeyboard,
+  type Binds,
   createActionInput,
-  defaultBinds,
 } from "../../input/actions.ts"
+import { state } from "../../ui/state.ts"
 import { showStats } from "../../ui/stats.ts"
+import { isTouchDevice, mountTouchControls } from "../../ui/touchControls.ts"
 import { Backdrop, preloadBackdrop } from "../backdrop.ts"
 import { GearView, preloadGearSprites } from "../gearView.ts"
 import { buildLand, type LandBuild } from "../landLoader.ts"
@@ -157,9 +160,16 @@ export class Game extends Scene {
     showStats(stats, () => this.scene.start("Boot"))
   }
 
+  // the team on turn plays with its own keys (Team.Binds), else the global ones
+  private readonly currentBinds = (): Binds => {
+    const name = vars.CurrentTeam?.TeamName
+    const team = this.setup.teams.find((t) => t.team.name === name)?.team
+    return team?.binds ?? state.settings.binds
+  }
+
   private setupInput(): void {
     const cam = this.cameras.main
-    const onAction = createActionInput(defaultBinds, (action, down) => {
+    const emit = (action: Action, down: boolean): void => {
       if (action === "zoomIn" || action === "zoomOut") {
         if (down)
           cam.setZoom(Math.min(2, Math.max(0.1, cam.zoom * (action === "zoomIn" ? 1.25 : 0.8))))
@@ -167,8 +177,11 @@ export class Game extends Scene {
       }
       const cmd = actionCommand(action, down)
       if (cmd) ParseCommand(cmd)
-    })
+    }
+    const onAction = createActionInput(this.currentBinds, emit)
     this.cleanup.push(attachKeyboard(window, onAction))
+    const ui = document.getElementById("ui")
+    if (ui && isTouchDevice()) this.cleanup.push(mountTouchControls(ui, emit))
   }
 
   update(time: number, delta: number): void {

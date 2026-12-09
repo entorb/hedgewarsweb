@@ -1,4 +1,6 @@
 // Team model (QTfrontend/team.cpp HWTeam) and random names (QTfrontend/util/namegen.cpp HWNamegen).
+import type { Binds } from "../input/actions.ts"
+
 export const HEDGEHOGS_PER_TEAM = 8 // hwconsts.h
 
 export interface Hog {
@@ -13,6 +15,7 @@ export interface Team {
   voice: string
   flag: string
   difficulty: number // 0 = human, 1 (strongest) .. 5 (weakest) bot level
+  binds?: Binds // own keys, absent = global settings keys
   hogs: Hog[] // always HEDGEHOGS_PER_TEAM, the game uses the first hogCount
 }
 

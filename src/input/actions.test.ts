@@ -4,7 +4,10 @@ import { type Action, attachKeyboard, createActionInput, defaultBinds } from "./
 describe("createActionInput", () => {
   it("emits start/stop once per action, ignores unbound keys", () => {
     const log: [Action, boolean][] = []
-    const key = createActionInput({ ...defaultBinds, KeyA: "left" }, (a, d) => log.push([a, d]))
+    const key = createActionInput(
+      () => ({ ...defaultBinds, KeyA: "left" }),
+      (a, d) => log.push([a, d]),
+    )
     key("ArrowLeft", true)
     key("KeyA", true) // second key for same action: no new start
     key("ArrowLeft", false) // still held via KeyA

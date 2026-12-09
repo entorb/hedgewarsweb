@@ -280,3 +280,88 @@ body {
   list-style: none;
   text-shadow: 0 0 2px #000;
 }
+
+.weapons {
+  max-height: 55vh;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.weapon input,
+.weapon.head span:not(.grow) {
+  flex: 0 0 52px;
+  width: 52px;
+  text-align: center;
+}
+
+.touch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.touch button {
+  position: absolute;
+  min-width: 56px;
+  min-height: 56px;
+  border: 2px solid #ffcc00;
+  border-radius: 28px;
+  background: rgb(19 18 79 / 60%);
+  color: #ffcc00;
+  font: inherit;
+  font-size: 16px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch button:active {
+  background: #ffcc00;
+  color: #13124f;
+}
+
+.touch-l {
+  left: 8px;
+  bottom: 8px;
+}
+
+.touch-r {
+  left: 76px;
+  bottom: 8px;
+}
+
+.touch-j {
+  left: 8px;
+  bottom: 76px;
+}
+
+.touch-b {
+  left: 76px;
+  bottom: 76px;
+}
+
+.touch-u {
+  right: 84px;
+  bottom: 76px;
+}
+
+.touch-d {
+  right: 84px;
+  bottom: 8px;
+}
+
+.touch-f {
+  right: 8px;
+  bottom: 8px;
+  min-width: 68px;
+  min-height: 68px;
+}
+
+.touch-a {
+  right: 8px;
+  top: 8px;
+}
+
+.touch-s {
+  right: 84px;
+  top: 8px;
+}

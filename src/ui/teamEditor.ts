@@ -1,8 +1,10 @@
 // Team editor (QTfrontend/ui/page/pageeditteam.cpp): name, bot level, grave, fort, flag, voice,
 // hog names and hats, random generators from namegen.cpp.
 import data from "virtual:hw-data"
+import { uniqueName } from "../data/rules.ts"
 import { createNamegen, newTeam, type Team } from "../data/teams.ts"
 import { button, el, input, select, show } from "./dom.ts"
+import { showTeamKeys } from "./settings.ts"
 import { saveTeams, state } from "./state.ts"
 
 const DATA = "data"
@@ -20,14 +22,6 @@ export const difficultyNames: readonly (readonly [string, string])[] = [
 // First 32×32 frame of a sprite strip (hats, graves, fort icons)
 const icon = (path: string): HTMLElement =>
   el("i", { class: "icon", style: `background-image: url("${DATA}/${encodeURI(path)}")` })
-
-function uniqueName(base: string): string {
-  const names = new Set(state.teams.map((t) => t.name))
-  let n = 1
-  let name = base
-  while (names.has(name)) name = `${base} ${++n}`
-  return name
-}
 
 interface PickerProps {
   label: string
@@ -155,7 +149,14 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
     onBack()
   }
   const add = (): void => {
-    state.teams.push(newTeam(uniqueName("Team")))
+    state.teams.push(
+      newTeam(
+        uniqueName(
+          "Team",
+          state.teams.map((t) => t.name),
+        ),
+      ),
+    )
     showTeamEditor(onBack, state.teams.length - 1)
   }
   const remove = (): void => {
@@ -186,6 +187,7 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
         { class: "row" },
         button("Random names", randomize(namegen.randomHogNames)),
         button("Random team", randomize(namegen.randomEverything)),
+        team && button("Keys", () => showTeamKeys(team, redraw)),
         button("Back", back),
       ),
     ),
