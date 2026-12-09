@@ -1,0 +1,125 @@
+import { cpSync, createReadStream, existsSync, statSync } from "node:fs"
+import { extname, join, normalize, relative } from "node:path"
+import process from "node:process"
+import { defineConfig, type Plugin } from "vite"
+import { VitePWA } from "vite-plugin-pwa"
+
+// Original assets are never committed: served from original/ in dev, copied into dist/data on build.
+const DATA_DIR = "original/share/hedgewars/Data"
+// Not needed yet: translations, Lua (Phase 9), GL shaders, CJK font.
+const DATA_EXCLUDE =
+  /^(Locale|Missions|Scripts|Shaders)([\\/]|$)|wqy-zenhei\.ttc$|CMakeLists\.txt$/u
+const MIME: Record<string, string> = {
+  ".png": "image/png",
+  ".ogg": "audio/ogg",
+  ".ttf": "font/ttf",
+  ".json": "application/json",
+}
+
+function originalData(): Plugin {
+  return {
+    name: "original-data",
+    buildStart() {
+      if (!existsSync(DATA_DIR)) {
+        this.error(`Missing ${DATA_DIR}: put the Hedgewars 1.0.3 source in original/ (see README)`)
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use("/data", (req, res, next) => {
+        const rel = normalize(decodeURIComponent((req.url ?? "/").split("?")[0] ?? "/"))
+        const file = join(DATA_DIR, rel)
+        if (relative(DATA_DIR, file).startsWith("..") || DATA_EXCLUDE.test(rel.slice(1))) {
+          return next()
+        }
+        if (!(existsSync(file) && statSync(file).isFile())) return next()
+        res.setHeader("Content-Type", MIME[extname(file)] ?? "text/plain; charset=utf-8")
+        createReadStream(file).pipe(res)
+      })
+    },
+    // writeBundle runs before vite-plugin-pwa generates the service worker (closeBundle)
+    writeBundle(options) {
+      const out = join(options.dir ?? "dist", "data")
+      cpSync(DATA_DIR, out, {
+        recursive: true,
+        filter: (src) => !DATA_EXCLUDE.test(relative(DATA_DIR, src)),
+      })
+      process.stdout.write(`copied ${DATA_DIR} -> ${out}\n`)
+    },
+  }
+}
+
+export default defineConfig({
+  base: "./",
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/phaser")) return "phaser"
+        },
+      },
+    },
+  },
+  server: { host: true, port: 5173 },
+  plugins: [
+    originalData(),
+    VitePWA({
+      registerType: "autoUpdate",
+      injectRegister: "auto",
+      manifest: {
+        name: "Hedgewars Web",
+        short_name: "Hedgewars",
+        description: "Unofficial web port of Hedgewars, a turn-based artillery game.",
+        display: "fullscreen",
+        orientation: "landscape",
+        background_color: "#13124f",
+        theme_color: "#13124f",
+        categories: ["games"],
+        icons: [
+          { src: "icons/pwa-192x192.png", sizes: "192x192", type: "image/png" },
+          { src: "icons/pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "icons/maskable-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+      includeManifestIcons: false,
+      workbox: {
+        // App shell + core sprites + default theme precached; everything else cached on first use.
+        globPatterns: [
+          "*.{html,webmanifest}",
+          "assets/*.{js,css}",
+          "icons/favicon.png",
+          "icons/pwa-192x192.png",
+          "data/Graphics/*.png",
+          "data/Graphics/{Hedgehog,AmmoMenu}/*.png",
+          "data/Themes/Nature/*.{png,cfg}",
+          "data/Fonts/DejaVuSans-Bold.ttf",
+          "data/map_templates.yaml",
+        ],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: /\/data\/Music\//u,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "music",
+              expiration: { maxEntries: 20 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            urlPattern: /\/data\//u,
+            handler: "CacheFirst",
+            options: { cacheName: "data", cacheableResponse: { statuses: [200] } },
+          },
+        ],
+        navigateFallback: "index.html",
+        cleanupOutdatedCaches: true,
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
+})
