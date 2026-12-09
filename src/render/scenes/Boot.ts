@@ -12,6 +12,9 @@ export class Boot extends Scene {
   preload(): void {
     this.load.image("sky", `${THEME}/Sky.png`)
     this.load.image("horizont", `${THEME}/horizont.png`)
+    this.load.image("landtex", `${THEME}/LandTex.png`)
+    this.load.image("landbacktex", `${THEME}/LandBackTex.png`)
+    this.load.image("border", `${THEME}/Border.png`)
   }
 
   create(): void {
@@ -24,6 +27,6 @@ export class Boot extends Scene {
     }
     layout(this.scale.width, this.scale.height)
     this.scale.on("resize", (s: { width: number; height: number }) => layout(s.width, s.height))
-    showMainMenu(() => this.scene.start("Game"))
+    showMainMenu((setup) => this.scene.start("Game", { setup }))
   }
 }

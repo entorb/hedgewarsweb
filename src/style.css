@@ -85,3 +85,194 @@ body {
   opacity: 0.7;
   font-size: 12px;
 }
+
+.menu.wide {
+  width: min(960px, 100%);
+  text-align: left;
+}
+
+.menu.wide h1 {
+  text-align: center;
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.columns > * {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.row > label,
+.grow {
+  flex: 1;
+}
+
+.menu fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  border: 2px solid #ffcc00;
+  border-radius: 8px;
+}
+
+.menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.menu label > span {
+  min-width: 80px;
+}
+
+.menu label.check > span {
+  min-width: 0;
+}
+
+.menu select,
+.menu input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  box-sizing: border-box;
+  border: 2px solid #ffcc00;
+  border-radius: 6px;
+  background: #1d1c6b;
+  color: #ffcc00;
+  font: inherit;
+  font-size: 16px;
+}
+
+.menu input[type="checkbox"] {
+  flex: none;
+  width: 24px;
+  min-height: 24px;
+  accent-color: #ffcc00;
+}
+
+.menu input[type="range"] {
+  border: none;
+  background: none;
+  accent-color: #ffcc00;
+}
+
+.menu .hogcount {
+  flex: none;
+  width: 56px;
+}
+
+.menu select:focus-visible,
+.menu input:focus-visible {
+  outline: 2px solid #fff;
+}
+
+.menu button {
+  padding: 0 12px;
+}
+
+.menu .primary {
+  flex: 1;
+}
+
+.menu .swatch {
+  flex: none;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+
+.icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: no-repeat 0 0;
+}
+
+.flag {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: none;
+}
+
+.preview {
+  width: 100%;
+  aspect-ratio: 2;
+  border: 2px solid #ffcc00;
+  border-radius: 8px;
+  background: #0b0a35;
+}
+
+.status:empty {
+  display: none;
+}
+
+.status {
+  margin: 0;
+  color: #fff;
+}
+
+.binds {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.credits h2 {
+  margin: 16px 0 4px;
+  font-size: 20px;
+}
+
+.credits h3 {
+  margin: 8px 0 4px;
+  font-size: 16px;
+}
+
+.credits p {
+  margin: 2px 0;
+  font-size: 14px;
+  color: #fff;
+}
+
+.menu a {
+  color: #fff;
+}
+
+.columns > .hogs {
+  flex-grow: 1.4;
+}
+
+.hogs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hogs label > span {
+  min-width: 56px;
+}
+
+.hogs .row > .row {
+  flex: 0 1 190px;
+  min-width: 0;
+}
+
+/* "Hat" label stays for screen readers only */
+.hogs .row > .row label > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

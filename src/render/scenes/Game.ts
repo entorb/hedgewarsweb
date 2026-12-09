@@ -1,14 +1,7 @@
 import { type Input, Scene } from "phaser"
-import { LandView } from "../landView.ts"
-
-// What the view needs from a generated map; the engine land module will provide it.
-export interface LandSource {
-  width: number
-  height: number
-  pixels: Uint32Array // RGBA bytes, see LandView
-  // Destroys terrain at world (x, y); returns the changed rect for re-upload.
-  explode(x: number, y: number, radius: number): { x: number; y: number; w: number; h: number }
-}
+import type { GameSetup } from "../../data/gameConfig.ts"
+import { type LandSource, LandView } from "../landView.ts"
+import { generateTemplateLand } from "../templateMap.ts"
 
 const DEBUG_RADIUS = 50
 
@@ -20,9 +13,13 @@ export class Game extends Scene {
     super("Game")
   }
 
-  init(data: { land?: LandSource }): void {
-    // PORT-HANDOFF(phase3a): replace placeholderLand with the ported GenMap/GenTemplated + DrawExplosion (PLAN.md §11).
-    this.land = data.land ?? placeholderLand(4096, 2048)
+  // setup: from the menu (engine config, see data/gameConfig.ts engineConfig); ?seed= for debugging
+  init(data: { land?: LandSource; setup?: GameSetup }): void {
+    const seed =
+      data.setup?.map.seed ??
+      new URLSearchParams(location.search).get("seed") ??
+      Math.random().toString(36).slice(2)
+    this.land = data.land ?? generateTemplateLand(this, seed)
   }
 
   create(): void {
@@ -51,33 +48,5 @@ export class Game extends Scene {
     this.input.on("wheel", (_p: Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       cam.setZoom(Math.min(2, Math.max(0.1, cam.zoom * (dy > 0 ? 0.9 : 1.1))))
     })
-  }
-}
-
-// Dev stand-in so the view is testable before the land generator exists: rolling hills, round holes.
-function placeholderLand(width: number, height: number): LandSource {
-  const pixels = new Uint32Array(width * height)
-  for (let x = 0; x < width; x++) {
-    const top = Math.floor(height * (0.55 + 0.15 * Math.sin(x / 300) + 0.05 * Math.sin(x / 47)))
-    for (let y = top; y < height; y++) {
-      pixels[y * width + x] = ((y >> 4) + (x >> 4)) & 1 ? 0xff_2e_6b_3a : 0xff_25_58_30
-    }
-  }
-  return {
-    width,
-    height,
-    pixels,
-    explode(cx, cy, r) {
-      const x0 = Math.max(0, cx - r)
-      const y0 = Math.max(0, cy - r)
-      const x1 = Math.min(width - 1, cx + r)
-      const y1 = Math.min(height - 1, cy + r)
-      for (let y = y0; y <= y1; y++) {
-        for (let x = x0; x <= x1; x++) {
-          if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) pixels[y * width + x] = 0
-        }
-      }
-      return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }
-    },
   }
 }

@@ -1,0 +1,137 @@
+// Team model (QTfrontend/team.cpp HWTeam) and random names (QTfrontend/util/namegen.cpp HWNamegen).
+export const HEDGEHOGS_PER_TEAM = 8 // hwconsts.h
+
+export interface Hog {
+  name: string
+  hat: string
+}
+
+export interface Team {
+  name: string
+  grave: string
+  fort: string
+  voice: string
+  flag: string
+  difficulty: number // 0 = human, 1 (strongest) .. 5 (weakest) bot level
+  hogs: Hog[] // always HEDGEHOGS_PER_TEAM, the game uses the first hogCount
+}
+
+// HWTeam(teamname) defaults
+export function newTeam(name: string, difficulty = 0): Team {
+  return {
+    name,
+    grave: "Statue",
+    fort: "Plane",
+    voice: "Default",
+    flag: "hedgewars",
+    difficulty,
+    hogs: Array.from({ length: HEDGEHOGS_PER_TEAM }, (_, i) => ({
+      name: `Hedgehog ${i + 1}`,
+      hat: "NoHat",
+    })),
+  }
+}
+
+export const sampleTeams = (): Team[] => [newTeam("Hedgehogs"), newTeam("Hogs of Steel", 3)]
+
+export interface NameData {
+  hats: readonly string[]
+  graves: readonly string[]
+  forts: readonly string[]
+  flags: readonly string[]
+  voices: readonly string[]
+  nameCfgs: readonly string[]
+  nameDicts: readonly string[]
+}
+
+interface NameType {
+  teams: string[]
+  hats: string[]
+}
+
+// Names/types.ini: alternating blocks of team names and hats separated by "#####", ended by "*****"
+function parseTypes(lines: readonly string[]): NameType[] {
+  const end = lines.findIndex((l) => l === "*****" || l === "*END*")
+  const blocks = [[] as string[]]
+  for (const line of end < 0 ? lines : lines.slice(0, end)) {
+    if (line === "#####") blocks.push([])
+    else blocks[blocks.length - 1]?.push(line)
+  }
+  const types: NameType[] = []
+  for (let i = 0; i < blocks.length; i += 2)
+    types.push({ teams: blocks[i] ?? [], hats: blocks[i + 1] ?? [] })
+  return types
+}
+
+// readText(path below Data/) → file content; rand(n) → integer in [0, n)
+export function createNamegen(
+  data: NameData,
+  readText: (path: string) => Promise<string>,
+  rand: (n: number) => number = (n) => Math.floor(Math.random() * n),
+) {
+  const pick = <T>(list: readonly T[]): T => list[rand(list.length)] as T
+  const lines = async (path: string): Promise<string[]> =>
+    (await readText(path)).split(/\r?\n/u).filter((l) => l !== "")
+
+  // namegen.cpp dictsForHat: Names/<hat>.cfg lists dicts, "generic" by default
+  const dictsForHat = async (hat: string): Promise<string[]> => {
+    const list = data.nameCfgs.includes(hat) ? await lines(`Names/${hat}.cfg`) : []
+    return list.length > 0 ? list : ["generic"]
+  }
+  // namegen.cpp dictContents: Names/<dict>.txt, the dict name itself when missing
+  const dictContents = async (dict: string): Promise<string[]> => {
+    const list = data.nameDicts.includes(dict) ? await lines(`Names/${dict}.txt`) : []
+    return list.length > 0 ? list : [dict]
+  }
+
+  // namegen.cpp teamRandomHogName: prefer names no other hog of the team has
+  const randomHogName = (team: Team, i: number, dict: readonly string[]): void => {
+    const used = new Set(team.hogs.map((h) => h.name))
+    const fresh = dict.filter((n) => !used.has(n))
+    ;(team.hogs[i] as Hog).name = pick(fresh.length > 0 ? fresh : dict)
+  }
+
+  // namegen.cpp teamRandomHogNames: one dict per run of equal hats
+  const randomHogNames = async (team: Team): Promise<void> => {
+    let dict: string[] = []
+    for (let i = 0; i < team.hogs.length; i++) {
+      const hat = team.hogs[i]?.hat ?? ""
+      if (i === 0 || hat !== team.hogs[i - 1]?.hat)
+        dict = await dictContents(pick(await dictsForHat(hat)))
+      randomHogName(team, i, dict)
+    }
+  }
+
+  const loadTypes = async (): Promise<NameType[]> => parseTypes(await lines("Names/types.ini"))
+
+  const randomHats = (types: { hats: string[] }[], kind: number) => {
+    const r = rand(10) // 50% themed hats, 40% same hat for all, 10% random hat each
+    const hats: string[] = []
+    for (let i = 0; i < HEDGEHOGS_PER_TEAM; i++) {
+      if (r <= 4) hats.push(pick(types[kind]?.hats ?? data.hats))
+      else if (r <= 8 && i > 0) hats.push(hats[0] as string)
+      else hats.push(pick(data.hats))
+    }
+    return { hats, themed: r <= 4 }
+  }
+
+  // namegen.cpp teamRandomEverything
+  const randomEverything = async (team: Team): Promise<void> => {
+    const types = await loadTypes()
+    const kind = rand(types.length)
+    team.grave = pick(data.graves)
+    team.fort = pick(data.forts)
+    team.flag = pick(data.flags)
+    team.voice = pick(data.voices)
+    const { hats, themed } = randomHats(types, kind)
+    team.hogs.forEach((h, i) => {
+      h.hat = hats[i] as string
+    })
+    await randomHogNames(team)
+    // themed hats get a themed team name, otherwise a generic one from the first block
+    const names = types[themed ? kind : 0]?.teams ?? []
+    if (names.length > 0) team.name = pick(names)
+  }
+
+  return { randomHogNames, randomEverything }
+}

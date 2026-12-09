@@ -1,0 +1,32 @@
+// Credits (QTfrontend/ui/page/pageabout.cpp, contents from res/credits.csv)
+import { credits } from "../data/credits.ts"
+import { button, el, show } from "./dom.ts"
+
+function creditList(): HTMLElement {
+  const list = el("div", { class: "credits" })
+  for (const c of credits) {
+    if (c.kind === "S") list.append(el("h2", {}, c.title))
+    else if (c.kind === "U") list.append(el("h3", {}, c.title))
+    else if (c.who) list.append(el("p", {}, c.title ? `${c.who}: ${c.title}` : c.who))
+  }
+  return list
+}
+
+export function showCredits(onBack: () => void): void {
+  show(
+    el(
+      "section",
+      { class: "menu wide", "aria-label": "Credits" },
+      el("h1", {}, "Credits"),
+      el(
+        "p",
+        {},
+        "Hedgewars Web is an unofficial port of ",
+        el("a", { href: "https://hedgewars.org", target: "_blank", rel: "noopener" }, "Hedgewars"),
+        ", made by the Hedgewars team and contributors below. GPLv2, graphics and sounds under their own licenses.",
+      ),
+      creditList(),
+      button("Back", onBack),
+    ),
+  )
+}
