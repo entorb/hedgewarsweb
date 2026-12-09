@@ -1,0 +1,9 @@
+.codegraph/
+.DS_Store
+.vitest/
+dist/
+node_modules/
+original/
+public/data
+public/icons/
+tmp/
