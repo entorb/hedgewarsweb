@@ -1,4 +1,4 @@
-import { cpSync, createReadStream, existsSync, statSync } from "node:fs"
+import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { extname, join, normalize, relative } from "node:path"
 import process from "node:process"
 import { defineConfig, type Plugin } from "vite"
@@ -16,9 +16,42 @@ const MIME: Record<string, string> = {
   ".json": "application/json",
 }
 
+// Browsers cannot list directories: the setup UI gets its choices from this build-time index.
+const DATA_INDEX = "virtual:hw-data"
+const listDir = (dir: string, suffix = ""): string[] =>
+  readdirSync(join(DATA_DIR, dir), { withFileTypes: true })
+    .filter((e) => (suffix ? e.isFile() && e.name.endsWith(suffix) : e.isDirectory()))
+    .map((e) => e.name.slice(0, e.name.length - suffix.length))
+    .filter((n) => !n.endsWith("@2x"))
+    .sort((a, b) => a.localeCompare(b))
+
+function dataIndex(): Record<string, string[]> {
+  return {
+    hats: listDir("Graphics/Hats", ".png"),
+    graves: listDir("Graphics/Graves", ".png"),
+    // QTfrontend/model: forts by their left image, bot flags "cpu*" hidden, hidden themes skipped
+    forts: listDir("Forts", "L.png"),
+    flags: listDir("Graphics/Flags", ".png").filter((f) => !f.startsWith("cpu")),
+    voices: listDir("Sounds/voices"),
+    themes: listDir("Themes").filter((t) => {
+      const cfg = join(DATA_DIR, "Themes", t, "theme.cfg")
+      const lines = existsSync(cfg) ? readFileSync(cfg, "utf8").split("\n") : ["hidden=true"]
+      return !lines.some((l) => l.replaceAll(" ", "").trim() === "hidden=true")
+    }),
+    nameCfgs: listDir("Names", ".cfg"),
+    nameDicts: listDir("Names", ".txt"),
+  }
+}
+
 function originalData(): Plugin {
   return {
     name: "original-data",
+    resolveId(id) {
+      return id === DATA_INDEX ? `\0${DATA_INDEX}` : undefined
+    },
+    load(id) {
+      return id === `\0${DATA_INDEX}` ? `export default ${JSON.stringify(dataIndex())}` : undefined
+    },
     buildStart() {
       if (!existsSync(DATA_DIR)) {
         this.error(`Missing ${DATA_DIR}: put the Hedgewars 1.0.3 source in original/ (see README)`)

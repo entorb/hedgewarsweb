@@ -1,5 +1,14 @@
 import type { GameObjects, Scene, Textures } from "phaser"
 
+// What the view needs from a generated map (engine land module + DrawExplosion).
+export interface LandSource {
+  width: number
+  height: number
+  pixels: Uint32Array // RGBA bytes, see LandView
+  // Destroys terrain at world (x, y); returns the changed rect for re-upload.
+  explode(x: number, y: number, radius: number): { x: number; y: number; w: number; h: number }
+}
+
 // Pixel format: one Uint32 per pixel, bytes R,G,B,A in memory (little endian value 0xAABBGGRR),
 // so a buffer row maps 1:1 onto ImageData without conversion.
 const TILE = 512

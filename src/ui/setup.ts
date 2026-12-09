@@ -1,0 +1,218 @@
+// Local game setup (QTfrontend/ui/page/pagemultiplayer.cpp + gamecfgwidget + teamselect):
+// map with live preview, scheme, weapon set, playing teams with color and hog count.
+import data from "virtual:hw-data"
+import type { GameSetup, PlayingTeam } from "../data/gameConfig.ts"
+import { defaultSchemes, defaultWeaponSets, teamColors } from "../data/presets.ts"
+import { HEDGEHOGS_PER_TEAM } from "../data/teams.ts"
+import { landState } from "../engine/land/land.ts"
+import { button, el, input, select, show } from "./dom.ts"
+import { drawPreview, genPreview, PREVIEW_H, PREVIEW_W } from "./mapPreview.ts"
+import { randomSeed, savePrefs, state } from "./state.ts"
+import { showTeamEditor } from "./teamEditor.ts"
+
+const MAX_TEAMS = 8 // cMaxTeams
+const templateFilters = ["All", "Small", "Medium", "Large", "Cavern", "Wacky"].map(
+  (t, i) => [String(i), t] as const,
+)
+const hex = (c: number): string => `#${c.toString(16).padStart(6, "0")}`
+
+function playingTeams(): PlayingTeam[] {
+  const out: PlayingTeam[] = []
+  for (const p of state.prefs.playing) {
+    const team = state.teams.find((t) => t.name === p.name)
+    if (team) out.push({ team, color: p.color, hogCount: p.hogCount })
+  }
+  return out
+}
+
+function buildSetup(): GameSetup | undefined {
+  const scheme = defaultSchemes.find((s) => s.name === state.prefs.scheme) ?? defaultSchemes[0]
+  const weapons =
+    defaultWeaponSets.find((w) => w.name === state.prefs.weapons) ?? defaultWeaponSets[0]
+  if (!(scheme && weapons)) return undefined
+  return { map: { ...state.prefs.map }, scheme, ammo: weapons.ammo, teams: playingTeams() }
+}
+
+// Why the game cannot start yet, or "" when it can
+function startProblem(teams: readonly PlayingTeam[]): string {
+  if (teams.length < 2) return "Add at least two teams."
+  if (new Set(teams.map((t) => t.color)).size < 2) return "All teams share one color (clan)."
+  const hogs = teams.reduce((n, t) => n + t.hogCount, 0)
+  if (landState.MaxHedgehogs > 0 && hogs > landState.MaxHedgehogs) {
+    return `Too many hedgehogs for this map (${hogs}/${landState.MaxHedgehogs}).`
+  }
+  return ""
+}
+
+function mapPanel(onChange: () => void): HTMLElement {
+  const map = state.prefs.map
+  const canvas = el("canvas", { width: PREVIEW_W, height: PREVIEW_H, class: "preview" })
+  const refresh = (): void => {
+    drawPreview(canvas, genPreview(map))
+    onChange()
+  }
+  const seed = input("Seed", map.seed, (v) => {
+    map.seed = v
+    refresh()
+  })
+  const newSeed = (): void => {
+    map.seed = randomSeed()
+    const field = seed.querySelector("input")
+    if (field) field.value = map.seed
+    refresh()
+  }
+  // after the panel is attached, so a slow generation does not delay the screen
+  requestAnimationFrame(refresh)
+  return el(
+    "fieldset",
+    {},
+    el("legend", {}, "Map"),
+    canvas,
+    button("New map", newSeed),
+    select("Map type", templateFilters, String(map.templateFilter), (v) => {
+      map.templateFilter = Number(v)
+      refresh()
+    }),
+    input(
+      "Features",
+      String(map.featureSize),
+      (v) => {
+        map.featureSize = Number(v)
+        refresh()
+      },
+      { type: "range", min: 1, max: 25 },
+    ),
+    seed,
+    select("Theme", data.themes, map.theme, (v) => {
+      map.theme = v
+    }),
+  )
+}
+
+function rulesPanel(): HTMLElement {
+  return el(
+    "fieldset",
+    {},
+    el("legend", {}, "Rules"),
+    select(
+      "Scheme",
+      defaultSchemes.map((s) => s.name),
+      state.prefs.scheme,
+      (v) => {
+        state.prefs.scheme = v
+      },
+    ),
+    select(
+      "Weapons",
+      defaultWeaponSets.map((w) => w.name),
+      state.prefs.weapons,
+      (v) => {
+        state.prefs.weapons = v
+      },
+    ),
+  )
+}
+
+function teamRow(p: SetupPrefsEntry, update: () => void, rebuild: () => void): HTMLElement {
+  const swatch = button(
+    "",
+    () => {
+      p.color = (p.color + 1) % teamColors.length
+      swatch.style.background = hex(teamColors[p.color] ?? 0)
+      update()
+    },
+    {
+      class: "swatch",
+      title: "Team color (same color = same clan)",
+      "aria-label": `${p.name} color`,
+    },
+  )
+  swatch.style.background = hex(teamColors[p.color] ?? 0)
+  const remove = (): void => {
+    state.prefs.playing.splice(state.prefs.playing.indexOf(p), 1)
+    rebuild()
+  }
+  return el(
+    "div",
+    { class: "row team" },
+    swatch,
+    el("span", { class: "grow" }, p.name),
+    input(
+      "Hogs",
+      String(p.hogCount),
+      (v) => {
+        p.hogCount = Math.min(HEDGEHOGS_PER_TEAM, Math.max(1, Number(v) || 1))
+        update()
+      },
+      { type: "number", min: 1, max: HEDGEHOGS_PER_TEAM, class: "hogcount" },
+    ),
+    button("✕", remove, { title: "Remove team", "aria-label": `Remove ${p.name}` }),
+  )
+}
+
+type SetupPrefsEntry = (typeof state.prefs.playing)[number]
+
+function addTeamSelect(redraw: () => void): HTMLElement | null {
+  const playing = new Set(state.prefs.playing.map((p) => p.name))
+  const free = state.teams.filter((t) => !playing.has(t.name)).map((t) => t.name)
+  if (free.length === 0 || playing.size >= MAX_TEAMS) return null
+  return select("Add team", ["", ...free], "", (name) => {
+    const used = new Set(state.prefs.playing.map((p) => p.color))
+    const color = Math.max(
+      0,
+      teamColors.findIndex((_, i) => !used.has(i)),
+    )
+    state.prefs.playing.push({ name, color, hogCount: 4 })
+    redraw()
+  })
+}
+
+export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => void): void {
+  const again = (): void => showSetup(onBack, onStart)
+  // drop entries of deleted teams
+  const names = new Set(state.teams.map((t) => t.name))
+  state.prefs.playing = state.prefs.playing.filter((p) => names.has(p.name))
+
+  const status = el("p", { class: "status", role: "status" })
+  const start = button(
+    "Start",
+    () => {
+      const setup = buildSetup()
+      if (!setup) return
+      void savePrefs()
+      onStart(setup)
+    },
+    { class: "primary" },
+  )
+  const update = (): void => {
+    status.textContent = startProblem(playingTeams())
+    start.disabled = status.textContent !== ""
+  }
+  const teams = el(
+    "fieldset",
+    {},
+    el("legend", {}, "Teams"),
+    ...state.prefs.playing.map((p) => teamRow(p, update, again)),
+    addTeamSelect(again),
+    button("Edit teams", () => showTeamEditor(again)),
+  )
+  update()
+  show(
+    el(
+      "section",
+      { class: "menu wide", "aria-label": "Local game" },
+      el("h1", {}, "Local game"),
+      el("div", { class: "columns" }, mapPanel(update), el("div", {}, rulesPanel(), teams)),
+      status,
+      el(
+        "div",
+        { class: "row" },
+        button("Back", () => {
+          void savePrefs()
+          onBack()
+        }),
+        start,
+      ),
+    ),
+  )
+}

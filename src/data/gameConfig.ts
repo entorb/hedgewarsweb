@@ -1,0 +1,160 @@
+// Local game setup → engine config commands, as the Qt frontend sends them over IPC
+// (QTfrontend/game.cpp commonConfig, ui/widget/gamecfgwidget.cpp getFullConfig, team.cpp teamGameConfig).
+// Same format online (v3), so the engine reads only this.
+import {
+  gfAISurvival,
+  gfArtillery,
+  gfBorder,
+  gfBottomBorder,
+  gfDisableGirders,
+  gfDisableLandObjects,
+  gfDisableWind,
+  gfDivideTeams,
+  gfInfAttack,
+  gfInvulnerable,
+  gfKarma,
+  gfKing,
+  gfLaserSight,
+  gfLowGravity,
+  gfMoreWind,
+  gfPerHogAmmo,
+  gfPlaceHog,
+  gfRandomOrder,
+  gfResetHealth,
+  gfResetWeps,
+  gfSharedAmmo,
+  gfSolidLand,
+  gfSwitchHog,
+  gfTagTeam,
+  gfVampiric,
+} from "../engine/consts.ts"
+import { TMapGen } from "../engine/types.ts"
+import { type Scheme, teamColors } from "./presets.ts"
+import type { Team } from "./teams.ts"
+
+export interface MapSettings {
+  seed: string
+  theme: string
+  mapgen: TMapGen
+  templateFilter: number // 0 all, 1 small, 2 medium, 3 large, 4 cavern, 5 wacky
+  featureSize: number // 1..25
+  mazeSize: number // maze/perlin only
+}
+
+export interface PlayingTeam {
+  team: Team
+  color: number // index into teamColors
+  hogCount: number
+}
+
+export interface GameSetup {
+  map: MapSettings
+  scheme: Scheme
+  ammo: string // weapon set: quantity + probability + delay + crate strings
+  teams: PlayingTeam[]
+}
+
+// Local play: hwform.cpp hashes the net nick; nobody owns teams here.
+const LOCAL_PLAYER_HASH = "0".repeat(32)
+
+// gamecfgwidget.cpp getGameFlags
+const flagFields: [keyof Scheme, number][] = [
+  ["switchhog", gfSwitchHog],
+  ["divteams", gfDivideTeams],
+  ["solidland", gfSolidLand],
+  ["border", gfBorder],
+  ["lowgrav", gfLowGravity],
+  ["laser", gfLaserSight],
+  ["invulnerability", gfInvulnerable],
+  ["resethealth", gfResetHealth],
+  ["vampiric", gfVampiric],
+  ["karma", gfKarma],
+  ["artillery", gfArtillery],
+  ["randomorder", gfRandomOrder],
+  ["king", gfKing],
+  ["placehog", gfPlaceHog],
+  ["sharedammo", gfSharedAmmo],
+  ["disablegirders", gfDisableGirders],
+  ["disablelandobjects", gfDisableLandObjects],
+  ["aisurvival", gfAISurvival],
+  ["infattack", gfInfAttack],
+  ["resetweps", gfResetWeps],
+  ["perhogammo", gfPerHogAmmo],
+  ["disablewind", gfDisableWind],
+  ["morewind", gfMoreWind],
+  ["tagteam", gfTagTeam],
+  ["bottomborder", gfBottomBorder],
+]
+
+export function gameFlags(s: Scheme): number {
+  return flagFields.reduce((f, [field, bit]) => (s[field] === true ? f | bit : f), 0) >>> 0
+}
+
+// gamecfgwidget.cpp getFullConfig (no game style script, no image map yet)
+function fullConfig({ map, scheme: s }: GameSetup): string[] {
+  const cfg = [
+    `etheme ${map.theme}`,
+    `eseed ${map.seed}`,
+    `e$gmflags ${gameFlags(s)}`,
+    `e$damagepct ${s.damagefactor}`,
+    `e$turntime ${s.turntime * 1000}`,
+    `e$inithealth ${s.health}`,
+    `e$sd_turns ${s.suddendeath}`,
+    `e$casefreq ${s.caseprobability}`,
+    `e$minestime ${s.minestime * 1000}`,
+    `e$minesnum ${s.minesnum}`,
+    `e$minedudpct ${s.minedudpct}`,
+    `e$explosives ${s.explosives}`,
+    `e$airmines ${s.airmines}`,
+    `e$healthprob ${s.healthprobability}`,
+    `e$hcaseamount ${s.healthcaseamount}`,
+    `e$waterrise ${s.waterrise}`,
+    `e$healthdec ${s.healthdecrease}`,
+    `e$ropepct ${s.ropepct}`,
+    `e$getawaytime ${s.getawaytime}`,
+    `e$worldedge ${s.worldedge}`,
+    `e$template_filter ${map.templateFilter}`,
+    `e$feature_size ${map.featureSize}`,
+    `e$mapgen ${map.mapgen}`,
+    `e$scriptparam ${s.scriptparam ?? ""}`,
+  ]
+  if (map.mapgen === TMapGen.mgMaze || map.mapgen === TMapGen.mgPerlin) {
+    cfg.push(`e$maze_size ${map.mazeSize}`)
+  }
+  return cfg
+}
+
+// team.cpp teamGameConfig (local team)
+function teamConfig({ team, color, hogCount }: PlayingTeam, initHealth: number): string[] {
+  const rgb = teamColors[color] ?? 0
+  const cfg = [
+    `eaddteam ${LOCAL_PLAYER_HASH} ${rgb} ${team.name}`,
+    `egrave ${team.grave}`,
+    `efort ${team.fort}`,
+    `evoicepack ${team.voice}`,
+    `eflag ${team.flag}`,
+  ]
+  for (const hog of team.hogs.slice(0, hogCount)) {
+    cfg.push(`eaddhh ${team.difficulty} ${initHealth} ${hog.name}`, `ehat ${hog.hat}`)
+  }
+  return cfg
+}
+
+// game.cpp commonConfig for a local game ("TL")
+export function engineConfig(setup: GameSetup): string[] {
+  const n = setup.ammo.length / 4
+  const ammo = [0, 1, 2, 3].map((i) => setup.ammo.slice(i * n, (i + 1) * n))
+  const store = setup.scheme.sharedammo || !setup.scheme.perhogammo
+  const cfg = ["TL", ...fullConfig(setup)]
+  for (const t of setup.teams) {
+    cfg.push(
+      `eammloadt ${ammo[0]}`,
+      `eammprob ${ammo[1]}`,
+      `eammdelay ${ammo[2]}`,
+      `eammreinf ${ammo[3]}`,
+    )
+    if (store) cfg.push("eammstore")
+    cfg.push(...teamConfig(t, setup.scheme.health))
+  }
+  return cfg
+}
