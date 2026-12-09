@@ -9,6 +9,7 @@ import { InitWorldEdges, landState, ResizeLand } from "../engine/land/land.ts"
 import type { TAmmoType } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { actionCommand } from "../input/actions.ts"
+import { loadPlacementSprites } from "./sprites.ts"
 
 export const W = 1024
 export const H = 512
@@ -36,8 +37,10 @@ export function setupGame(
   seed: string,
   turnTime = 45,
   paint?: (x: number, y: number) => number,
+  extra: string[] = [], // engine commands after the defaults, before the teams (e.g. `e$gmflags`)
 ): void {
   makeLand(paint)
+  loadPlacementSprites()
   initEngine()
   const scheme = defaultSchemes[0] as (typeof defaultSchemes)[number]
   const ammo = (defaultWeaponSets[0] as { ammo: string }).ammo
@@ -60,6 +63,7 @@ export function setupGame(
     "e$minesnum 0",
     "e$explosives 0",
     `e$sd_turns ${scheme.suddendeath}`,
+    ...extra,
     ...team("Red", 0xff_00_00),
     ...team("Blue", 0x00_00_ff),
   ])

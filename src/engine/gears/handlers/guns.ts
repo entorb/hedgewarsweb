@@ -26,6 +26,7 @@ import {
   hwGt,
   hwMul,
   hwMulI,
+  hwNeg,
   hwRound,
   hwSqr,
   hwSub,
@@ -121,7 +122,7 @@ function ShotgunShot(Gear: TGear): void {
       shotgunTargets.has(t.Kind) || t.Kind === TGearType.gtGrave ? blastDamage(Gear, t) : 0
     if (dmg <= 0) continue
     if (t.Kind === TGearType.gtGrave) {
-      t.dY = hwSub(t.dY, _0_1)
+      t.dY = hwNeg(_0_1) // assignment, not t.dY - 0.1
       t.Active = true
     } else {
       shotgunHit(Gear, t, dmg)

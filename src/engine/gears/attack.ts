@@ -26,6 +26,8 @@ import {
   gstHHHJump,
   gstMoving,
   gstSubmersible,
+  gsttmpFlag,
+  gstWait,
   lfCurHogCrate,
   NoPointX,
 } from "../consts.ts"
@@ -43,11 +45,12 @@ import {
   hwMulI,
   hwNeg,
   hwRound,
+  hwSign,
   hwSub,
   int2hwFloat,
   SignAs,
 } from "../fixed.ts"
-import { _0_5, _1, _1000 } from "../fixedConsts.ts"
+import { _0, _0_5, _0_02, _0_03, _1, _1_5, _1000 } from "../fixedConsts.ts"
 import { landState } from "../land/land.ts"
 import { AmmoUsed } from "../stats.ts"
 import { TAmmoType, TGearType, THogEffect, TSound } from "../types.ts"
@@ -55,6 +58,7 @@ import { vars } from "../variables.ts"
 import type { TGear, THedgehog } from "./gear.ts"
 import { AfterAttack } from "./hedgehog.ts"
 import { AddGear } from "./list.ts"
+import { IsHogFacingLeft } from "./utils.ts"
 
 const gf = (flag: number): boolean => (landState.GameFlags & flag) !== 0
 const ammoz = (a: TAmmoType) => vars.Ammoz[a] as (typeof vars.Ammoz)[number]
@@ -102,6 +106,80 @@ const attackCases: Partial<Record<TAmmoType, (c: AttackCtx) => TGear | null>> = 
       hwMul(c.yy, _0_5),
       0,
     ),
+  [TAmmoType.amFirePunch]: (c) =>
+    AddGear(c.lx + hwSign(c.Gear.dX) * 10, c.ly, TGearType.gtFirePunch, 0, c.xx, _0, 0),
+  [TAmmoType.amBaseballBat]: (c) => {
+    const g = AddGear(
+      c.lx + hwSign(c.Gear.dX) * 10,
+      c.ly,
+      TGearType.gtShover,
+      gsttmpFlag,
+      hwMul(c.xx, _0_5),
+      hwMul(c.yy, _0_5),
+      0,
+    )
+    PlaySound(TSound.sndBaseballBat)
+    return g
+  },
+  // uGearsHedgehog.pas:365
+  [TAmmoType.amMine]: (c) =>
+    AddGear(
+      c.lx + hwSign(c.Gear.dX) * 7,
+      c.ly,
+      TGearType.gtMine,
+      gstWait,
+      SignAs(_0_02, c.Gear.dX),
+      _0,
+      0,
+    ),
+  // uGearsHedgehog.pas:387
+  [TAmmoType.amDynamite]: (c) =>
+    AddGear(
+      c.lx + hwSign(c.Gear.dX) * 7,
+      c.ly,
+      TGearType.gtDynamite,
+      0,
+      SignAs(_0_03, c.Gear.dX),
+      _0,
+      5000,
+    ),
+  // uGearsHedgehog.pas:416
+  [TAmmoType.amParachute]: (c) => {
+    const faceLeft = IsHogFacingLeft(c.Gear)
+    const g = AddGear(c.lx, c.ly, TGearType.gtParachute, 0, _0, _0, 0)
+    if (faceLeft && g) g.Tag = -1
+    PlaySound(TSound.sndParachute)
+    return g
+  },
+  // uGearsHedgehog.pas:364
+  [TAmmoType.amRope]: (c) => AddGear(c.lx, c.ly, TGearType.gtRope, 0, c.xx, c.yy, 0),
+  // CurWeapon.Pos (girder shape / cursor direction) travels as the new gear's X or State
+  [TAmmoType.amGirder]: (c) => AddGear(0, 0, TGearType.gtGirder, c.CurWeapon.Pos, _0, _0, 0),
+  [TAmmoType.amRubber]: (c) => {
+    const g = AddGear(0, 0, TGearType.gtGirder, c.CurWeapon.Pos, _0, _0, 0)
+    if (g) g.AmmoType = TAmmoType.amRubber
+    return g
+  },
+  // Pos (cursor direction) travels as the plane's X
+  [TAmmoType.amAirAttack]: (c) => AddGear(c.CurWeapon.Pos, 0, TGearType.gtAirAttack, 0, _0, _0, 0),
+  [TAmmoType.amMineStrike]: (c) => AddGear(c.CurWeapon.Pos, 0, TGearType.gtAirAttack, 1, _0, _0, 0),
+  [TAmmoType.amTeleport]: (c) => AddGear(c.CurWeapon.Pos, 0, TGearType.gtTeleport, 0, _0, _0, 0),
+  // uGearsHedgehog.pas:456
+  [TAmmoType.amLowGravity]: () => {
+    PlaySound(TSound.sndLowGravity)
+    vars.cGravity = vars.cMaxWindSpeed
+    vars.cGravityf = 0.000_25
+    vars.cLowGravity = true
+    return null
+  },
+  // uGearsHedgehog.pas:462
+  [TAmmoType.amExtraDamage]: () => {
+    PlaySound(TSound.sndExtraDamage)
+    vars.cDamageModifier = _1_5
+    return null
+  },
+  // uGearsHedgehog.pas:435
+  [TAmmoType.amSwitch]: (c) => AddGear(c.lx, c.ly, TGearType.gtSwitcher, 0, _0, _0, 0),
   [TAmmoType.amSkip]: () => {
     ParseCommand("/skip")
     return null

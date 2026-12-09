@@ -131,3 +131,17 @@ export function doStepMortar(Gear: TGear): void {
   if ((vars.GameTicks & 0x3f) === 0)
     AddVisualGear(hwRound(Gear.X), hwRound(Gear.Y), TVisualGearType.vgtSmokeTrace)
 }
+
+// uGearsHandlersMess.pas:2347 dynamite: fuse ticks, Tag drives the burning-fuse sprite
+export function doStepDynamite(Gear: TGear): void {
+  doStepFallingGear(Gear)
+  vars.AllInactive = false
+  if (Gear.Timer % 166 === 0) Gear.Tag++
+  if (Gear.Timer === 1000) makeHogsWorry(Gear.X, Gear.Y, 75, Gear.Kind)
+  if (Gear.Timer === 0) {
+    doMakeExplosion(hwRound(Gear.X), hwRound(Gear.Y), Gear.Boom, Gear.Hedgehog, EXPLAutoSound)
+    DeleteGear(Gear)
+    return
+  }
+  Gear.Timer--
+}

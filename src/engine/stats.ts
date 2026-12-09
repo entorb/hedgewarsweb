@@ -1,7 +1,8 @@
-// Port of uStats.pas (game statistics; taunt voices of TurnReaction arrive with sounds in Phase 5).
+// Port of uStats.pas (game statistics, TurnReaction taunts).
 import { cMaxHHIndex } from "./consts.ts"
-import type { TClan, TGear, THedgehog } from "./gears/gear.ts"
-import type { TAmmoType } from "./types.ts"
+import { emit, PlaySound, visualRandom } from "./events.ts"
+import type { TClan, TGear, THedgehog, TTeam } from "./gears/gear.ts"
+import { type TAmmoType, TSound } from "./types.ts"
 import { vars } from "./variables.ts"
 
 const fresh = () => ({
@@ -181,6 +182,120 @@ export function TurnStats(): void {
   if (killed.length > 0) s.ClanDeathLog.unshift({ Turn: s.FinishedTurnsTotal, KilledClans: killed })
 }
 
+// AddVoice (uSound.pas): queued voice line = sound event with the team's voicepack
+const voice = (snd: TSound, vp: string | null | undefined): void => PlaySound(snd, vp ?? undefined)
+const pickVoice = (snds: TSound[]): TSound => snds[visualRandom(snds.length)] as TSound
+const cur = (): THedgehog => vars.CurrentHedgehog as THedgehog
+const curVp = (): string | undefined => vars.CurrentTeam?.voicepack
+const prevVp = (): string | undefined => vars.PreviousTeam?.voicepack
+
+// uStats.pas:270 hog hurt, poisoned or killed itself
+function reactSelfHarm(name: string): void {
+  const st = cur().stats
+  if (st.StepDamageGiven === st.StepDamageRecv && st.StepDamageRecv >= 1 && !st.StepDied) {
+    emit({ type: "caption", text: `${name} hurt itself!` })
+    const i = visualRandom(3)
+    if (i === 0) voice(TSound.sndStupid, prevVp())
+    else voice(i === 1 ? TSound.sndBugger : TSound.sndDrat, curVp())
+  } else voice(TSound.sndStupid, prevVp())
+}
+
+// uStats.pas:270 own team/clan member hurt (sacrifice counted in killsCheck)
+function reactClanHarm(killsCheck: number): void {
+  const s = statsState
+  const vp = s.vpHurtSameClan
+  if (s.DamageTurn > s.DamageClan || s.Kills - s.KillsSD > s.KillsClan) {
+    if (visualRandom(2) === 0) voice(TSound.sndNutter, curVp())
+    else voice(TSound.sndWatchIt, vp)
+  } else if (
+    visualRandom(2) === 0 &&
+    (s.DamageTeam !== 0 || s.KillsTeam > killsCheck || s.PoisonTeam !== 0)
+  )
+    voice(TSound.sndSameTeam, vp)
+  else voice(TSound.sndTraitor, vp)
+}
+
+const threats = [
+  TSound.sndRegret,
+  TSound.sndGonnaGetYou,
+  TSound.sndIllGetYou,
+  TSound.sndJustYouWait,
+]
+
+// uStats.pas:270 enemy hurt, poisoned or killed
+function reactEnemyHarm(killsCheck: number): void {
+  const s = statsState
+  const vp = curVp()
+  if (s.Kills > killsCheck + 2) voice(TSound.sndAmazing, vp)
+  else if (s.Kills === killsCheck + 2)
+    voice(pickVoice([TSound.sndBrilliant, TSound.sndExcellent]), vp)
+  else if (s.Kills === killsCheck + 1) voice(TSound.sndEnemyDown, vp)
+  // shortcut: the fallback threat queued after sndRevenge (missing sound file) is not played
+  else if (cur().stats.GotRevenge) voice(TSound.sndRevenge, cur().Team.voicepack)
+  else if (s.LeaveMeAlone)
+    voice(pickVoice([TSound.sndCutItOut, TSound.sndLeaveMeAlone]), s.vpHurtEnemy)
+  else voice(pickVoice(threats), s.vpHurtEnemy)
+}
+
+// uStats.pas:270 damaging weapon used without any effect
+function reactMiss(): void {
+  const snd = cur().stats.Sacrificed
+    ? pickVoice([TSound.sndMissed, TSound.sndStupid, TSound.sndNutter])
+    : TSound.sndMissed
+  voice(snd, prevVp())
+}
+
+const enemyHarmed = (killsCheck: number): boolean =>
+  cur().stats.StepDamageGiven !== 0 ||
+  cur().stats.StepKills > killsCheck ||
+  statsState.PoisonTurn !== 0
+
+const missed = (killsCheck: number): boolean => {
+  const s = statsState
+  return (
+    s.AmmoDamagingUsed &&
+    s.Kills <= killsCheck &&
+    s.PoisonTurn === 0 &&
+    s.PoisonClan === 0 &&
+    s.DamageTurn === 0 &&
+    s.HitTargets === 0
+  )
+}
+
+const selfHarmed = (st: THedgehog["stats"]): boolean =>
+  !st.Sacrificed && (st.StepDamageRecv > 0 || st.StepPoisoned || st.StepDied)
+
+// uStats.pas:270 first blood: first damage, poison or kill of an enemy
+function firstBlood(): boolean {
+  const s = statsState
+  const hit = s.DamageTotal > 0 || s.KillsTotal > 0 || s.PoisonTotal > 0
+  if (!(s.StepFirstBlood && !s.FirstBlood && vars.ClansCount > 1 && hit)) return false
+  s.FirstBlood = true
+  voice(TSound.sndFirstBlood, curVp())
+  return true
+}
+
+// uStats.pas:270 end-of-turn taunt (all random() calls are unsynced)
+export function TurnReaction(): void {
+  const s = statsState
+  if (s.FinishedTurnsTotal === 0) return
+  const hh = cur()
+  hh.stats.FinishedTurns++
+  const killsCheck = s.KillsSD + (hh.stats.Sacrificed ? 1 : 0)
+  if (firstBlood()) return
+  if (selfHarmed(hh.stats)) reactSelfHarm(hh.Name)
+  else if (s.DamageClan !== 0 || s.KillsClan > killsCheck || s.PoisonClan !== 0)
+    reactClanHarm(killsCheck)
+  else if (enemyHarmed(killsCheck)) reactEnemyHarm(killsCheck)
+  else if (missed(killsCheck)) reactMiss()
+  else if (s.AmmoUsedCount > 0 && !s.isTurnSkipped) {
+    // timeout: no reaction
+  } else if (s.isTurnSkipped && !vars.PlacingHogs && !vars.PlacingKings) {
+    voice(TSound.sndCoward, prevVp())
+    emit({ type: "caption", text: `${hh.Name} skipped turn` })
+  }
+}
+
 // uStats.pas:400
 export function TurnStatsReset(): void {
   for (let t = 0; t < vars.TeamsCount; t++) {
@@ -220,4 +335,100 @@ export function TurnStatsReset(): void {
 export function AmmoUsed(am: TAmmoType): void {
   statsState.AmmoUsedCount++
   statsState.AmmoDamagingUsed ||= vars.Ammoz[am]?.isDamaging ?? false
+}
+
+// SendStat payloads of a finished game (uStats.pas:452), rendered by the frontend stats page
+export interface TeamRank {
+  rank: number
+  color: number
+  kills: number
+  team: string
+}
+export interface GameStats {
+  result: string // siGameResult
+  ranks: TeamRank[] // siTeamRank + siPlayerKills
+  awards: string[] // siMaxStepDamage … siKilledHHs, as pagegamestats.cpp words them
+}
+
+const hogLabel = (hh: THedgehog): string => `${hh.Name} (${hh.Team.TeamName})`
+
+// uStats.pas:452 best shot / best killer over all hogs (killer only if unique)
+function hogAwards(awards: string[]): void {
+  let msd = 0
+  let msdhh: THedgehog | null = null
+  let msk = 0
+  let mskhh: THedgehog | null = null
+  let mskcnt = 0
+  for (const team of vars.TeamsArray.slice(0, vars.TeamsCount)) {
+    for (const hh of team.Hedgehogs) {
+      if (hh.stats.MaxStepDamageGiven > msd) {
+        msdhh = hh
+        msd = hh.stats.MaxStepDamageGiven
+      }
+      if (hh.stats.MaxStepKills === msk) mskcnt++
+      else if (hh.stats.MaxStepKills > msk) {
+        mskcnt = 1
+        mskhh = hh
+        msk = hh.stats.MaxStepKills
+      }
+    }
+  }
+  if (msdhh) awards.push(`The best shot award was won by ${hogLabel(msdhh)} with ${msd} pts.`)
+  if (mskcnt === 1 && mskhh)
+    awards.push(`The best killer is ${hogLabel(mskhh)} with ${msk} kills in a turn.`)
+}
+
+// uStats.pas:452 team with the strictly highest value (first one wins ties)
+function maxTeam(key: keyof TTeam["stats"]): { v: number; name: string } {
+  const best = { v: 0, name: "" }
+  for (const t of vars.TeamsArray.slice(0, vars.TeamsCount)) {
+    if (t.stats[key] > best.v) Object.assign(best, { v: t.stats[key], name: t.TeamName })
+  }
+  return best
+}
+
+// uStats.pas:452 team awards and hog total
+function teamAwards(awards: string[]): void {
+  const tk = maxTeam("TeamKills")
+  const ts = maxTeam("TurnSkips")
+  const td = maxTeam("TeamDamage")
+  if (tk.v > 1) awards.push(`${tk.name} killed ${tk.v} of their own hedgehogs.`)
+  if (ts.v > 2) awards.push(`${ts.name} was scared and skipped turn ${ts.v} times.`)
+  if (td.v > 30)
+    awards.push(`${td.name} thought it's good to shoot their own hedgehogs for ${td.v} pts.`)
+  if (vars.KilledHHs > 0)
+    awards.push(`A total of ${vars.KilledHHs} hedgehog(s) were killed during this round.`)
+}
+
+const rankOf = (rank: number, t: TTeam): TeamRank => ({
+  rank,
+  color: t.Clan?.Color ?? 0,
+  kills: t.stats.Kills,
+  team: t.TeamName,
+})
+
+// uStats.pas:452 survivors rank 1, then clans in reverse death order (same turn = same rank)
+function ranking(): TeamRank[] {
+  const teams = vars.TeamsArray.slice(0, vars.TeamsCount)
+  const ranks = teams.filter((t) => (t.Clan?.ClanHealth ?? 0) > 0).map((t) => rankOf(1, t))
+  let currentRank = ranks.length > 0 ? 2 : 1
+  for (const entry of statsState.ClanDeathLog) {
+    let i = 0
+    for (const clan of entry.KilledClans) {
+      if (clan.ClanHealth !== 0 || clan.StatsHandled) continue
+      for (const t of teams) if (t.Clan === clan) ranks.push(rankOf(currentRank, t))
+      clan.StatsHandled = true
+      i++
+    }
+    currentRank += i
+  }
+  return ranks
+}
+
+// uStats.pas:452 (graphs, siTeamStats and Lua achievements not ported)
+export function SendStats(result: string): GameStats {
+  const awards: string[] = []
+  hogAwards(awards)
+  teamAwards(awards)
+  return { result, ranks: ranking(), awards }
 }

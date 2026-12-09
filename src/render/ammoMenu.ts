@@ -2,6 +2,7 @@
 // icons from Graphics/AmmoMenu, grayed out with turns left while delayed. Reads engine state,
 // acts only through commands (`setweap`, `ammomenu`).
 import type { GameObjects, Scene } from "phaser"
+import { ammoName } from "../engine/ammos.ts"
 import type { TAmmo } from "../engine/ammoz.ts"
 import { ParseCommand } from "../engine/commands.ts"
 import {
@@ -10,7 +11,7 @@ import {
   cMaxSlotAmmoIndex,
   cMaxSlotIndex,
 } from "../engine/consts.ts"
-import { TAmmoStrId, TAmmoType, TSprite } from "../engine/types.ts"
+import { TAmmoType, TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 
@@ -22,10 +23,6 @@ export const preloadAmmoMenu = (scene: Scene): void => {
   for (const s of [TSprite.sprAMAmmos, TSprite.sprAMAmmosBW, TSprite.sprTurnsLeft])
     queueSprite(scene, s, "")
 }
-
-// shortcut: English names from the TAmmoStrId enum ("sidClusterBomb" → "Cluster Bomb"), load Locale/*.txt with i18n
-export const ammoName = (a: TAmmoType): string =>
-  TAmmoStrId[vars.Ammoz[a]?.NameId ?? 0]?.slice(3).replace(/([a-z])([A-Z])/gu, "$1 $2") ?? ""
 
 // turns until the weapon is usable; >= 0 means still delayed (uWorld.pas STurns)
 const skipTurns = (a: TAmmoType): number =>

@@ -114,6 +114,7 @@ import { TeamGoneEffect } from "../teams.ts"
 import { TAmmoType, TGearType, THogEffect, TSound, TWorldEdge } from "../types.ts"
 import { vars } from "../variables.ts"
 import { Attack } from "./attack.ts"
+import { PickUp } from "./crates.ts"
 import type { TGear, THedgehog } from "./gear.ts"
 import { doStepFallingGear } from "./handlers/falling.ts"
 import { AddGear, DeleteGear, InsertGearToList, RemoveGearFromList } from "./list.ts"
@@ -866,8 +867,8 @@ function drivenPickup(HHGear: TGear, hh: THedgehog): void {
     ) {
       HHGear.Message |= gmAttack
     }
-    // shortcut: PickUp of crates arrives with crates (Phase 5); CheckGearNear keeps the Pascal call
-    CheckGearNear(HHGear, TGearType.gtCase, 36, 36)
+    const t = CheckGearNear(HHGear, TGearType.gtCase, 36, 36)
+    if (t !== null) PickUp(HHGear, t)
   }
 }
 

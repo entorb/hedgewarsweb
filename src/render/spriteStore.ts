@@ -54,5 +54,7 @@ export function frameIndex(scene: Scene, spr: TSprite, frame: number): number {
   if (!src || d.w <= 0 || d.h <= 0) return 0
   const rows = Math.max(1, Math.floor(src.height / d.h))
   const cols = Math.max(1, Math.floor(src.width / d.w))
-  return (frame % rows) * cols + Math.trunc(frame / rows)
+  // themes may ask for more frames than the image has (flakes = 40 frames, 1 image): wrap like the Pascal draw
+  const f = frame % (rows * cols)
+  return (f % rows) * cols + Math.trunc(f / rows)
 }

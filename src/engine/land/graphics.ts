@@ -645,6 +645,12 @@ function drawTunnelReal(
   return { rect: { x: tx, y: ty, w: ddx, h: ddy }, wrap }
 }
 
+// uLandGraphics.pas:1312
+export const CheckLandValue = (X: number, Y: number, LandFlag: number): boolean =>
+  (X & landState.LAND_WIDTH_MASK) !== 0 ||
+  (Y & landState.LAND_HEIGHT_MASK) !== 0 ||
+  ((landState.Land[Y * landState.LAND_WIDTH + X] as number) & LandFlag) === 0
+
 // uLandGraphics.pas:1340 DrawTunnel (bullet tunnel through land); returns the changed rects
 export function DrawTunnel(
   X: hwFloat,
