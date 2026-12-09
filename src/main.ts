@@ -1,0 +1,16 @@
+import { AUTO, Game, Scale } from "phaser"
+import { Boot } from "./render/scenes/Boot.ts"
+
+const game = new Game({
+  type: AUTO,
+  parent: "game-container",
+  backgroundColor: "#131252",
+  scale: { mode: Scale.RESIZE },
+  input: { activePointers: 3 },
+  scene: [Boot],
+})
+
+// Dev-only handle for browser debugging (Playwright `page.evaluate`).
+if (import.meta.env.DEV) {
+  ;(globalThis as unknown as { __game: Game }).__game = game
+}

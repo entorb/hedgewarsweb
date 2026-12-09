@@ -5,12 +5,14 @@
 Port Hedgewars (`original/`, Pascal engine + Qt frontend) to a browser PWA built with TypeScript, Vite and Phaser 4.
 
 In scope:
+
 - Local games: hotseat (N humans, one device) and humans vs AI.
 - Generated maps (template, maze, perlin), image maps, forts.
 - Teams, schemes, weapon sets: create, edit, persist.
 - Installable PWA, playable offline after first load.
 
 Out of scope for now:
+
 - Online multiplayer, `gameServer/`, IPC/net code (`uIO.pas` network part, `uChat.pas` net chat)
 - Video recording (`uVideoRec.pas`, `avwrapper/`)
 - Map editor / hand-drawn maps (`uLandPainted.pas`, `QTfrontend/drawmapscene*`)
@@ -47,6 +49,7 @@ Rejected alternative: Pascal → `pas2c` (exists in `original/tools/pas2c`) → 
 | Misc | `uStats.pas`, `uCaptions.pas`, `uLocale.pas`, `uConsts.pas`, `uTypes.pas` | |
 
 ### 2.2 Frontend (`original/QTfrontend/`, Qt C++)
+
 - `model/gameSchemeModel.cpp` – default schemes (Default, Pro Mode, Shoppa, …)
 - `weapons.h`, `hwconsts.h` (`cDefaultAmmoStore`) – default weapon sets as ammo strings (4 parts: count, probability, delay, crate amount)
 - `team.h/.cpp` – team format (name, grave, fort, voice, flag, hats, hog names, bot level)
@@ -54,6 +57,7 @@ Rejected alternative: Pascal → `pas2c` (exists in `original/tools/pas2c`) → 
 - `binds.h` – default key bindings
 
 ### 2.3 Data (`original/share/hedgewars/Data`, 191 MB)
+
 | Dir | Size | Use |
 |---|---|---|
 | Graphics | 7 MB | sprites, `Hedgehog/` anim strips, `Hats/` (300), `Graves/`, `Flags/`, `AmmoMenu/` |
@@ -75,6 +79,7 @@ License: GPLv2 code; assets mixed GPL/CC/other (see `original/CREDITS`, per-dir 
 ## 3. Architecture
 
 ### 3.1 Principles
+
 - **Engine is pure TS**, zero Phaser imports, deterministic, unit-testable in vitest/Node.
 - **Phaser 4 = view layer**: renders engine state, captures input, plays audio.
 - Engine ↔ view communication: engine exposes state (gear list, land, teams) + emits events (`explosion`, `sound`, `caption`, `landChanged(rect)`, `turnStart` …). View never mutates engine state; input becomes engine commands.
@@ -83,7 +88,8 @@ License: GPLv2 code; assets mixed GPL/CC/other (see `original/CREDITS`, per-dir 
 - No physics engine (Arcade/Matter not used): Hedgewars physics is custom pixel-mask based.
 
 ### 3.2 Folder layout
-```
+
+```text
 index.html
 vite.config.ts
 tsconfig.json
@@ -92,7 +98,7 @@ public/
   manifest.webmanifest
   sw.js                    # or generated (see Phase 1)
   icons/                   # gitignored, generated from original/misc/hedgewars.png
-  data -> ../original/share/hedgewars/Data   # gitignored symlink in dev; build copies subset
+  (no data symlink: vite.config.ts `originalData` plugin serves /data from original/ in dev, copies subset to dist/data on build)
 src/
   main.ts                  # Phaser.Game config
   engine/
@@ -159,6 +165,7 @@ Reason: v3 = play on the official server. Net play is lockstep: server only rela
 
 Implementation: sign + two uint32 (`hi` = Round, `lo` = Frac) stored in plain numbers; 64-bit multiply via 16-bit limbs (or `Math.imul` pieces); `hwSqrt`, `Distance`, `AngleSin/Cos` table, `vector2Angle` ported literally. Hot paths use mutable scratch values to avoid allocations. `BigInt` only in tests as reference oracle.
 Other exactness rules:
+
 - `uRandom` port is integer-only → exact by construction; keep every `GetRandom`/`AddRandomness` call in the same order as Pascal.
 - No `Math.random`/float math inside `engine/` except where Pascal itself uses `real`/`extended` (e.g. `DxDy2Angle`, AI); visual gears may use floats (Pascal visual gears are not synced either).
 - Gear list order, uid assignment and per-kind defaults identical to `uGearsList.pas`.
@@ -187,6 +194,7 @@ Render: `LandPixels` → `CanvasTexture`/`DynamicTexture` split into tiles (e.g.
 Each phase ends playable/demonstrable, checks green (`scripts/run_checks.sh`), one commit per feature.
 
 ### Phase 0 – Tooling (½ day)
+
 - `tsconfig.json` (strict, `moduleResolution: bundler`, `noUncheckedIndexedAccess`).
 - `biome.json` ignoring `original/`, `dist/`, `public/data`.
 - `vite.config.ts`, `index.html`, `package.json` scripts: `dev`, `build`, `preview`, `test`.
@@ -195,6 +203,7 @@ Each phase ends playable/demonstrable, checks green (`scripts/run_checks.sh`), o
 - Fix AGENTS.md: Phaser 3 → Phaser 4 (package has `phaser ^4.2.1`).
 
 ### Phase 1 – Skeleton + PWA (1-2 days)
+
 - Phaser 4 game, `Scale.FIT`/`RESIZE`, scenes Boot → Menu (placeholder).
 - Asset pipeline (no original asset is ever committed, see §9): dev symlink `public/data` → `original/share/hedgewars/Data` (gitignored); build script copies needed subset (exclude Locale, CJK fonts, Missions, Scripts initially) → keeps `dist` ~100 MB, music lazily cached.
 - `vite-plugin-pwa` (manifest + Workbox SW, runtime caching rules from §3.3), installable, offline reload works.
@@ -202,12 +211,14 @@ Each phase ends playable/demonstrable, checks green (`scripts/run_checks.sh`), o
 - Acceptance: Lighthouse PWA installable; reload offline shows menu.
 
 ### Phase 2 – Engine foundation (3-5 days)
+
 - `fixed.ts`, `sinTable.ts`, `random.ts` (bit-exact, `uRandom` is pure 32-bit integer math), `consts.ts`, `types.ts` enums (`TGearType`, `TAmmoType`, `TSound`, `TSprite`, `TVisualGearType`, `gst*` state flags, `gm*` message flags, `lf*` land flags).
 - `fixed.ts` bit-exact (hi/lo uint32 + sign), BigInt oracle in tests.
 - Reference engine build (`fpc`) + `gen_golden.sh` → fixtures.
 - Tests: RNG sequence for fixed seed matches original engine output; fixed-point ops incl. overflow/negative/`hwRound` truncation edge cases match fixtures.
 
 ### Phase 3 – Terrain (1-2 weeks)
+
 - `templates.ts`: parse `map_templates.yaml` (YAML parser needed → small dep `yaml`, or convert once to JSON at build time).
 - Port `SelectTemplate`, `GenTemplated` (`SetPoints`, mirror/flip/invert, `Distort2`, `DivideEdges`, `BezierizeEdge`, `FillLand`), `GenMaze`, `GenPerlin`.
 - Theme loading (`theme.cfg`), land texturing (`LandTex.png` tiling, border `Border.png`, `PrettifyLandAlpha` optional), theme objects (`uLandObjects.AddThemeObjects`, girders).
@@ -217,6 +228,7 @@ Each phase ends playable/demonstrable, checks green (`scripts/run_checks.sh`), o
 - Acceptance: menu → "Generate map" with seed + template filter (All/Small/Medium/Large/Cavern/Wacky) + map type renders same shapes as original for same seed (visual compare with original preview); click blows holes.
 
 ### Phase 4 – Gears & hedgehogs (2-3 weeks)
+
 - `gear.ts` (TGear fields: X, Y, dX, dY, Radius, Elasticity, Friction, State, Message, Timer, Health, Damage, Angle, Power, Pos, Tag, Kind, Hedgehog, uid, Karma, …), `list.ts` (`AddGear` defaults per kind), `process.ts` (gear loop + turn state machine).
 - `collisions.ts` port (`TestCollisionXwithGear`, `TestCollisionYwithGear`, `TestCollisionXKick/YKick`, `CheckGearsCollision`, `CalcSlopeTangent`, proximity cache).
 - `doStepFallingGear` (core bounce physics), `doStepDrowningGear`, `CheckGearDrowning`.
@@ -228,6 +240,7 @@ Each phase ends playable/demonstrable, checks green (`scripts/run_checks.sh`), o
 - Acceptance: 2 teams spawn, walk, jump, fall, drown, turn timer passes turn.
 
 ### Phase 5 – Weapons batch 1 + game flow (2-3 weeks)
+
 - Weapons: Grenade, Cluster bomb, Bazooka, Mortar, Shotgun, Desert Eagle, Fire punch, Baseball bat, Mine, Dynamite, Skip, Rope (`uGearsHandlersRope.pas`), Parachute, Girder, Teleport, Airstrike, Low gravity, Extra damage.
 - Ammo menu (HUD, `Graphics/AmmoMenu`, `Ammoz` names/icons), ammo counts & delays per weapon set.
 - Turn flow: retreat time, damage display (`stChDmg`), health bars sort, crates (`SpawnBoxOfSmth`, health/ammo/utility), wind (`cWindSpeed`, visual bar), sudden death (water rise, health decrease), win detection, end-of-game stats screen.
@@ -236,6 +249,7 @@ Each phase ends playable/demonstrable, checks green (`scripts/run_checks.sh`), o
 - Acceptance: full hotseat match to a winner with Default scheme & weapon set (batch 1 weapons only).
 
 ### Phase 6 – Local game setup UI (1-2 weeks)
+
 - Menu: Local game, Settings, Credits.
 - Team editor: name, hog names (random from `Names/`), hats (300), grave, fort, flag, voice, bot level (Human, AI 1-5). Defaults: 2 sample teams.
 - Game setup: add teams (2-8), hog count per team, team color, scheme (defaults from `gameSchemeModel.cpp`), weapon set (defaults from `weapons.h`), map type/seed/filter/theme with live preview (port `GenPreview` → small canvas).
@@ -246,16 +260,19 @@ Each phase ends playable/demonstrable, checks green (`scripts/run_checks.sh`), o
 - Touch controls (port `uTouch.pas` concepts: on-screen arrows, jump, fire, weapon button, pinch zoom).
 
 ### Phase 7 – AI (2-3 weeks)
+
 - Port `uAIMisc` (land/danger analysis, `TestColl*`, `RateExplosion`, `RateShove`), `uAIAmmoTests` (per-weapon test functions, `AmmoTests` table), `uAIActions`, `uAI.Think`/`Walk`.
 - Worker protocol, timeouts replacing `SDL_Delay`/`StopThinking`.
 - Bot levels 1-5 (accuracy noise).
 - Acceptance: human vs AI match; AI uses batch-1 weapons sensibly; UI stays responsive (no main-thread stalls > 16 ms).
 
 ### Phase 8 – Remaining weapons (ongoing, 3-6 weeks)
+
 Port remaining `doStep*` handlers in groups (see `handlers/` layout): Bee, Homing, Watermelon, Hellish bomb, Napalm, Molotov, Gas bomb, Ballgun, RC plane, Cake, Kamikaze, Seduction, Drill, Drill strike, Pick hammer, Blow torch, Jetpack, Birdy, Portal gun, Piano, Sine gun, Flamethrower, Sticky mine, Air mine, Hammer, Resurrector, Snowball, Tardis, Land gun, Ice gun, Knife, Rubber, Creeper, Minigun, Switch hog, Mine strike, Vampirism, Invulnerable, Extra time, Laser sight, Sniper rifle.
 Each: handler port + AddGear defaults + render + sound + AI test + ammo menu entry + unit test where logic is non-trivial.
 
 ### Phase 9 – Optional (v1.x)
+
 - **Lua scripting**: `wasmoon` (Lua in WASM), port `uScript.pas` API (functions `AddGear`, `GetGearPosition`, `SetHealth`, `ShowMission`, … and hooks via `script.ts` bus). Unlocks game styles (`Data/Scripts/Multiplayer/*.lua`: Highlander, Racer, Capture the Flag, …), training, missions, campaigns. Note `ScriptReader` feeds file bytes into RNG (`AddRandomness`) – must replicate for identical behaviour. Lua number semantics must match the bundled `misc/liblua` (Lua 5.1, doubles) – check wasmoon version vs 5.1 differences (required for v3).
 - Localization from `Data/Locale/*.txt` / `.lua`.
 - Replays/demos: play `.hwd` demo files (comes almost free with bit-exact engine; also main test oracle, see §6).
@@ -275,6 +292,7 @@ Each: handler port + AddGear defaults + render + sound + AI test + ammo menu ent
 - **`port_progress.mjs`** built at Phase 4 start: drives the per-session TODO list.
 
 ### First sessions
+
 1. Phase 0+1: shell, tooling, PWA, `gen_screen_exports.mjs`.
 2. Phase 2: `fixed.ts`, `random.ts`, consts/types + tests + benchmark.
 3. Phase 3a: template land gen + land render + click-explosion.
@@ -290,12 +308,14 @@ Each: handler port + AddGear defaults + render + sound + AI test + ammo menu ent
 | **v3** | Online play on official server (protocol `HEDGEWARS_PROTO_VER 59`, `original/CMakeLists.txt:94`): |
 
 v3 details / prerequisites:
+
 - Engine bit-exact (decided above) + Lua scripts (rooms often use game styles) + all weapons + same `AddGear` defaults → full parity required, desync otherwise.
 - Browsers cannot open raw TCP; official server (`gameServer/`, Haskell, TCP port 46631) has no WebSocket endpoint → need a WebSocket↔TCP bridge (e.g. websockify-style proxy we host) or ask upstream for WS support.
 - Port frontend net protocol (`QTfrontend/net/newnetclient.cpp`, lobby/rooms/teams/config messages) and engine IPC message format (`uIO.pas`: timestamped commands, `+` keepalive, turn checksum) – engine messages are relayed as base64 `EM` packets.
 - Same seed/config serialization as Qt frontend (`QTfrontend/game.cpp` → engine config commands: `eseed`, `etheme`, `e$template_filter`, `eammloadt` …). Worth adopting this command format already in v1 as the internal game-config format → v3 reuse.
 
 ## 5. Pascal → TS porting conventions
+
 - Keep function names (`doStepBomb`, `doMakeExplosion`) for grep-ability; add `// uGearsHandlersMess.pas:<line>` reference comment at top of each ported function.
 - Pointers (`PGear`) → object refs; `nil` → `null`.
 - Pascal `div`/`mod` on LongInt → `Math.trunc(a / b)` / `%` (both truncate toward zero, same as Pascal).
@@ -310,7 +330,7 @@ v3 details / prerequisites:
 
 | Tool | Purpose | Source | When |
 |---|---|---|---|
-| `copy_assets.mjs` | copy needed subset of `original/share/hedgewars/Data` → `dist/data` (gitignored), fail with README hint if `original/` missing, exclude Locale, CJK fonts, Missions…; emit `assets.json` manifest (sprites + frame sizes from `uStore.pas` table) | new | Phase 1 |
+| `copy_assets.mjs` | done inside `vite.config.ts` (`originalData` plugin, no manifest yet). Was: copy needed subset of `original/share/hedgewars/Data` → `dist/data` (gitignored), fail with README hint if `original/` missing, exclude Locale, CJK fonts, Missions…; emit `assets.json` manifest (sprites + frame sizes from `uStore.pas` table) | new | Phase 1 |
 | `gen_templates.mjs` | `map_templates.yaml` → `templates.json` at build time (no YAML parser in bundle) | new | Phase 3 |
 | `gen_screen_exports.mjs` | PNG + text snapshot (texts, font px, hit targets, `SMALL` < 44 px touch) of every scene, desktop + mobile | adapt `../raptor/scripts/gen_screen_exports.mjs` (needs `globalThis.__game` in dev, `playwright-core` devDep) | Phase 1 onward; essential for menu/HUD/touch review |
 | `gen_land_png.mjs` | headless: run TS land gen for seed/template/type → PNG of `Land` mask + `LandPixels`; `--diff` against reference PNG | new | Phase 3 |
@@ -323,6 +343,7 @@ v3 details / prerequisites:
 In-game dev tools (dev build only, `import.meta.env.DEV`): `globalThis.__game` + `__engine` handle for scripts, debug overlay (tick, gear count, FPS, land flags under cursor), click-to-explode, step-one-tick key, seed/state dump to console.
 
 ## 6. Testing strategy
+
 - Unit (vitest, Node): fixed math, RNG sequence, YAML template parse, land gen determinism per seed (hash of `Land` array snapshot), collision functions, explosion damage formula, ammo store parsing, scheme/team serialization.
 - Scenario tests: headless engine – spawn hog over flat land, fire bazooka at angle/power, assert landing region & damage range.
 - Golden/oracle tests (bit-exactness): fixtures from original engine via `gen_golden.sh`; `.hwd` demo replays via `replay_demo.mjs` must match per-turn checksums.
@@ -331,6 +352,7 @@ In-game dev tools (dev build only, `import.meta.env.DEV`): `globalThis.__game` +
 - `scripts/run_checks.sh` must pass (types, biome, vitest, knip, audit).
 
 ## 7. Risks & mitigations
+
 | Risk | Mitigation |
 |---|---|
 | Effort (months for parity) | MVP = Phases 0-5 + 6 minimal; weapons incremental |
@@ -345,6 +367,7 @@ In-game dev tools (dev build only, `import.meta.env.DEV`): `globalThis.__game` +
 | Licensing of assets | keep credits, GPLv2 |
 
 ## 8. Milestones
+
 1. **M1** – Phase 0-1: installable empty PWA.
 2. **M2** – Phase 2-3: generated/image maps rendered, destructible.
 3. **M3** – Phase 4: hogs move, turns rotate.
@@ -355,11 +378,12 @@ In-game dev tools (dev build only, `import.meta.env.DEV`): `globalThis.__game` +
 8. **M8+** – Phase 9 options.
 
 ## 9. Decisions & open questions
+
 Decided:
+
 - PWA: `vite-plugin-pwa`.
 - Fixed point: bit-exact `hwFloat` from Phase 2 (v3 net play on official server).
 - Gamepad: v2, prepared by action-based `input.ts` + per-team binds in v1.
-
 - Menu UI: plain HTML overlay.
 - Assets: never committed. Read from `original/` (gitignored, see README) or copied into gitignored dirs (`public/data`, `public/icons`, `dist/`); deploy bundles them into `dist`. Generated tables (`scripts/gen_*.mjs` output from Pascal source) are code, not assets, and may be committed.
 - Reference engine (`fpc`, golden data, `.hwd` replay oracle): skipped for now; bit-exactness verified by careful porting + unit tests until needed (latest before v3).
@@ -368,9 +392,9 @@ Decided:
 
 | Phase | Status |
 |---|---|
-| 0 Tooling | todo |
-| 1 Skeleton + PWA | todo |
-| 2 Engine foundation | todo |
+| 0 Tooling | done |
+| 1 Skeleton + PWA | done (menu placeholder, offline reload verified, precache 3.8 MB) |
+| 2 Engine foundation | done (`fixed.ts` vs BigInt oracle, `random.ts`, `consts.ts`, generated `sinTable.ts`/`fixedConsts.ts`/`types.ts`; no golden fixtures, reference engine skipped. Bench: fixed ~6.5x slower than doubles, ~100 ns/op incl. allocation → optimize in Phase 4 if profiling demands) |
 | 3 Terrain | todo |
 | 4 Gears & hedgehogs | todo |
 | 5 Weapons batch 1 + game flow | todo |
