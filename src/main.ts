@@ -1,5 +1,6 @@
 import { AUTO, Game, Scale } from "phaser"
 import { Boot } from "./render/scenes/Boot.ts"
+import { Game as GameScene } from "./render/scenes/Game.ts"
 
 const game = new Game({
   type: AUTO,
@@ -7,7 +8,7 @@ const game = new Game({
   backgroundColor: "#131252",
   scale: { mode: Scale.RESIZE },
   input: { activePointers: 3 },
-  scene: [Boot],
+  scene: [Boot, GameScene],
 })
 
 // Dev-only handle for browser debugging (Playwright `page.evaluate`).
