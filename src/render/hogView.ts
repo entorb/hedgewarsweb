@@ -23,15 +23,27 @@ import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 import { SpritesData } from "./sprites.ts"
 
 const HAT_DIR = "data/Graphics/Hats"
-const requested = new Set<string>()
+// hats requested per scene: a failed load is not retried in this scene, a later scene retries it
+const requested = new WeakMap<Scene, Set<string>>()
+
+function requestedOf(scene: Scene): Set<string> {
+  let keys = requested.get(scene)
+  if (!keys) {
+    keys = new Set()
+    requested.set(scene, keys)
+    scene.events.once("shutdown", () => requested.delete(scene))
+  }
+  return keys
+}
 
 // hat sheets are 32x32 frames (64x512 classic animated, 32/64 x 32 simple hats); loaded on first use
 function hatTexture(scene: Scene, name: string): string | null {
   if (name === "NoHat") return null
   const key = `hat-${name}`
   if (scene.textures.exists(key)) return key
-  if (!requested.has(key)) {
-    requested.add(key)
+  const pending = requestedOf(scene)
+  if (!pending.has(key)) {
+    pending.add(key)
     scene.load.spritesheet(key, `${HAT_DIR}/${name}.png`, { frameWidth: 32, frameHeight: 32 })
     if (!scene.load.isLoading()) scene.load.start()
   }

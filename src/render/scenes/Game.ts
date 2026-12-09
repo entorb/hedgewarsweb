@@ -2,6 +2,7 @@ import { type Input, Scene } from "phaser"
 import { engineConfig, type GameSetup } from "../../data/gameConfig.ts"
 import { defaultSchemes, defaultWeaponSets } from "../../data/presets.ts"
 import { sampleTeams } from "../../data/teams.ts"
+import { setThinker } from "../../engine/ai/ai.ts"
 import { ParseCommand } from "../../engine/commands.ts"
 import { EXPLAutoSound } from "../../engine/consts.ts"
 import { onEngineEvent } from "../../engine/events.ts"
@@ -23,6 +24,7 @@ import {
 import { state } from "../../ui/state.ts"
 import { showStats } from "../../ui/stats.ts"
 import { isTouchDevice, mountTouchControls } from "../../ui/touchControls.ts"
+import { createWorkerThinker } from "../../workers/aiThinker.ts"
 import { Backdrop, preloadBackdrop } from "../backdrop.ts"
 import { GearView, preloadGearSprites } from "../gearView.ts"
 import { buildLand, type LandBuild } from "../landLoader.ts"
@@ -30,6 +32,12 @@ import { LandView } from "../landView.ts"
 import { attachSound, playMusic } from "../sound.ts"
 import { createTickRunner } from "../tickRunner.ts"
 import { preloadVisualSprites, VisualView } from "../visualView.ts"
+
+const aiThinker = createWorkerThinker()
+
+// uInputHandler.pas:196 Trusted: keys only drive local human hogs, bots ignore them
+const humanTurn = (): boolean =>
+  vars.CurrentTeam != null && !vars.CurrentTeam.ExtDriven && vars.CurrentHedgehog?.BotLevel === 0
 
 const DEBUG_RADIUS = 50
 
@@ -89,6 +97,7 @@ export class Game extends Scene {
     const { width, height } = this.land
     this.backdrop = new Backdrop(this, this.land)
     this.view = new LandView(this, this.land)
+    setThinker(aiThinker)
     initEngine()
     applyConfig(engineConfig(this.setup))
     startGame()
@@ -134,7 +143,7 @@ export class Game extends Scene {
     this.input.on("pointerup", (p: Input.Pointer) => {
       // uTouch/QTfrontend binds: left click while choosing a target = "put" (world coordinates)
       if (!(dragged || vars.bShowAmmoMenu || p.rightButtonReleased()) && vars.isCursorVisible) {
-        ParseCommand(`put ${Math.round(p.worldX)} ${Math.round(p.worldY)}`)
+        ParseCommand(`put ${Math.round(p.worldX)} ${Math.round(p.worldY)}`, humanTurn())
         return
       }
       // dev builds only: players must not blow up the map by clicking
@@ -176,7 +185,7 @@ export class Game extends Scene {
         return
       }
       const cmd = actionCommand(action, down)
-      if (cmd) ParseCommand(cmd)
+      if (cmd) ParseCommand(cmd, humanTurn())
     }
     const onAction = createActionInput(this.currentBinds, emit)
     this.cleanup.push(attachKeyboard(window, onAction))

@@ -90,6 +90,7 @@ export function showTeamKeys(team: Team, onBack: () => void): void {
       el("h1", {}, `Keys of ${team.name}`),
       bindsFieldset(store, () => showTeamKeys(team, onBack)),
       button("Use global keys", () => {
+        stopCapture()
         team.binds = undefined
         void saveTeams()
         showTeamKeys(team, onBack)

@@ -245,7 +245,7 @@ export function doPut(putX: number, putY: number): void {
 }
 
 function chPut(s: string): void {
-  const [x, y] = s.split(" ").map(Number)
+  const [x, y] = s.split(" ").filter(Boolean).map(int)
   doPut(x ?? NoPointX, y ?? 0)
 }
 

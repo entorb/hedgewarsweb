@@ -1,4 +1,5 @@
 // Port of uGearsHandlersMess.pas: doStepMine, doStepCase (mines, cases, barrels, targets).
+import { FreeActionsList } from "../../ai/ai.ts"
 import { AddCI, DeleteCI, TestCollisionYwithGear } from "../../collisions.ts"
 import {
   cBarrelHealth,
@@ -298,6 +299,7 @@ export function doStepCase(Gear: TGear): void {
   const k = Gear.Kind
   if ((Gear.Message & gmDestroy) !== 0) {
     DeleteGear(Gear)
+    FreeActionsList()
     SetAllToActive()
     const hg = vars.CurrentHedgehog?.Gear
     if (hg) hg.Message &= ~(gmLJump | gmHJump)

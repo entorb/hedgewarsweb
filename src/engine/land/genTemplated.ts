@@ -327,7 +327,7 @@ export function GenTemplated(Template: TEdgeTemplate): void {
 // uLand.pas:359
 export function SelectTemplate(): number {
   const s = landState
-  // shortcut: rqLowRes (SmallTemplates only) not implemented, see PLAN.md §3.3
+  // shortcut: rqLowRes (SmallTemplates only) not implemented, see DONE.md §3.3
   if (s.cTemplateFilter === 0) {
     let l = GetRandom(GroupedTemplatesCount)
     do {

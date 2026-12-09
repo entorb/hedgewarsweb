@@ -1,4 +1,4 @@
-// Touch overlay (PLAN.md Phase 6): on-screen buttons emit the same actions as the keyboard.
+// Touch overlay (DONE.md Phase 6): on-screen buttons emit the same actions as the keyboard.
 // Cursor targeting needs no button: a tap on the world already sends `put x y` (Game.ts).
 import type { Action, ActionListener } from "../input/actions.ts"
 import { el } from "./dom.ts"
@@ -32,11 +32,17 @@ export function mountTouchControls(root: HTMLElement, emit: ActionListener): () 
   const box = el("div", { class: "touch" })
   for (const [action, label, text, area] of pads) {
     const b = el("button", { type: "button", class: `touch-${area}`, "aria-label": label }, text)
+    const pointers = new Set<number>() // several fingers on one button: release with the last
     b.addEventListener("pointerdown", (e) => {
       b.setPointerCapture(e.pointerId)
+      pointers.add(e.pointerId)
       set(action, true)
     })
-    for (const t of ["pointerup", "pointercancel"]) b.addEventListener(t, () => set(action, false))
+    for (const t of ["pointerup", "pointercancel"])
+      b.addEventListener(t, (e) => {
+        pointers.delete((e as PointerEvent).pointerId)
+        if (pointers.size === 0) set(action, false)
+      })
     b.addEventListener("contextmenu", (e) => e.preventDefault())
     box.append(b)
   }

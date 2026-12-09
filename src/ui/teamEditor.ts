@@ -187,7 +187,11 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
         { class: "row" },
         button("Random names", randomize(namegen.randomHogNames)),
         button("Random team", randomize(namegen.randomEverything)),
-        team && button("Keys", () => showTeamKeys(team, redraw)),
+        team &&
+          button("Keys", () => {
+            editorGen++ // drop pending randomizations: they would redraw over the keys screen
+            showTeamKeys(team, redraw)
+          }),
         button("Back", back),
       ),
     ),

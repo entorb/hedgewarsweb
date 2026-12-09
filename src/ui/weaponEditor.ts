@@ -4,7 +4,7 @@ import { AMMO_FIELDS, ammoDigit, setAmmoDigit, uniqueName, type WeaponSet } from
 import { AmmozInit } from "../engine/ammoz.ts"
 import { TAmmoStrId } from "../engine/types.ts"
 import { button, el, input, show } from "./dom.ts"
-import { saveWeaponSets, state } from "./state.ts"
+import { savePrefs, saveWeaponSets, state } from "./state.ts"
 
 // shortcut: English names from the TAmmoStrId enum ("sidClusterBomb" → "Cluster Bomb"), as ammos.ts ammoName
 // but without the engine state that is only set up inside a game
@@ -98,6 +98,7 @@ export function showWeaponEditor(onBack: () => void, selected = 0): void {
       ),
       button("Back", () => {
         void saveWeaponSets()
+        void savePrefs() // renames/deletes change prefs.weapons
         onBack()
       }),
     ),

@@ -2,7 +2,7 @@
 import type { Scheme } from "../data/presets.ts"
 import { uniqueName } from "../data/rules.ts"
 import { button, checkbox, el, input, select, show } from "./dom.ts"
-import { saveSchemes, state } from "./state.ts"
+import { savePrefs, saveSchemes, state } from "./state.ts"
 
 type BoolKey = { [K in keyof Scheme]: Scheme[K] extends boolean ? K : never }[keyof Scheme]
 type NumKey = { [K in keyof Scheme]: Scheme[K] extends number ? K : never }[keyof Scheme]
@@ -82,6 +82,7 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
   const open = (i: number): void => showSchemeEditor(onBack, i)
   const back = (): void => {
     void saveSchemes()
+    void savePrefs() // renames/deletes change prefs.scheme
     onBack()
   }
   const rename = (v: string): void => {

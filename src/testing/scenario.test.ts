@@ -6,7 +6,7 @@ import { doMakeExplosion } from "../engine/gears/utils.ts"
 import { TAmmoType, TGearType, TVisualGearType } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { ProcessVisualGears, VisualGears } from "../engine/visual/visualGears.ts"
-import { curGear, fire, makeLand, run, setupGame, waitTurn } from "./scenario.ts"
+import { curGear, fire, makeLand, run, runUntil, setupGame, waitTurn } from "./scenario.ts"
 
 beforeEach(() => {
   makeLand()
@@ -22,10 +22,20 @@ describe("scenario driver", () => {
     expect(g.Damage).toBeGreaterThan(0) // applied to Health by CheckHHDamage next tick
     const kinds = VisualGears.map((v) => v.Kind)
     expect(kinds).toContain(TVisualGearType.vgtExplosion)
-    expect(kinds).toContain(TVisualGearType.vgtHealthTag)
     // explosion sprite runs 6 frames (76 ms each), then is removed
     ProcessVisualGears(600)
     expect(VisualGears.some((v) => v.Kind === TVisualGearType.vgtExplosion)).toBe(false)
+  })
+
+  it("damage shows one health tag, when stChDmg applies it", () => {
+    setupGame("scenario")
+    waitTurn()
+    const g = curGear()
+    doMakeExplosion(hwRound(g.X), hwRound(g.Y), 30, null, 0)
+    const tags = () => VisualGears.filter((v) => v.Kind === TVisualGearType.vgtHealthTag)
+    expect(tags()).toHaveLength(0)
+    runUntil(() => g.Health < 100)
+    expect(tags()).toHaveLength(1)
   })
 
   it("EXPLNoGfx spawns no explosion sprite", () => {

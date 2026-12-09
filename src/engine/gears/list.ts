@@ -1,5 +1,6 @@
 // Port of uGearsList.pas: AddGear (per-kind defaults), DeleteGear, gear list linking.
 
+import { FreeActionsList } from "../ai/ai.ts"
 import { OnUsedAmmo } from "../ammos.ts"
 import { CheckCoordInWater, DeleteCI, RemoveFromProximityCache } from "../collisions.ts"
 import {
@@ -783,6 +784,7 @@ export function AddGear(
 // uGearsList.pas:829 the current hog is deleted
 function deleteCurHogGear(cur: THedgehog): void {
   vars.AttackBar = 0
+  FreeActionsList() // to avoid ThinkThread on drowned gear
   if (
     ((vars.Ammoz[cur.CurAmmoType]?.Ammo.Propz ?? 0) & ammoprop_NoRoundEnd) !== 0 &&
     cur.MultiShootAttacks > 0
