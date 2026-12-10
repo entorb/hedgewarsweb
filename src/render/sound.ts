@@ -215,7 +215,7 @@ function playOnce(
 // uSound.pas AddVoice/PlayNextVoice: team voice lines wait for the previous one to end (max 8 queued)
 type SoundEvent = Extract<EngineEvent, { type: "sound" }>
 const voiceQueue: { e: SoundEvent; opts: PlayOpts }[] = []
-const voiceState = { playing: false, last: undefined as SoundEvent | undefined }
+const voiceState = { playing: false, last: undefined as SoundEvent | undefined, epoch: 0 }
 
 function pumpVoice(scene: Scene): void {
   if (voiceState.playing) return
@@ -223,9 +223,11 @@ function pumpVoice(scene: Scene): void {
   if (!next) return
   voiceState.playing = true
   voiceState.last = next.e
+  const epoch = voiceState.epoch
   playOnce(scene, next.e, {
     ...next.opts,
     done: () => {
+      if (epoch !== voiceState.epoch) return // detached meanwhile
       voiceState.playing = false
       if (voiceQueue.length === 0) voiceState.last = undefined // PlayNextVoice: LastVoice.snd = sndNone
       pumpVoice(scene)
@@ -303,6 +305,7 @@ export function attachSound(scene: Scene, theme: string, defaultVoice = "Default
   return () => {
     off()
     voiceQueue.length = 0
+    voiceState.epoch++
     voiceState.playing = false
     voiceState.last = undefined
     for (const s of [...chans.values()]) stopSound(s) // NOSONAR

@@ -118,6 +118,12 @@ export class Hud extends Scene {
     this.cinema = this.add.graphics().setDepth(-1)
     this.fade = this.add.graphics().setDepth(1000)
     this.teamBars.clear()
+    Object.assign(this.fadeState, {
+      seen: TScreenFade.sfNone,
+      mode: TScreenFade.sfNone,
+      value: 0,
+      speed: 0,
+    })
     this.ammoMenu = new AmmoMenu(this)
     this.utilityIcons = new UtilityIcons(this)
     this.missionPanel = new MissionPanel(this)
