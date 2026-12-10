@@ -15,7 +15,7 @@ const namegen = createNamegen(data, async (path) => {
 
 export const difficultyNames: readonly (readonly [string, string])[] = [
   ["0", "Human"],
-  ...[1, 2, 3, 4, 5].map((l) => [String(l), `Bot level ${l}`] as const),
+  ...[1, 2, 3, 4, 5].map((l) => [String(l), `Computer (Level ${6 - l})`] as const),
 ]
 
 // First 32×32 frame of a sprite strip (hats, graves, fort icons)
