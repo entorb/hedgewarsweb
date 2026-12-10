@@ -840,10 +840,10 @@ uWorld.RenderWorldEdge	ported	src/render/backdrop.ts:201 worldEdge
 uWorld.ResetWorldTex	na	GL texture reset
 uWorld.SetAmmoTexts	ported	src/render/ammoMenu.ts:86 tooltipText
 uWorld.SetUtilityWidgetState	ported	src/render/scenes/Game.ts:330 timerable
-uWorld.ShiftWorld	missing	wrap world edge: land/gears not drawn replicated beyond the edges
+uWorld.ShiftWorld	ported	src/render/wrapView.ts replica cameras + LandView.replicate
 uWorld.ShowAmmoMenu	ported	src/render/ammoMenu.ts:168 bShowAmmoMenu
 uWorld.ShowMission	missing	no mission/goals panel and no hold-to-show-mission key
-uWorld.UnshiftWorld	missing	wrap world edge: land/gears not drawn replicated beyond the edges
+uWorld.UnshiftWorld	ported	src/render/wrapView.ts replica cameras (no shift state)
 uWorld.amNumOffsetX	na	only clamps virtual cursor inside ammo menu; web uses pointer and keyboard highlight
 uWorld.amNumOffsetY	na	only clamps virtual cursor inside ammo menu; web uses pointer and keyboard highlight
 uWorld.animateWidget	na	touch widget fade animation, plain DOM buttons
@@ -861,3 +861,4 @@ uWorld.initModule	na	init/free plumbing
 uWorld.onFocusStateChanged	ported	src/input/actions.ts:102 releaseAll
 uWorld.updateCursorVisibility	ported	src/render/gearView.ts:546 drawTargetCursor
 uWorld.updateTouchWidgets	ported	src/render/scenes/Game.ts:328 timerable
+pagescheme.weSky	na	B9 false positive: 1.0.3 Qt has the Skybox item commented out (pagescheme.cpp:499), engine has no weSky code beyond the enum
