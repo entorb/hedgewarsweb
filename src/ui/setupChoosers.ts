@@ -11,37 +11,35 @@ export function themeChooser(current: string, onPick: (theme: string) => void): 
   let selected = current
   const grid = el("div", { class: "theme-grid" })
   const label = el("span", {}, "")
-  const draw = (): void => {
+  const mark = (): void => {
     label.textContent = selected
-    grid.replaceChildren(
-      ...data.themes.map((t) =>
-        button(
-          "",
-          () => {
-            selected = t
-            onPick(t)
-            draw()
-          },
-          {
-            class: t === selected ? "theme-btn on" : "theme-btn",
-            title: t,
-            "aria-label": `Theme ${t}`,
-            "aria-pressed": t === selected,
-          },
-        ),
-      ),
-    )
-    const btns = grid.children
-    data.themes.forEach((t, i) => {
-      btns[i]?.append(el("img", { src: themeIcon(t), alt: "", width: 24, height: 24 }))
-    })
+    for (const b of grid.children) {
+      const on = (b as HTMLElement).dataset.value === selected
+      b.classList.toggle("on", on)
+      b.setAttribute("aria-pressed", String(on))
+    }
   }
+  grid.append(
+    ...data.themes.map((t) => {
+      const b = button(
+        "",
+        () => {
+          selected = t
+          onPick(t)
+          mark()
+        },
+        { class: "theme-btn", title: t, "aria-label": `Theme ${t}`, "data-value": t },
+      )
+      b.append(el("img", { src: themeIcon(t), alt: "", width: 24, height: 24 }))
+      return b
+    }),
+  )
   const random = button("Random theme", () => {
     selected = data.themes[Math.floor(Math.random() * data.themes.length)] ?? selected
     onPick(selected)
-    draw()
+    mark()
   })
-  draw()
+  mark()
   return el("div", { class: "theme-chooser" }, el("div", { class: "row" }, label, random), grid)
 }
 

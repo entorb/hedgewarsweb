@@ -47,7 +47,7 @@ function playVoice(voice: string): void {
     .catch(() => undefined)
 }
 
-function renameTeam(team: Team, wanted: string): void {
+function renameTeam(team: Team, wanted: string, redraw: () => void): void {
   if (!wanted || wanted === team.name) return
   const others = state.teams.filter((t) => t !== team).map((t) => t.name)
   const name = uniqueName(wanted, others)
@@ -60,6 +60,7 @@ function renameTeam(team: Team, wanted: string): void {
   // the setup screen refers to playing teams by name
   for (const p of state.prefs.playing) if (p.name === team.name) p.name = name
   team.name = name
+  redraw() // the input shows the resolved name
 }
 
 // Select with a preview image that follows the choice
@@ -119,7 +120,7 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
     el(
       "div",
       { class: "row" },
-      input("Name", team.name, (v) => renameTeam(team, v.trim()), { maxlength: 40 }),
+      input("Name", team.name, (v) => renameTeam(team, v.trim(), redraw), { maxlength: 40 }),
       dice("Randomize team name", () => void namegen.randomTeamName(team).then(redraw)),
     ),
     select("Player", difficultyNames, String(team.difficulty), (v) => {
@@ -226,7 +227,7 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
       // editor replaced, or the team was edited meanwhile: drop the result instead of overwriting
       if (gen !== editorGen || JSON.stringify(team) !== before) return
       Object.assign(team, { ...copy, name: team.name })
-      renameTeam(team, copy.name)
+      renameTeam(team, copy.name, redraw)
       redraw()
     })
   }
@@ -250,6 +251,7 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
     // the game needs two teams: keep at least that many
     if (state.teams.length <= 2 || !globalThis.confirm(`Delete team '${team?.name}'?`)) return
     state.teams.splice(selected, 1)
+    state.prefs.playing = state.prefs.playing.filter((p) => p.name !== team?.name)
     showTeamEditor(onBack, 0)
   }
   show(

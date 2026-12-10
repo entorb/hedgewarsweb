@@ -107,6 +107,7 @@ export class AmmoMenu {
   private built: TAmmo[][] | null = null
   private builtTurn = -1
   private builtWidth = 0
+  private builtHeight = 0
   private baseX = 0
   private shown = false
   private animStart = 0
@@ -208,7 +209,8 @@ export class AmmoMenu {
     if (
       ammo !== this.built ||
       turn !== this.builtTurn ||
-      hudSize(this.scene).width !== this.builtWidth
+      hudSize(this.scene).width !== this.builtWidth ||
+      hudSize(this.scene).height !== this.builtHeight
     )
       this.build(ammo)
   }
@@ -243,6 +245,7 @@ export class AmmoMenu {
       ),
     )
     this.builtWidth = hud.width
+    this.builtHeight = hud.height
     // uWorld.pas: bottom right corner of the screen, one slot size off the edges
     this.baseX = hudSize(this.scene).width - w * this.root.scaleX - AMSlotSize
     this.root.setPosition(

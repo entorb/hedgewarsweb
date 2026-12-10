@@ -38,9 +38,11 @@ const walk = (dir) =>
     e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
   )
 
+const byId = ([a], [b]) => Number(a > b) - Number(a < b)
+
 // blank comments (keep newlines so line numbers survive); strings are matched first and kept
 function stripPascal(src) {
-  return src.replace(/'[^'\n]*'|\{[^}]*\}|\(\*[\s\S]*?\*\)|\/\/[^\n]*/gu, (m) =>
+  return src.replace(/'[^'\n]*'|\{[^}]*\}|\(\*[^*]*\*+(?:[^*)][^*]*\*+)*\)|\/\/[^\n]*/gu, (m) =>
     m.startsWith("'") ? m : m.replace(/[^\n]/gu, " "),
   )
 }
@@ -258,7 +260,7 @@ function merge() {
     }
     process.stdout.write(`${file}: ${input.length} rows, ${rejected} rejected\n`)
   }
-  const rows = [...known].sort().map(([id, { v, ev }]) => `${id}\t${v}\t${ev}`)
+  const rows = [...known].sort(byId).map(([id, { v, ev }]) => `${id}\t${v}\t${ev}`)
   writeFileSync(VERDICTS, `${rows.join("\n")}\n`)
 }
 

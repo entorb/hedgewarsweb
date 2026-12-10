@@ -336,7 +336,11 @@ export class Game extends Scene {
     if (d.x !== 0 || d.y !== 0) {
       if (choosing) {
         const c = this.cursorWorld()
-        this.gears.cursorOverride = { x: c.x + d.x / cam.zoom, y: c.y + d.y / cam.zoom }
+        const { width, height } = this.landSize
+        this.gears.cursorOverride = {
+          x: Math.min(width, Math.max(0, c.x + d.x / cam.zoom)),
+          y: Math.min(height, Math.max(0, c.y + d.y / cam.zoom)),
+        }
       } else {
         cam.scrollX += d.x / cam.zoom
         cam.scrollY += d.y / cam.zoom
@@ -358,11 +362,11 @@ export class Game extends Scene {
     if (this.gears.cursorOverride) this.camHoldUntil = time + 1500
   }
 
-  // zoom out at most until the whole land fits the screen
+  // zoom out until the whole land stays visible even with the follow-camera centered on a land edge
   private zoomBy(f: number): void {
     const cam = this.cameras.main
     const { width, height } = this.landSize
-    const min = Math.min(this.scale.width / width, this.scale.height / height)
+    const min = Math.min(this.scale.width / width, this.scale.height / height) / 2
     cam.setZoom(Math.min(2, Math.max(min, cam.zoom * f)))
   }
 
