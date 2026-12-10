@@ -1,18 +1,73 @@
 // Settings (QTfrontend/ui/page/pageoptions.cpp subset): audio, quality, fullscreen, controls.
 
-import { controlTabs } from "../input/controls.ts"
-import { applyVolume } from "../render/sound.ts"
-import { controlRows } from "./controlsOverlay.ts"
-import { button, checkbox, el, input, show } from "./dom.ts"
-import { applyUiScale, saveSettings, state } from "./state.ts"
+import { defaultBinds } from "../input/actions.ts"
+import { applyFps } from "../render/fps.ts"
+import { applyDampen, applyVolume } from "../render/sound.ts"
+import { bindsEditor } from "./bindsEditor.ts"
+import { button, checkbox, el, input, select, show } from "./dom.ts"
+import { applyMenuVolume, startMenuMusic, stopMenuMusic } from "./menuAudio.ts"
+import { applyUiScale, type Settings, saveSettings, state } from "./state.ts"
 
-// web: fixed keys, shown read-only (original pageoptions.cpp has a key editor)
+type BoolKey = {
+  [K in keyof Required<Settings>]: Required<Settings>[K] extends boolean ? K : never
+}[keyof Settings]
+
 function controlsFieldset(): HTMLElement {
+  const s = state.settings
   return el(
     "fieldset",
-    { class: "binds" },
+    {},
     el("legend", {}, "Controls"),
-    ...controlTabs.flatMap((tab) => [el("h2", {}, tab.name), ...controlRows(tab)]),
+    bindsEditor(
+      () => s.binds ?? defaultBinds,
+      (b) => {
+        s.binds = b
+        void saveSettings()
+      },
+    ),
+  )
+}
+
+const fpsChoices = [
+  ["0", "Unlimited"],
+  ["30", "30"],
+  ["60", "60"],
+  ["120", "120"],
+] as const
+
+function optionsFieldset(): HTMLElement {
+  const s = state.settings
+  const set =
+    <K extends keyof typeof s>(key: K, after?: () => void) =>
+    (v: (typeof s)[K]): void => {
+      s[key] = v
+      after?.()
+      void saveSettings()
+    }
+  const flag = (label: string, key: BoolKey, after?: () => void): HTMLElement =>
+    checkbox(label, s[key], set(key, after))
+  return el(
+    "fieldset",
+    {},
+    el("legend", {}, "Options"),
+    flag("Menu music", "menuMusic", () => (s.menuMusic ? startMenuMusic() : stopMenuMusic())),
+    flag("Menu click sounds", "menuSounds"),
+    flag("Dampen audio when losing focus", "dampen", applyDampen),
+    input("Default zoom", String(s.zoom), (v) => set("zoom")(Number(v)), {
+      type: "range",
+      min: 0.5,
+      max: 2,
+      step: 0.1,
+    }),
+    select("FPS limit", fpsChoices, String(s.fpsLimit), (v) =>
+      set("fpsLimit", applyFps)(Number(v)),
+    ),
+    flag("Show FPS", "showFps", applyFps),
+    flag("Hog tags: name", "tagName"),
+    flag("Hog tags: health", "tagHealth"),
+    flag("Hog tags: team name", "tagTeam"),
+    flag("Tooltips", "tooltips"),
+    flag("Alternative damage display", "altDamage"),
   )
 }
 
@@ -63,6 +118,7 @@ export function showSettings(onBack: () => void): void {
             (v) => {
               s.volume = Number(v)
               applyVolume()
+              applyMenuVolume()
               changed()
             },
             { type: "range", min: 0, max: 100 },
@@ -97,6 +153,7 @@ export function showSettings(onBack: () => void): void {
             disabled: !document.fullscreenEnabled,
           }),
         ),
+        optionsFieldset(),
         controlsFieldset(),
       ),
       button("Back", onBack),

@@ -10,6 +10,7 @@ export type EngineEvent =
       type: "sound"
       snd: TSound
       voicepack?: string
+      queued?: true // AddVoice: view plays it after the previous voice line
       gear?: TGear
       // played instead when this sound's file is missing (uSound.pas AddVoice isFallback)
       fallback?: { snd: TSound; voicepack?: string }
@@ -53,6 +54,10 @@ export function emit(e: EngineEvent): void {
 export function PlaySound(snd: TSound, voicepack?: string): void {
   emit(voicepack === undefined ? { type: "sound", snd } : { type: "sound", snd, voicepack })
 }
+
+// uSound.pas AddVoice: queued voice line
+export const AddVoice = (snd: TSound, voicepack?: string): void =>
+  emit({ type: "sound", snd, voicepack, queued: true })
 
 // uSound.pas PauseMusic/ResumeMusic (the view pauses the theme music track)
 export const PauseMusic = (): void => emit({ type: "pauseMusic" })

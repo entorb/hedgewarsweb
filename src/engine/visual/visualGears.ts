@@ -1,5 +1,5 @@
 // Port of uVisualGearsList.pas / uVisualGearsHandlers.pas (subset: vgtExplosion, vgtSmoke, vgtLineTrail,
-// vgtSmokeTrace, vgtHealthTag). Render-only and unsynced: randomness only via visualRandom, never GetRandom.
+// vgtSmokeTrace, vgtHealthTag, vgtSmallDamageTag). Render-only and unsynced: randomness only via visualRandom, never GetRandom.
 
 import { CheckCoordInWater } from "../collisions.ts"
 import { cHHRadius } from "../consts.ts"
@@ -10,8 +10,10 @@ import { landState } from "../land/land.ts"
 import { TVisualGearType } from "../types.ts"
 import { vars } from "../variables.ts"
 import {
+  doStepAmmo,
   doStepBigExplosion,
   doStepBubble,
+  doStepChunk,
   doStepCloud,
   doStepDroplet,
   doStepDust,
@@ -169,6 +171,13 @@ function doStepSmokeTrace(Gear: TVisualGear, Steps: number): void {
   Gear.X += Gear.dX
 }
 
+// uVisualGearsHandlers.pas:359 doStepSmallDamage
+function doStepSmallDamage(Gear: TVisualGear, Steps: number): void {
+  Gear.Y -= 0.02 * Steps
+  if (Gear.FrameTicks <= Steps) DeleteVisualGear(Gear)
+  else Gear.FrameTicks -= Steps
+}
+
 // uVisualGearsHandlers.pas doStepLineTrail
 function doStepLineTrail(Gear: TVisualGear, Steps: number): void {
   if (Gear.Timer <= Steps) DeleteVisualGear(Gear)
@@ -178,6 +187,7 @@ function doStepLineTrail(Gear: TVisualGear, Steps: number): void {
 const handlers: Partial<Record<TVisualGearType, TVisualGear["doStep"]>> = {
   [TVisualGearType.vgtSmoke]: doStepSmoke,
   [TVisualGearType.vgtHealthTag]: doStepHealthTag,
+  [TVisualGearType.vgtSmallDamageTag]: doStepSmallDamage,
   [TVisualGearType.vgtSpeechBubble]: doStepSpeechBubble,
   [TVisualGearType.vgtExplosion]: doStepExplosion,
   [TVisualGearType.vgtBigExplosion]: doStepBigExplosion,
@@ -202,6 +212,9 @@ const handlers: Partial<Record<TVisualGearType, TVisualGear["doStep"]>> = {
   [TVisualGearType.vgtStraightShot]: doStepStraightShot,
   [TVisualGearType.vgtCloud]: doStepCloud,
   [TVisualGearType.vgtFlake]: doStepFlake,
+  [TVisualGearType.vgtBeeTrace]: doStepTimed,
+  [TVisualGearType.vgtChunk]: doStepChunk,
+  [TVisualGearType.vgtAmmo]: doStepAmmo,
 }
 
 // uVisualGearsList.pas:61 per-kind defaults
@@ -218,6 +231,8 @@ function initKind(g: TVisualGear): void {
     g.X -= 16
     g.Y -= 16
     g.State = 8
+  } else if (g.Kind === TVisualGearType.vgtSmallDamageTag) {
+    g.FrameTicks = 1100
   } else if (g.Kind === TVisualGearType.vgtHealthTag) {
     g.Timer = 1500
     g.dY = -0.08
@@ -239,6 +254,7 @@ const layerOf: Partial<Record<TVisualGearType, number>> = {
   [TVisualGearType.vgtSplash]: 1,
   [TVisualGearType.vgtDroplet]: 1,
   [TVisualGearType.vgtHealthTag]: 3,
+  [TVisualGearType.vgtSmallDamageTag]: 3,
   [TVisualGearType.vgtSpeechBubble]: 3,
   [TVisualGearType.vgtSmokeWhite]: 1,
   [TVisualGearType.vgtDust]: 1,
@@ -249,6 +265,9 @@ const layerOf: Partial<Record<TVisualGearType, number>> = {
   [TVisualGearType.vgtBubble]: 1,
   [TVisualGearType.vgtSteam]: 2,
   [TVisualGearType.vgtNoPlaceWarn]: 6,
+  [TVisualGearType.vgtChunk]: 3,
+  [TVisualGearType.vgtAmmo]: 2,
+  [TVisualGearType.vgtBeeTrace]: 2,
   [TVisualGearType.vgtStraightShot]: 3,
 }
 

@@ -16,6 +16,11 @@ function weaponRow(set: WeaponSet, index: number): HTMLElement {
   return el(
     "div",
     { class: "row weapon" },
+    // Ammos_base.png: 4 frames of 32 px per row, frame = weapon - 1 (see .ammo-icon in style.css)
+    el("span", {
+      class: "ammo-icon",
+      style: `background-image: url(data/Graphics/AmmoMenu/Ammos_base.png); background-position: -${(index % 4) * 32}px -${Math.floor(index / 4) * 32}px`,
+    }),
     el("span", { class: "grow" }, weaponName(index + 1)),
     ...AMMO_FIELDS.map((field, f) =>
       el("input", {
@@ -48,12 +53,16 @@ export function showWeaponEditor(onBack: () => void, selected = 0): void {
     }
   }
   const remove = (): void => {
-    // the game needs a weapon set: keep at least one
-    if (state.weaponSets.length > 1) {
-      state.weaponSets.splice(selected, 1)
-      if (!state.weaponSets.some((w) => w.name === state.prefs.weapons)) {
-        state.prefs.weapons = state.weaponSets[0]?.name ?? ""
-      }
+    // the game needs a weapon set: keep at least one; built-in presets stay
+    if (state.weaponSets.length <= 1) return
+    if (presetOf()) {
+      globalThis.alert(`Cannot delete default weapon set '${set.name}'!`)
+      return
+    }
+    if (!globalThis.confirm(`Delete weapon set '${set.name}'?`)) return
+    state.weaponSets.splice(selected, 1)
+    if (!state.weaponSets.some((w) => w.name === state.prefs.weapons)) {
+      state.prefs.weapons = state.weaponSets[0]?.name ?? ""
     }
     open(0)
   }
@@ -85,6 +94,15 @@ export function showWeaponEditor(onBack: () => void, selected = 0): void {
             el("option", { value: i, selected: i === selected }, w.name),
           ),
         ),
+        button("New", () => {
+          // Qt newWeaponsName: empty ammo store (all zero)
+          const name = uniqueName(
+            "New",
+            state.weaponSets.map((w) => w.name),
+          )
+          state.weaponSets.push({ name, ammo: "0".repeat(set.ammo.length) })
+          open(state.weaponSets.length - 1)
+        }),
         button("Copy", () => {
           const name = uniqueName(
             set.name,

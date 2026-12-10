@@ -1,5 +1,6 @@
-// Read-only controls reference (web: fixed keys, no rebinding): settings page, controls overlay.
-import { type Action, defaultBinds } from "./actions.ts"
+// Controls reference for a bind map: controls overlay (rebinding lives in ui/bindsEditor.ts).
+import { type Action, type Binds, defaultBinds } from "./actions.ts"
+import { keysFor } from "./binds.ts"
 
 export interface ControlRow {
   label: string
@@ -31,16 +32,12 @@ export function keyLabel(code: string): string {
   return code
 }
 
-const keysOf = (action: Action): string[] =>
-  Object.keys(defaultBinds)
-    .filter((k) => defaultBinds[k] === action)
-    .map(keyLabel)
-
-// several actions with one key each (slot1..slot10) print as a range "F1–F10"
-function keysText(actions: readonly Action[]): string {
-  const keys = actions.map(keysOf)
-  if (actions.length > 2) return `${keys[0]?.[0]}–${keys.at(-1)?.[0]}`
-  return keys.flat().join(" / ")
+// several actions with one key each (slot1..slot10) print as a range "F1–F10" (rebound: a list)
+function keysText(binds: Binds, actions: readonly Action[]): string {
+  const keys = actions.map((a) => keysFor(binds, a).map(keyLabel))
+  if (actions.length <= 4) return keys.flat().join(" / ") || "–"
+  const plain = actions.every((a) => keysFor(defaultBinds, a).join() === keysFor(binds, a).join())
+  return plain ? `${keys[0]?.[0]}–${keys.at(-1)?.[0]}` : keys.map((k) => k[0] ?? "–").join(" ")
 }
 
 const range = <P extends string>(prefix: P, n: number) =>
@@ -74,6 +71,8 @@ const tabs: readonly (readonly [string, readonly RowDef[]])[] = [
       ["Precise aim / walk", ["precise"]],
       ["Fire (hold for power)", ["attack"], "X"],
       ["Choose target", "Click"],
+      ["Move target / camera", ["curUp", "curDown", "curLeft", "curRight"], "Right stick"],
+      ["Put target", ["put"], "RT"],
     ],
   ],
   [
@@ -81,20 +80,34 @@ const tabs: readonly (readonly [string, readonly RowDef[]])[] = [
     [
       ["Zoom in / out", ["zoomIn", "zoomOut"]],
       ["Zoom", "Mouse wheel"],
+      ["Reset zoom", ["zoomReset"]],
+      ["Find hedgehog / auto camera", ["findHog"]],
       ["Move camera", "Drag"],
       ["Pause menu", "Escape", "Start"],
     ],
   ],
+  [
+    "Display",
+    [
+      ["Show mission (hold)", ["mission"]],
+      ["Hide team bars (+ Precise + Switch: all)", ["hideBars"]],
+      ["Hog tags (+ Precise: cycle, + Switch: transparent)", ["rotateTags"]],
+      ["Gear info", ["gearInfo"]],
+      ["Volume up / down (+ Precise: fine)", ["volUp", "volDown"]],
+      ["Mute", ["mute"]],
+    ],
+  ],
 ]
 
-export const controlTabs: readonly ControlTab[] = tabs.map(([name, rows]) => ({
-  name,
-  rows: rows.map(([label, a, pad]) => ({
-    label,
-    keys: typeof a === "string" ? a : keysText(a),
-    pad: pad ?? "",
-  })),
-}))
+export const controlTabs = (binds: Binds = defaultBinds): ControlTab[] =>
+  tabs.map(([name, rows]) => ({
+    name,
+    rows: rows.map(([label, a, pad]) => ({
+      label,
+      keys: typeof a === "string" ? a : keysText(binds, a),
+      pad: pad ?? "",
+    })),
+  }))
 
 export const controlActions = (): Set<Action> =>
   new Set(tabs.flatMap(([, rows]) => rows.flatMap(([, a]) => (typeof a === "string" ? [] : a))))

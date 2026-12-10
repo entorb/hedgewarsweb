@@ -3,7 +3,7 @@
 // shortcut: "L" wind sprites and screen borders assume a 1280 px screen.
 
 import { CheckCoordInWater } from "../collisions.ts"
-import { cMaxAngle, gsttmpFlag } from "../consts.ts"
+import { cHHRadius, cMaxAngle, gsttmpFlag } from "../consts.ts"
 import { PlaySound, ShakeCamera, visualRandom } from "../events.ts"
 import { landState } from "../land/land.ts"
 import { themeState } from "../land/theme.ts"
@@ -323,6 +323,17 @@ const initKinds: Partial<Record<TVisualGearType, (g: TVisualGear) => void>> = {
     g.FrameTicks = 350
     g.Frame = 7
   },
+  [TVisualGearType.vgtBeeTrace]: (g) => {
+    g.FrameTicks = 1000
+    g.Frame = r(16)
+  },
+  [TVisualGearType.vgtChunk]: (g) => {
+    const a = (r(1024) * Math.PI) / 2048
+    const sp = 0.001 * (r(85) + 47)
+    g.Frame = r(4)
+    g.dX = Math.sin(a) * sp * randSign()
+    g.dY = Math.cos(a) * sp * -2
+  },
   [TVisualGearType.vgtFeather]: initFeather,
   [TVisualGearType.vgtEgg]: initFeather,
   [TVisualGearType.vgtNote]: (g) => {
@@ -507,6 +518,45 @@ export function doStepDroplet(Gear: TVisualGear, Steps: number): void {
   if (CheckCoordInWater(Math.round(Gear.X), Math.round(Gear.Y))) {
     DeleteVisualGear(Gear)
     PlaySound(TSound.sndDroplet1 + visualRandom(3))
+  }
+}
+
+// uVisualGearsHandlers.pas:842 land debris: ballistic, spinning, splashes into water
+export function doStepChunk(Gear: TVisualGear, Steps: number): void {
+  Gear.X += Gear.dX * Steps
+  Gear.Y += Gear.dY * Steps
+  Gear.dY += vars.cGravityf * Steps
+  Gear.Angle = Math.round(Gear.Angle + Steps) % cMaxAngle
+  if (CheckCoordInWater(Math.round(Gear.X), Math.round(Gear.Y))) {
+    AddVisualGear(Math.round(Gear.X), Math.round(Gear.Y), TVisualGearType.vgtDroplet)
+    DeleteVisualGear(Gear)
+  }
+}
+
+// uVisualGearsHandlers.pas:405 floating ammo icon after a crate pickup: rises, grows, fades
+export function doStepAmmo(Gear: TVisualGear, Steps: number): void {
+  Gear.Y -= 0.06 * Steps // cDrownSpeedf
+  Gear.Scale += 0.0025 * Steps
+  Gear.Alpha -= 0.0015 * Steps
+  if (Gear.Alpha < 0) DeleteVisualGear(Gear)
+}
+
+// uVisualGears.pas:87 blasts push the snow/ash flakes away
+export function KickFlakes(Radius: number, X: number, Y: number): void {
+  const count = flakeParams().count
+  if (count === 0 || count > 200) return
+  for (const g of VisualGears) {
+    if (g.Kind !== TVisualGearType.vgtFlake || g.Layer < 2 || g.Layer === 3) continue
+    const dmg = Math.min(
+      101,
+      Radius +
+        Math.trunc(cHHRadius / 2) -
+        Math.trunc((Math.abs(Math.round(g.X) - X) + Math.abs(Math.round(g.Y) - Y)) / 5),
+    )
+    if (dmg <= 1) continue
+    g.tdX = (0.02 * dmg + 0.01) * (g.X - X < 0 ? -1 : 1)
+    g.tdY = (0.02 * dmg + 0.01) * (g.Y - Y < 0 ? -1 : 1)
+    g.Timer = 200
   }
 }
 

@@ -187,6 +187,11 @@ function chTimerU(): void {
   ParseCommand(`timer ${String.fromCodePoint((t % 255) + 48)}`)
 }
 
+// uCommandHandlers.pas:36 chGenCmd 'R': end the Get Ready phase (no IPC to send)
+function chGenCmd(s: string): void {
+  if (s[0] === "R" && vars.ReadyTimeLeft > 0) vars.ReadyTimeLeft = 0
+}
+
 // uCommandHandlers.pas:456
 function chSlot(s: string): void {
   if (s.length !== 1 || CheckNoTeamOrHH()) return
@@ -371,6 +376,7 @@ export function initCommands(): void {
   RegisterVariable("ljump", msgOn(gmLJump), false, true)
   RegisterVariable("nextturn", chNextTurn, false)
   RegisterVariable("-attack", msgOff(gmAttack), false)
+  RegisterVariable("gencmd", chGenCmd, false)
   RegisterVariable("slot", chSlot, false)
   RegisterVariable("setweap", chSetWeapon, false, true)
   RegisterVariable("+precise", msgOn(gmPrecise), false, true)

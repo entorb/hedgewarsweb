@@ -6,6 +6,7 @@ import type { WeaponSet } from "../data/rules.ts"
 import { load, save } from "../data/storage.ts"
 import { sampleTeams, type Team } from "../data/teams.ts"
 import { TMapGen } from "../engine/types.ts"
+import type { Binds } from "../input/actions.ts"
 
 export interface Settings {
   volume: number // 0..100
@@ -16,13 +17,26 @@ export interface Settings {
   hintsShown: string[] // one-time HUD hints already shown
   uiScale: number // 0.75..1.5, overlay CSS var + Hud camera zoom
   colorblind: boolean // view-side Okabe-Ito team colors
+  binds?: Binds // global key map, unset = defaultBinds
   fullscreen: boolean // last user choice, re-applied on the first gesture (browsers need one)
+  menuMusic: boolean // main_theme.ogg in the menus (QTfrontend setMusicTrack)
+  menuSounds: boolean // steps.ogg on menu focus (mouseoverfilter.cpp)
+  zoom: number // default in-game zoom factor
+  fpsLimit: number // 0 = browser rate
+  showFps: boolean
+  tagName: boolean // hog tag defaults at game start (cTagsMask)
+  tagHealth: boolean
+  tagTeam: boolean
+  tooltips: boolean
+  altDamage: boolean // cAltDamage: small damage numbers over hogs
+  dampen: boolean // quieter audio while the window has no focus
 }
 
 export interface SetupPrefs {
   map: MapSettings
   scheme: string
   weapons: string
+  bindWeapons?: boolean
   playing: { name: string; color: number; hogCount: number }[]
 }
 
@@ -42,6 +56,17 @@ export const state = {
     uiScale: 1,
     colorblind: false,
     fullscreen: false,
+    menuMusic: true,
+    menuSounds: true,
+    zoom: 1,
+    fpsLimit: 0,
+    showFps: false,
+    tagName: true,
+    tagHealth: true,
+    tagTeam: true,
+    tooltips: true,
+    altDamage: false,
+    dampen: true,
   } as Settings,
   prefs: {
     map: {

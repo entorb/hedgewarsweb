@@ -15,6 +15,8 @@ import {
 } from "../engine/consts.ts"
 import { TAmmoType, TMsgStrId, TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
+import { effectiveBinds } from "../input/binds.ts"
+import { state } from "../ui/state.ts"
 import { isTouchDevice } from "../ui/touchControls.ts"
 import { hudSize } from "./hudSize.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
@@ -41,6 +43,13 @@ const MELEE = new Set<TAmmoType>([
 const cellTint = (a: TAmmoType): number => {
   if (((vars.Ammoz[a]?.Ammo.Propz ?? 0) & ammoprop_Utility) !== 0) return TINT_UTILITY
   return MELEE.has(a) ? TINT_MELEE : TINT_RANGED
+}
+
+// uInputHandler.pas CheckDefaultSlotKeys: F1..F10 still select slots 1..10 for the current team
+function usesDefaultSlotKeys(): boolean {
+  const team = state.teams.find((t) => t.name === vars.CurrentTeam?.TeamName)
+  const binds = effectiveBinds(team?.binds, state.settings.binds)
+  return Array.from({ length: 10 }, (_, i) => binds[`F${i + 1}`] === `slot${i + 1}`).every(Boolean)
 }
 
 const CELL = AMSlotSize + 1
@@ -97,6 +106,7 @@ export class AmmoMenu {
   private readonly tooltip: GameObjects.Text
   private built: TAmmo[][] | null = null
   private builtTurn = -1
+  private builtWidth = 0
   private baseX = 0
   private shown = false
   private animStart = 0
@@ -151,7 +161,7 @@ export class AmmoMenu {
     }
     this.frame
       .lineStyle(2, 0xff_ff_ff)
-      .strokeRect(BORDER + c.col * CELL, BORDER + c.row * CELL, AMSlotSize, AMSlotSize)
+      .strokeRect(BORDER + (c.col + 1) * CELL, BORDER + c.row * CELL, AMSlotSize, AMSlotSize)
     const count = e.Count < AMMO_INFINITE ? `  ${e.Count}` : ""
     this.label.setText(`${ammoName(e.AmmoType)}${count}`)
     // uWorld.pas ShowAmmoMenu: left of the menu, kept 40 px above the screen bottom
@@ -195,7 +205,12 @@ export class AmmoMenu {
 
   private rebuildIfStale(ammo: TAmmo[][]): void {
     const turn = vars.CurrentTeam?.Clan?.TurnNumber ?? 0
-    if (ammo !== this.built || turn !== this.builtTurn) this.build(ammo)
+    if (
+      ammo !== this.built ||
+      turn !== this.builtTurn ||
+      hudSize(this.scene).width !== this.builtWidth
+    )
+      this.build(ammo)
   }
 
   private build(ammo: TAmmo[][]): void {
@@ -205,17 +220,29 @@ export class AmmoMenu {
     this.root.removeAll(true)
     const slots = visibleSlots(ammo)
     this.cells = slots.map((slot) => (ammo[slot] ?? []).filter(shownEntry))
-    const w = BORDER * 2 + (cMaxSlotAmmoIndex + 1) * CELL - 1
+    const w = BORDER * 2 + (cMaxSlotAmmoIndex + 2) * CELL - 1 // + slot number column
     const h = BORDER * 2 + (slots.length + 1) * CELL - 1
     const bg = this.scene.add.graphics()
     bg.fillStyle(0xa0_a0_a0).fillRect(0, 0, w, h)
     bg.fillStyle(0x00_00_00).fillRect(BORDER, BORDER, w - BORDER * 2, h - BORDER * 2)
     this.root.add(bg)
+    const fKeys = usesDefaultSlotKeys()
     for (const [row, entries] of this.cells.entries()) {
+      this.addSlotNumber(row, `${fKeys ? "F" : ""}${(slots[row] ?? 0) + 1}`)
       for (const [col, e] of entries.entries()) this.addCell(e, { row, col })
     }
     this.label.setPosition(BORDER + 4, h - BORDER - CELL + 8).setText("")
     this.root.add([this.label, this.frame])
+    // web addition: shrink to fit small (portrait) viewports
+    const hud = hudSize(this.scene)
+    this.root.setScale(
+      Math.min(
+        isTouchDevice() ? TOUCH_SCALE : 1,
+        (hud.width - AMSlotSize) / w,
+        (hud.height - AMSlotSize) / h,
+      ),
+    )
+    this.builtWidth = hud.width
     // uWorld.pas: bottom right corner of the screen, one slot size off the edges
     this.baseX = hudSize(this.scene).width - w * this.root.scaleX - AMSlotSize
     this.root.setPosition(
@@ -235,8 +262,20 @@ export class AmmoMenu {
     return { row: 0, col: 0 }
   }
 
+  // uWorld.pas USE_AM_NUMCOLUMN: "F1".. when the slot keys are the defaults, else "1"..
+  private addSlotNumber(row: number, text: string): void {
+    const t = this.scene.add
+      .text(BORDER + AMSlotSize / 2, BORDER + row * CELL + AMSlotSize / 2, text, {
+        fontFamily: "sans-serif",
+        fontSize: "14px",
+        color: "#fff",
+      })
+      .setOrigin(0.5)
+    this.root.add(t)
+  }
+
   private addCell(e: TAmmo, c: Cell): void {
-    const x = BORDER + c.col * CELL
+    const x = BORDER + (c.col + 1) * CELL
     const y = BORDER + c.row * CELL
     const a = e.AmmoType
     const st = skipTurns(a)

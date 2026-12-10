@@ -119,6 +119,7 @@ import {
   TWorldEdge,
 } from "../types.ts"
 import { vars } from "../variables.ts"
+import { KickFlakes } from "../visual/particles.ts"
 import { AddVisualGear, type TVisualGear } from "../visual/visualGears.ts"
 import type { TGear, THedgehog } from "./gear.ts"
 import { doStepDrowningGear } from "./handlers/falling.ts"
@@ -264,6 +265,16 @@ function addExplosionGfx(X: number, Y: number, Radius: number, Mask: number): vo
   }
 }
 
+// uGearsUtils.pas:224 erase the land and throw debris chunks (about 2 16x16 circles of erased pixels each)
+function drawExplosionCrater(x: number, Y: number, Radius: number, Mask: number): void {
+  if ((Mask & EXPLDontDraw) !== 0) return
+  if ((landState.GameFlags & gfSolidLand) !== 0 && (Mask & EXPLForceDraw) === 0) return
+  const rect = DrawExplosion(x, Y, Radius)
+  emit({ type: "landChanged", rect })
+  const chunks = Math.trunc(rect.count / 1608)
+  for (let i = 0; chunks > 0 && i <= chunks; i++) AddVisualGear(x, Y, TVisualGearType.vgtChunk)
+}
+
 export function doMakeExplosion(
   X: number,
   Y: number,
@@ -271,6 +282,7 @@ export function doMakeExplosion(
   AttackingHog: THedgehog | null,
   Mask: number,
 ): void {
+  if (Radius > 25) KickFlakes(Radius, X, Y)
   addExplosionGfx(X, Y, Radius, Mask)
   if ((Mask & EXPLAutoSound) !== 0) PlaySound(TSound.sndExplosion)
   const dmgBase = (Radius << 1) + Math.trunc(cHHRadius / 2)
@@ -280,12 +292,7 @@ export function doMakeExplosion(
     const fX = int2hwFloat(x)
     const fY = int2hwFloat(Y)
     explodeAllGears(fX, fY, dmgBase, Radius, AttackingHog, Mask)
-    if (
-      (Mask & EXPLDontDraw) === 0 &&
-      ((landState.GameFlags & gfSolidLand) === 0 || (Mask & EXPLForceDraw) !== 0)
-    ) {
-      emit({ type: "landChanged", rect: DrawExplosion(x, Y, Radius) })
-    }
+    drawExplosionCrater(x, Y, Radius, Mask)
     if (landState.WorldEdge !== TWorldEdge.weWrap || wrap) break
     if (x + (Radius + 5) > landState.rightX) {
       x -= landState.playWidth
@@ -324,7 +331,14 @@ export function ApplyDamage(
     if (hh.Team.Clan) hh.Team.Clan.Flawless = false
     if ((Gear.State & gstHHDeath) === 0) {
       HHHurt(hh, Source, Damage)
-      // shortcut: AddDamageTag (vgtSmallDamageTag) only draws with cAltDamage, port it with that setting
+      // uVisualGears.pas AddDamageTag: the view draws it only with the altDamage setting (cAltDamage)
+      const tag = AddVisualGear(
+        hwRound(Gear.X),
+        hwRound(Gear.Y),
+        TVisualGearType.vgtSmallDamageTag,
+        Damage,
+      )
+      if (tag) tag.Hedgehog = hh
     }
     const tmpDmg = Math.min(Damage, Math.max(0, Gear.Health - Gear.Damage))
     const cur = vars.CurrentHedgehog

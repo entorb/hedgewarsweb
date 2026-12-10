@@ -33,7 +33,7 @@ import {
   lfCurHogCrate,
   NoPointX,
 } from "../consts.ts"
-import { LoopSound, PlaySound, StopSound } from "../events.ts"
+import { AddVoice, LoopSound, PlaySound, StopSound } from "../events.ts"
 import {
   AngleCos,
   AngleSin,
@@ -563,7 +563,7 @@ export function Attack(Gear: TGear): void {
   const altUse = isAltUse(Gear, hh)
   const c = launchCtx(Gear, hh, altUse)
   const voice = ammoz(hh.CurAmmoType).Ammo.AttackVoice
-  if (voice !== TSound.sndNone) PlaySound(voice, vars.CurrentTeam?.voicepack)
+  if (voice !== TSound.sndNone) AddVoice(voice, vars.CurrentTeam?.voicepack)
   const newGear = attackCases[hh.CurAmmoType]?.(c) ?? null
   applyAltUse(c, newGear, altUse)
   setupNewGear(c, newGear, altUse)

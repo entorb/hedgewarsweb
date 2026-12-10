@@ -2,7 +2,7 @@
 
 import { cMaxHHIndex } from "./consts.ts"
 import { GetEventString, TEventId } from "./eventStrings.ts"
-import { emit, PlaySound, visualRandom } from "./events.ts"
+import { AddVoice, emit, visualRandom } from "./events.ts"
 import type { TClan, TGear, THedgehog, TTeam } from "./gears/gear.ts"
 import { type TAmmoType, TSound } from "./types.ts"
 import { vars } from "./variables.ts"
@@ -185,7 +185,7 @@ export function TurnStats(): void {
 }
 
 // AddVoice (uSound.pas): queued voice line = sound event with the team's voicepack
-const voice = (snd: TSound, vp: string | null | undefined): void => PlaySound(snd, vp ?? undefined)
+const voice = (snd: TSound, vp: string | null | undefined): void => AddVoice(snd, vp ?? undefined)
 const pickVoice = (snds: TSound[]): TSound => snds[visualRandom(snds.length)] as TSound
 const cur = (): THedgehog => vars.CurrentHedgehog as THedgehog
 const curVp = (): string | undefined => vars.CurrentTeam?.voicepack
@@ -236,6 +236,7 @@ function reactEnemyHarm(killsCheck: number): void {
     const fallback = { snd: pickVoice(threats), voicepack: s.vpHurtEnemy ?? undefined }
     emit({
       type: "sound",
+      queued: true,
       snd: TSound.sndRevenge,
       voicepack: cur().Team.voicepack ?? undefined,
       fallback,

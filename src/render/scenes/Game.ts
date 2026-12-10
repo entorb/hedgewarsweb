@@ -1,5 +1,6 @@
 import { type Input, Scene } from "phaser"
 import { engineConfig, type GameSetup } from "../../data/gameConfig.ts"
+import { tr } from "../../data/locale.ts"
 import { defaultSchemes, defaultWeaponSets } from "../../data/presets.ts"
 import { sampleTeams } from "../../data/teams.ts"
 import { setThinker } from "../../engine/ai/ai.ts"
@@ -8,10 +9,12 @@ import { ammoprop_Timerable, EXPLAutoSound } from "../../engine/consts.ts"
 import { onEngineEvent } from "../../engine/events.ts"
 import { hwRound } from "../../engine/fixed.ts"
 import { applyConfig, initEngine, startGame, tick } from "../../engine/game.ts"
+import type { TGear } from "../../engine/gears/gear.ts"
 import { doMakeExplosion } from "../../engine/gears/utils.ts"
+import { landState } from "../../engine/land/land.ts"
 import { themeState } from "../../engine/land/theme.ts"
 import type { GameStats } from "../../engine/stats.ts"
-import { TGameState } from "../../engine/types.ts"
+import { TGameState, TMsgStrId, TWorldEdge } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
 import { ProcessVisualGears } from "../../engine/visual/visualGears.ts"
 import {
@@ -19,8 +22,9 @@ import {
   actionCommand,
   attachKeyboard,
   createActionInput,
-  defaultBinds,
 } from "../../input/actions.ts"
+import { effectiveBinds } from "../../input/binds.ts"
+import { type CursorKey, cursorDelta, edgeDir, isCursorKey } from "../../input/cursor.ts"
 import { createGamepad } from "../../input/gamepad.ts"
 import {
   attachControlsKey,
@@ -39,10 +43,12 @@ import { Backdrop, preloadBackdrop } from "../backdrop.ts"
 import { GearView, preloadGearSprites } from "../gearView.ts"
 import { buildLand, type LandBuild } from "../landLoader.ts"
 import { LandView } from "../landView.ts"
-import { attachSound, playMusic } from "../sound.ts"
+import { applyVolume, attachSound, playMusic, toggleMute } from "../sound.ts"
 import { teamColor } from "../teamColor.ts"
 import { createTickRunner } from "../tickRunner.ts"
+import { resetViewState, rotateMask, rotateTags, tagsFromFlags, viewState } from "../viewState.ts"
 import { preloadVisualSprites, VisualView } from "../visualView.ts"
+import { WrapView } from "../wrapView.ts"
 import { curAmmoProps, type Hud, humanTurn } from "./Hud.ts"
 
 const aiThinker = createWorkerThinker()
@@ -77,14 +83,27 @@ function debugSetup(seed: string): GameSetup {
   }
 }
 
+const fmtVolume = (v: number): string => tr(1, TMsgStrId.sidVolume).replace("%1", String(v))
+
+const EDGE_PX = 24 // screen-edge scroll band
+
 export class Game extends Scene {
   private view!: LandView
   private land: LandBuild | undefined
   private pollPad: ((muted: boolean) => void) | undefined
   private wasPaused = false
+  private readonly curHeld = new Set<CursorKey>()
+  private precise = false
+  private switchHeld = false
+  private startZoom = 1
+  private pinned: TGear | null = null // find-hog: follow target until the engine picks its own
+  private readonly volKeys = [false, false] // up, down
+  private volAcc = 0
+  private camHoldUntil = 0 // keyboard camera moves pause the follow-camera
   private setup!: GameSetup
   private gears!: GearView
   private backdrop!: Backdrop
+  private wrap?: WrapView
   private visuals!: VisualView
   private readonly runTicks = createTickRunner(tick)
   private readonly cleanup: (() => void)[] = []
@@ -135,6 +154,12 @@ export class Game extends Scene {
     startGame()
     this.gears = new GearView(this)
     this.visuals = new VisualView(this)
+    this.wrap =
+      landState.WorldEdge === TWorldEdge.weWrap
+        ? new WrapView(this, this.view, this.backdrop.objects())
+        : undefined
+    const st = state.settings
+    resetViewState(landState.GameFlags, tagsFromFlags(st.tagName, st.tagHealth, st.tagTeam))
     this.scene.launch("Hud")
     this.cleanup.push(
       attachSound(this, this.land.theme),
@@ -166,7 +191,8 @@ export class Game extends Scene {
     const cam = this.cameras.main
     cam
       .setBounds(-width, -height, width * 3, height * 2)
-      .setZoom(Math.max(this.scale.width / width, 0.5))
+      .setZoom(Math.max(this.scale.width / width, 0.5) * state.settings.zoom)
+    this.startZoom = cam.zoom
     cam.centerOn(width / 2, height / 2)
     this.landSize = { width, height }
     let dragged = false
@@ -174,6 +200,7 @@ export class Game extends Scene {
     let pinch = 0 // previous finger distance while two pointers are down
     const { pointer1, pointer2 } = this.input
     this.input.on("pointermove", (p: Input.Pointer) => {
+      this.gears.cursorOverride = null // the mouse takes the target cursor back
       if (!p.isDown) return
       if (pointer1.isDown && pointer2.isDown) {
         dragged = true // no tap "put" after the pinch
@@ -198,7 +225,7 @@ export class Game extends Scene {
     this.input.on("pointerup", (p: Input.Pointer) => {
       // uTouch/QTfrontend binds: left click while choosing a target = "put" (world coordinates)
       if (!(dragged || vars.bShowAmmoMenu || p.rightButtonReleased()) && vars.isCursorVisible) {
-        ParseCommand(`put ${Math.round(p.worldX)} ${Math.round(p.worldY)}`, humanTurn())
+        this.putAt({ x: p.worldX, y: p.worldY })
         return
       }
       // dev builds only: players must not blow up the map by clicking
@@ -211,9 +238,124 @@ export class Game extends Scene {
           EXPLAutoSound,
         )
     })
+    this.input.on("pointerdown", (p: Input.Pointer) => {
+      if (p.middleButtonDown()) this.resetZoom()
+    })
     this.input.on("wheel", (_p: Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       this.zoomBy(dy > 0 ? 0.9 : 1.1)
     })
+  }
+
+  // cursor / put / precise bookkeeping of the view; true = consumed
+  private viewAction(action: Action, down: boolean): boolean {
+    if (isCursorKey(action)) {
+      this.curHeld[down ? "add" : "delete"](action)
+      return true
+    }
+    if (action === "precise") this.precise = down
+    if (action === "switch") this.switchHeld = down
+    const handler = this.viewActions[action]
+    handler?.(down)
+    return handler !== undefined
+  }
+
+  private hud(): Hud {
+    return this.scene.get("Hud") as Hud
+  }
+
+  // actions handled by the view alone (uCommandHandlers chZoomReset, chFindhh, chRotateMask ...)
+  private readonly viewActions: Partial<Record<Action, (down: boolean) => void>> = {
+    put: (down) => {
+      if (down && vars.isCursorVisible) this.putAt(this.cursorWorld())
+    },
+    zoomIn: (down) => down && this.zoomBy(1.25),
+    zoomOut: (down) => down && this.zoomBy(0.8),
+    zoomReset: (down) => down && this.resetZoom(),
+    findHog: (down) => down && this.toggleAutoCamera(),
+    hideBars: (down) => down && rotateMask({ precise: this.precise, switch: this.switchHeld }),
+    rotateTags: (down) =>
+      down && rotateTags({ precise: this.precise, switch: this.switchHeld }, landState.GameFlags),
+    gearInfo: (down) => {
+      if (down) viewState.gearInfo = !viewState.gearInfo
+    },
+    mute: (down) =>
+      down &&
+      this.hud().say(toggleMute() ? tr(1, TMsgStrId.sidMute) : fmtVolume(state.settings.volume)),
+    mission: (down) => this.hud().missionPanel.setHeld(down),
+    volUp: (down) => {
+      this.volKeys[0] = down
+    },
+    volDown: (down) => {
+      this.volKeys[1] = down
+    },
+  }
+
+  // chFindhh: auto camera on/off; on = look at the current hog again
+  private toggleAutoCamera(): void {
+    if (vars.CurrentHedgehog === null) return
+    viewState.autoCamera = !viewState.autoCamera
+    this.pinned = viewState.autoCamera ? (vars.CurrentHedgehog.Gear ?? null) : null
+    this.camHoldUntil = 0
+    this.hud().say(
+      tr(1, viewState.autoCamera ? TMsgStrId.sidAutoCameraOn : TMsgStrId.sidAutoCameraOff),
+    )
+  }
+
+  private resetZoom(): void {
+    this.cameras.main.setZoom(this.startZoom)
+  }
+
+  // uGame.pas: held volume keys change the volume every 50 ms by 3 (1 with precise)
+  private volumeKeys(delta: number): void {
+    const dir = (this.volKeys[0] ? 1 : 0) - (this.volKeys[1] ? 1 : 0)
+    this.volAcc = dir === 0 ? 0 : this.volAcc + delta
+    if (this.volAcc < 50) return
+    this.volAcc = 0
+    const v = Math.max(0, Math.min(100, state.settings.volume + dir * (this.precise ? 1 : 3)))
+    state.settings.volume = v
+    applyVolume()
+    this.hud().say(fmtVolume(v))
+  }
+
+  private cursorWorld(): { x: number; y: number } {
+    const o = this.gears.cursorOverride
+    const p = this.input.activePointer
+    return o ?? { x: p.worldX, y: p.worldY }
+  }
+
+  private putAt(c: { x: number; y: number }): void {
+    ParseCommand(`put ${Math.round(c.x)} ${Math.round(c.y)}`, humanTurn())
+  }
+
+  // uCursor.handlePositionUpdate: held cursor keys move the target cursor while choosing a target,
+  // else the camera; at the screen edge the camera scrolls to the cursor (edge scroll)
+  private moveCursor(time: number, delta: number): void {
+    const cam = this.cameras.main
+    const choosing = vars.isCursorVisible && humanTurn()
+    const d = cursorDelta(this.curHeld, this.precise, delta)
+    if (d.x !== 0 || d.y !== 0) {
+      if (choosing) {
+        const c = this.cursorWorld()
+        this.gears.cursorOverride = { x: c.x + d.x / cam.zoom, y: c.y + d.y / cam.zoom }
+      } else {
+        cam.scrollX += d.x / cam.zoom
+        cam.scrollY += d.y / cam.zoom
+        this.camHoldUntil = time + 1500
+      }
+    }
+    if (choosing) this.edgeScroll(time, delta)
+  }
+
+  private edgeScroll(time: number, delta: number): void {
+    const cam = this.cameras.main
+    const c = this.cursorWorld()
+    const sx = (c.x - cam.worldView.x) * cam.zoom
+    const sy = (c.y - cam.worldView.y) * cam.zoom
+    const step = cursorDelta(new Set(["curRight"]), false, delta).x / cam.zoom
+    cam.scrollX += edgeDir(sx, this.scale.width, EDGE_PX) * step
+    cam.scrollY += edgeDir(sy, this.scale.height, EDGE_PX) * step
+    // keyboard cursor: the follow-camera must not pull the view away
+    if (this.gears.cursorOverride) this.camHoldUntil = time + 1500
   }
 
   // zoom out at most until the whole land fits the screen
@@ -252,15 +394,18 @@ export class Game extends Scene {
 
   private setupInput(): void {
     const emit = (action: Action, down: boolean): void => {
-      if (action === "zoomIn" || action === "zoomOut") {
-        if (down) this.zoomBy(action === "zoomIn" ? 1.25 : 0.8)
-        return
-      }
+      // any key but the cursor keys ends the Get Ready phase (uInputHandler readyAborter)
+      if (humanTurn() && vars.ReadyTimeLeft > 1 && !isCursorKey(action))
+        ParseCommand("gencmd R", true)
+      if (this.viewAction(action, down)) return
       if (down && menuKey((this.scene.get("Hud") as Hud).ammoMenu, action)) return
       const cmd = actionCommand(action, down)
       if (cmd) ParseCommand(cmd, humanTurn())
     }
-    const onAction = createActionInput(() => defaultBinds, emit)
+    const onAction = createActionInput(() => {
+      const team = state.teams.find((t) => t.name === vars.CurrentTeam?.TeamName)
+      return effectiveBinds(team?.binds, state.settings.binds)
+    }, emit)
     // Escape is no bind (nothing in binds.cpp): closes the open weapon menu
     const pause = (): void => openPause(() => this.scene.start("Boot"))
     const onKey = (code: string, down: boolean): boolean => {
@@ -333,8 +478,11 @@ export class Game extends Scene {
     if (!paused) ProcessVisualGears(Math.round(delta))
     this.gears.update()
     this.visuals.update()
-    const f = vars.FollowGear
-    if (f) {
+    this.moveCursor(time, delta)
+    if (!paused) this.volumeKeys(delta)
+    if (vars.FollowGear) this.pinned = null
+    const f = viewState.autoCamera ? (vars.FollowGear ?? this.pinned) : null
+    if (f && time >= this.camHoldUntil) {
       const cam = this.cameras.main
       cam.centerOn(
         cam.midPoint.x + (hwRound(f.X) - cam.midPoint.x) * 0.1,
@@ -343,5 +491,6 @@ export class Game extends Scene {
     }
     // after the camera moved: layers follow the scroll of this frame
     this.backdrop.update(time)
+    this.wrap?.update()
   }
 }

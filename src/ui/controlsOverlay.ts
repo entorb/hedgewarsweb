@@ -1,7 +1,9 @@
 // Controls overlay (web addition): fixed keys from controls.ts in tabs, opened by "?",
 // the HUD "?" button and once at the first game. Game keys are blocked while it is open.
+import { defaultBinds } from "../input/actions.ts"
 import { type ControlTab, controlTabs } from "../input/controls.ts"
 import { el } from "./dom.ts"
+import { state } from "./state.ts"
 
 export const controlRows = (tab: ControlTab): HTMLElement[] =>
   tab.rows.map((r) =>
@@ -41,7 +43,8 @@ export function openControls(): void {
   globalThis.dispatchEvent(new Event("blur"))
   const opener = document.activeElement // focus returns here on close (e.g. pause "Controls")
   const panel = el("div", { class: "binds", role: "tabpanel", id: "controls-panel" })
-  const tabs = controlTabs.map((t, i) =>
+  const shown = controlTabs(state.settings.binds ?? defaultBinds)
+  const tabs = shown.map((t, i) =>
     el(
       "button",
       {
@@ -68,7 +71,7 @@ export function openControls(): void {
       b.tabIndex = i === j ? 0 : -1
     }
     panel.setAttribute("aria-labelledby", `controls-tab-${i}`)
-    const tab = controlTabs[i]
+    const tab = shown[i]
     if (tab) panel.replaceChildren(...controlRows(tab))
   }
   const box = el(

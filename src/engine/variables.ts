@@ -5,7 +5,7 @@ import { cDefaultBuildMaxDist } from "./consts.ts"
 import { hw, type hwFloat, hwMulI } from "./fixed.ts"
 import { _0, _0_9, _1 } from "./fixedConsts.ts"
 import type { TClan, TGear, THedgehog, TTeam } from "./gears/gear.ts"
-import { TGameState, TGameType } from "./types.ts"
+import { TGameState, TGameType, type TScreenFade } from "./types.ts"
 
 const cMaxWindSpeedInit = hw(false, 0, 1_073_742) // 0.00025
 
@@ -87,6 +87,10 @@ const defaults = () => ({
   SpeechText: "",
   SuddenDeathActive: false,
   SuddenDeathDmg: false,
+  // uVariables.pas:244 screen fade overlay, advanced by the view (Hud) in real time
+  ScreenFade: 0 as TScreenFade,
+  ScreenFadeValue: 0,
+  ScreenFadeSpeed: 0,
   PlacingHogs: false,
   PlacingKings: false,
   StepSoundTimer: 0,

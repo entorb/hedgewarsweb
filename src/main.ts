@@ -1,7 +1,9 @@
 import { AUTO, Game, Scale } from "phaser"
+import { attachFps } from "./render/fps.ts"
 import { Boot } from "./render/scenes/Boot.ts"
 import { Game as GameScene } from "./render/scenes/Game.ts"
 import { Hud } from "./render/scenes/Hud.ts"
+import { attachDampen } from "./render/sound.ts"
 import { attachPadNav } from "./ui/padNav.ts"
 
 const game = new Game({
@@ -14,6 +16,8 @@ const game = new Game({
 })
 
 attachPadNav()
+attachDampen(game.sound)
+attachFps(game)
 
 // Dev-only handle for browser debugging (Playwright `page.evaluate`).
 if (import.meta.env.DEV) {

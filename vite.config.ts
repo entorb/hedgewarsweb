@@ -9,7 +9,7 @@ import { VitePWA } from "vite-plugin-pwa"
 const DATA_DIR = "original/share/hedgewars/Data"
 // Not needed yet: translations except English, Lua (Phase 9), GL shaders, CJK font.
 const DATA_EXCLUDE =
-  /^(Missions|Scripts|Shaders)([\\/]|$)|^Locale[\\/](?!en\.txt$)|wqy-zenhei\.ttc$|CMakeLists\.txt$/u
+  /^(Missions|Scripts|Shaders)([\\/]|$)|^Locale[\\/](?!(?:en\.txt|tips_en\.xml)$)|wqy-zenhei\.ttc$|CMakeLists\.txt$/u
 const MIME: Record<string, string> = {
   ".png": "image/png",
   ".ogg": "audio/ogg",

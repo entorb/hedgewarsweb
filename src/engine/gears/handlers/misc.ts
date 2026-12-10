@@ -5,7 +5,7 @@ import { hwMul, hwRound, hwSub, int2hwFloat } from "../../fixed.ts"
 import { _90, _360 } from "../../fixedConsts.ts"
 import { landState } from "../../land/land.ts"
 import { GetRandom, GetRandomf } from "../../random.ts"
-import { TGameState, TGearType, TWorldEdge } from "../../types.ts"
+import { TGameState, TGearType, TScreenFade, TWorldEdge } from "../../types.ts"
 import { vars } from "../../variables.ts"
 import type { TGear } from "../gear.ts"
 import { DeleteGear } from "../list.ts"
@@ -20,6 +20,11 @@ export function doStepActionTimer(Gear: TGear): void {
     if (Gear.Timer === 0) emit({ type: "caption", text: GetEventString(TEventId.eidRoundStart) })
   } else if (Gear.Kind === TGearType.gtATFinishGame) {
     vars.AllInactive = false
+    if (Gear.Timer === 1000) {
+      vars.ScreenFade = TScreenFade.sfToBlack
+      vars.ScreenFadeValue = 0
+      vars.ScreenFadeSpeed = 1
+    }
     if (Gear.Timer === 0) vars.GameState = TGameState.gsExit
   }
   if (Gear.Timer === 0) DeleteGear(Gear)

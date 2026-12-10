@@ -26,6 +26,20 @@ describe("namegen", () => {
     expect(team.hogs.slice(0, 3).map((h) => h.name)).toEqual(["King", "Queen", "King"])
   })
 
+  it("rerolls one hog name, all hats, the team name", async () => {
+    const team = newTeam("T")
+    team.hogs.forEach((h, i) => {
+      if (i === 1) h.hat = "crown"
+    })
+    const gen = createNamegen(data, read, () => 0)
+    await gen.randomHogNameAt(team, 1)
+    expect(team.hogs[1]?.name).toBe("King")
+    gen.randomTeamHats(team)
+    expect(team.hogs.every((h) => h.hat === team.hogs[0]?.hat)).toBe(true)
+    await gen.randomTeamName(team)
+    expect(team.name).toBe("Royals")
+  })
+
   it("falls back to the generic dict without a hat cfg", async () => {
     const team = newTeam("T")
     await createNamegen(data, read, () => 0).randomHogNames(team)
