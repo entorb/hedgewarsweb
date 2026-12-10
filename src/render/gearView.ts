@@ -211,6 +211,14 @@ function drawLandGun(g: TGear, s: Shown): void {
   if (hg) s.tag?.setText(`Fuel: ${g.Damage}`).setPosition(hwRound(hg.X), hwRound(hg.Y) - 40)
 }
 
+function airMineFrame(g: TGear, t: number): number {
+  if ((g.State & gstFrozen) !== 0) return 0
+  if (g.Tag !== 0) return 16 + (Math.trunc(t / 50 + g.uid) % 16)
+  if ((g.State & gsttmpFlag) === 0) return 15
+  if (g.Hedgehog?.Gear != null) return Math.trunc(t / 25 + g.uid) % 16
+  return (g.State & gstChooseTarget) === 0 ? 15 : 3
+}
+
 export class GearView {
   private readonly shown = new Map<TGear, Shown>()
   private readonly crosshair: GameObjects.Sprite
@@ -335,7 +343,8 @@ export class GearView {
     const sticky = g.Kind === TGearType.gtSMine
     const off = sticky ? TSprite.sprSMineOff : TSprite.sprMineOff
     const on = sticky ? TSprite.sprSMineOn : TSprite.sprMineOn
-    const spr = g.Health === 0 ? TSprite.sprMineDead : armed ? on : off
+    const live = armed ? on : off
+    const spr = g.Health === 0 ? TSprite.sprMineDead : live
     s.sprite.setTexture(spriteKey(spr), "__BASE").setAngle(g.DirAngle)
   }
 
@@ -357,14 +366,7 @@ export class GearView {
 
   // uGearsRender.pas:1415 air mine: frozen, stunned sparks, dark while inactive, signal lamp flashing/on/off
   private drawAirMine(g: TGear, s: Shown): void {
-    const t = this.scene.time.now
-    const hunting = g.Hedgehog?.Gear != null
-    let frame = 15
-    if ((g.State & gstFrozen) !== 0) frame = 0
-    else if (g.Tag !== 0) frame = 16 + (Math.trunc(t / 50 + g.uid) % 16)
-    else if ((g.State & gsttmpFlag) === 0) frame = 15
-    else if (hunting) frame = Math.trunc(t / 25 + g.uid) % 16
-    else if ((g.State & gstChooseTarget) !== 0) frame = 3
+    const frame = airMineFrame(g, this.scene.time.now)
     const spr = (g.State & gstFrozen) === 0 ? TSprite.sprAirMine : TSprite.sprFrozenAirMine
     s.sprite.setTexture(spriteKey(spr), frameIndex(this.scene, spr, frame))
     if ((g.State & gstFrozen) === 0 && g.Tag === 0 && (g.State & gsttmpFlag) === 0)
@@ -622,7 +624,8 @@ export class GearView {
   private updateFinger(): void {
     const g = vars.CurrentHedgehog?.Gear ?? null
     const tag = g && this.shown.get(g)?.tag
-    const tagTop = tag ? tag.y - tag.displayHeight : g ? hwRound(g.Y) : 0
+    const hogTop = g ? hwRound(g.Y) : 0
+    const tagTop = tag ? tag.y - tag.displayHeight : hogTop
     this.finger.update(g, tagTop)
     this.switcher.update(tagTop)
   }

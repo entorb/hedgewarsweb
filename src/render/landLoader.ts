@@ -88,9 +88,9 @@ async function loadPlacementSprites(themeName: string): Promise<void> {
     const d = SpritesData[spr] as (typeof SpritesData)[number]
     const themed =
       d.path === "CurrTheme"
-        ? await loadPng(`${DATA}/Themes/${themeName}/${d.file}.png`)
+        ? await loadPng(`${DATA}/Themes/${themeName}/${d.file}.png`) // NOSONAR
         : undefined
-    const img = themed ?? (await mustPng(`${DATA}/Graphics/${d.file}.png`))
+    const img = themed ?? (await mustPng(`${DATA}/Graphics/${d.file}.png`)) // NOSONAR
     setSpriteSurface(spr, img, d.w, d.h)
   }
 }

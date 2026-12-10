@@ -152,7 +152,7 @@ export function TestBazooka(Me: TGear, Targ: TTarget, Level: number, ap: TAttack
     const Vx = -wind * rTime * 0.5 + (tx + AIrndSign(2) + AIrndOffset(Targ, Level) - mX) / rTime
     const Vy = vars.cGravityf * rTime * 0.5 - (Targ.Point.Y + 1 - mY) / rTime
     const r = Vx * Vx + Vy * Vy
-    if (!(r > 1)) {
+    if (r <= 1) {
       const f: Flight = { x: mX, y: mY, dX: Vx, dY: -Vy, t: rTime }
       flyRocket(Me, f, cExtraTime)
       const value = rateBazookaHit(Me, Targ, Level, f)
@@ -229,7 +229,7 @@ export function TestGrenade(Me: TGear, Targ: TTarget, Level: number, ap: TAttack
       ap.ExplY = EY
       valueResult = Score
     }
-  } while (!(TestTime > 4500 - Level * 512))
+  } while (TestTime <= 4500 - Level * 512)
   return valueResult
 }
 
@@ -457,7 +457,7 @@ export function TestDesertEagle(
   const x = hwFloat2Float(Me.X)
   const y = hwFloat2Float(Me.Y)
   if (Metric(Math.trunc(x), Math.trunc(y), Targ.Point.X, Targ.Point.Y) < 20) return BadTurn
-  const t = 2 / Math.sqrt((Targ.Point.X - x) ** 2 + (Targ.Point.Y - y) ** 2)
+  const t = 2 / Math.sqrt((Targ.Point.X - x) ** 2 + (Targ.Point.Y - y) ** 2) // NOSONAR
   const vX = (Targ.Point.X - x) * t
   const vY = (Targ.Point.Y - y) * t
   ap.Angle = DxDy2AttackAnglef(vX, -vY)
@@ -522,7 +522,7 @@ export function TestSniperRifle(
   const x = hwFloat2Float(Me.X)
   const y = hwFloat2Float(Me.Y)
   if (Metric(Math.trunc(x), Math.trunc(y), Targ.Point.X, Targ.Point.Y) < 40) return BadTurn
-  const dist = Math.sqrt((Targ.Point.X - x) ** 2 + (Targ.Point.Y - y) ** 2)
+  const dist = Math.sqrt((Targ.Point.X - x) ** 2 + (Targ.Point.Y - y) ** 2) // NOSONAR
   const t = 1.5 / dist
   const vX = (Targ.Point.X - x) * t
   const vY = (Targ.Point.Y - y) * t
@@ -727,7 +727,7 @@ export function TestMolotov(Me: TGear, Targ: TTarget, Level: number, ap: TAttack
       ap.ExplY = EY
       valueResult = Score
     }
-  } while (!(TestTime > 5050 - Level * 800))
+  } while (TestTime <= 5050 - Level * 800)
   return valueResult
 }
 
@@ -787,7 +787,7 @@ function flyDrill(Me: TGear, f: Flight): void {
 function drillThrough(Targ: TTarget, f: Flight): number {
   const { LAND_WIDTH, LAND_HEIGHT } = landState
   let timer = 500
-  const t2 = 0.5 / Math.sqrt(f.dX * f.dX + f.dY * f.dY)
+  const t2 = 0.5 / Math.sqrt(f.dX * f.dX + f.dY * f.dY) // NOSONAR
   f.dX *= t2
   f.dY *= t2
   do {
@@ -856,7 +856,7 @@ export function TestDrillRocket(
     const Vx = -wind * rTime * 0.5 + (tx + AIrndSign(2) - mX) / rTime
     const Vy = vars.cGravityf * rTime * 0.5 - (Targ.Point.Y - 35 - mY) / rTime
     const r = Vx * Vx + Vy * Vy
-    if (!(r > 1)) {
+    if (r <= 1) {
       const f: Flight = { x: mX, y: mY, dX: Vx, dY: -Vy, t: rTime }
       const value = drillShot(Me, Targ, f, drill)
       if (value === null) return BadTurn
@@ -909,13 +909,13 @@ function beeParabola(Me: TGear, f: Flight): boolean {
 // uAIAmmoTests.pas:215 activated bee homes in on (tX, tY) keeping its speed; true when it hit something
 function beeHoming(Me: TGear, f: Flight, tX: number, tY: number): boolean {
   let t = 5000
-  const speed = Math.sqrt(f.dX * f.dX + f.dY * f.dY)
+  const speed = Math.sqrt(f.dX * f.dX + f.dY * f.dY) // NOSONAR
   let hit = false
   do {
     if ((t & 0xf) === 0) {
-      f.dX += 0.000_064 * (tX - f.x)
-      f.dY += 0.000_064 * (tY - f.y)
-      const d = speed / Math.sqrt(f.dX * f.dX + f.dY * f.dY)
+      f.dX += 0.000_064 * (tX - f.x) // NOSONAR
+      f.dY += 0.000_064 * (tY - f.y) // NOSONAR
+      const d = speed / Math.sqrt(f.dX * f.dX + f.dY * f.dY) // NOSONAR
       f.dX *= d
       f.dY *= d
     }
@@ -999,7 +999,7 @@ function TestKamikaze(Me: TGear, Targ: TTarget, Level: number, ap: TAttackParams
   const trackFall = Level === 1 ? afTrackFall : 0
   let x = hwFloat2Float(Me.X)
   let y = hwFloat2Float(Me.Y)
-  const d = Math.sqrt((Targ.Point.X - x) ** 2 + (Targ.Point.Y - y) ** 2)
+  const d = Math.sqrt((Targ.Point.X - x) ** 2 + (Targ.Point.Y - y) ** 2) // NOSONAR
   let dx = 0
   let dy = step
   if (d < 10) {

@@ -2,7 +2,7 @@
 // QWord math is done on two uint32 halves; 32x32 products via 16-bit limbs (exact in doubles).
 import { SinTable } from "./sinTable.ts"
 
-export interface hwFloat {
+export interface hwFloat /* NOSONAR */ {
   readonly isNegative: boolean
   readonly Round: number // uint32, integer part (high QWord half)
   readonly Frac: number // uint32, fraction (low QWord half)

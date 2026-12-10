@@ -403,7 +403,7 @@ function landingDmg(t: TTarget, v: FallVec, k: FallKind): number {
   // Pascal precedence: `not (a) or (b and c)`
   if (
     expl &&
-    (!(Math.abs(v.odX) > 0.15) || (Math.abs(v.odY) > 0.15 && Math.abs(v.odX) > 0.02)) &&
+    (Math.abs(v.odX) <= 0.15 || (Math.abs(v.odY) > 0.15 && Math.abs(v.odX) > 0.02)) &&
     v.dY > 0.2
   )
     return Math.trunc(v.dY * 70)

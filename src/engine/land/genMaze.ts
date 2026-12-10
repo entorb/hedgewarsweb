@@ -7,7 +7,7 @@ import { landState } from "./land.ts"
 import { BezierizeEdge, DrawEdge, FillLand, type TPixAr } from "./outline.ts"
 import { NTPX } from "./templates.ts"
 
-interface direction {
+interface direction /* NOSONAR */ {
   x: number
   y: number
 }

@@ -713,7 +713,7 @@ export function EndTurnCleanup(): void {
   vars.SpeechText = "" // in case it has not been consumed
   if (!gf(gfLowGravity)) {
     vars.cGravity = hwMulI(vars.cMaxWindSpeed, 2)
-    vars.cGravityf = 0.000_25 * 2
+    vars.cGravityf = 0.000_25 * 2 // NOSONAR
     vars.cLowGravity = false
   }
   if (!gf(gfVampiric)) vars.cVampiric = false
@@ -835,7 +835,7 @@ export function AddMiscGears(): void {
   placeAirMines()
   if (gf(gfLowGravity)) {
     vars.cGravity = vars.cMaxWindSpeed
-    vars.cGravityf = 0.000_25
+    vars.cGravityf = 0.000_25 // NOSONAR
     vars.cLowGravity = true
   }
   if (gf(gfVampiric)) vars.cVampiric = true

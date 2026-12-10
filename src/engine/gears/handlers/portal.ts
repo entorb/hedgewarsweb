@@ -331,7 +331,7 @@ export function doStepPortal(Gear: TGear): void {
 // uGearsHandlersMess.pas:5301
 function loadNewPortalBall(oldPortal: TGear, destroyGear: boolean): void {
   const hh = vars.CurrentHedgehog
-  if (hh && hh.CurAmmoType === TAmmoType.amPortalGun) {
+  if (hh?.CurAmmoType === TAmmoType.amPortalGun) {
     const w = GetCurAmmoEntry(hh)
     if (!destroyGear) w.Pos = (oldPortal.Tag & 2) === 0 ? 1 : 0
     w.Timer = 0

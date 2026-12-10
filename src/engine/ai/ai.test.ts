@@ -53,6 +53,7 @@ describe("AI bazooka (Phase 7a)", () => {
     const first = vars.CurrentTeam
     run(1)
     runUntil(() => vars.CurrentTeam !== first, 60_000)
+    expect(vars.CurrentTeam).not.toBe(first)
   })
 })
 

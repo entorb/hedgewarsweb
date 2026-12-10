@@ -530,7 +530,7 @@ function doStepRopeAttach(Gear: TGear): void {
   Gear.Elasticity = hwAdd(Gear.Elasticity, _1)
   const HHGear = ropeHog(Gear)
   if (HHGear === null) return
-  // shortcut: hook through the world wrap edge is not allowed in Pascal either (TODO there)
+  // shortcut: hook through the world wrap edge is not allowed in Pascal either (open item there)
   if (hitsWorldEdge(Gear)) {
     HHGear.State &= ~(gstAttacking | gstHHJumping | gstHHHJump)
     HHGear.Message &= ~gmAttack

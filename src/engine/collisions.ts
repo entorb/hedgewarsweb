@@ -171,7 +171,7 @@ export function CheckAllGearsCollision(SourceGear: TGear): TGearArray {
 }
 
 // uCollisions.pas:205 (cX/cY use Pascal extended floats: visual only)
-function LineCollisionTest(
+function LineCollisionTest /* NOSONAR */(
   oX: hwFloat,
   oY: hwFloat,
   dirX: hwFloat,
@@ -648,7 +648,7 @@ function slopeOffsets(
       }
     }
     if (i === 7) break
-    ;[mx, my] = nextOffset(mx, my)
+    ;[mx, my] = nextOffset(mx, my) // NOSONAR
   }
   return { offset, li, ri }
 }

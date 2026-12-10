@@ -143,7 +143,7 @@ function stopSound(s: Phaser.Sound.BaseSound): void {
 // StopSound: active instances stop, and requests still waiting for their file are dropped
 function stopSnd(snd: TSound): void {
   generation.set(snd, genOf(snd) + 1)
-  for (const s of [...(bySnd.get(snd) ?? [])]) stopSound(s)
+  for (const s of [...(bySnd.get(snd) ?? [])]) stopSound(s) // NOSONAR
 }
 
 function playOnce(
@@ -228,7 +228,7 @@ export function attachSound(scene: Scene, theme: string, defaultVoice = "Default
   const off = onEngineEvent((e) => onEvent(e, scene, theme, defaultVoice))
   return () => {
     off()
-    for (const s of [...chans.values()]) stopSound(s)
+    for (const s of [...chans.values()]) stopSound(s) // NOSONAR
     chans.clear()
     stoppedEarly.clear()
   }

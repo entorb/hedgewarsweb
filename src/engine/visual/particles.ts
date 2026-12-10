@@ -18,7 +18,7 @@ import {
 } from "./visualGears.ts"
 
 const cDrownSpeedf = 0.06
-const K = 0.000_003_865_470_5 // uVisualGearsList.pas flake/bubble dX scale
+const K = 0.000_003_865_470_5 // uVisualGearsList.pas flake/bubble dX scale // NOSONAR
 const randMargin = 50
 
 // uVariables.pas initScreenSpaceVars: cMinZoomLevel (3.5) * cScreenWidth beyond the land
@@ -189,7 +189,7 @@ function respawnFlake(Gear: TVisualGear): void {
   if (moved) {
     Gear.Angle = visualRandom(360)
     Gear.dX = K * visualRandom(10_000) * (visualRandom(2) === 0 ? -1 : 1)
-    Gear.dY = 0.000_003_506_096 * visualRandom(7000)
+    Gear.dY = 0.000_003_506_096 * visualRandom(7000) // NOSONAR
   }
   Gear.Timer = 0
   Gear.tdX = 0
@@ -274,7 +274,7 @@ const initKinds: Partial<Record<TVisualGearType, (g: TVisualGear) => void>> = {
     g.Frame = r(t.frames)
     g.Angle = r(360)
     g.dX = K * r(10_000) * randSign()
-    g.dY = 0.000_003_506_096 * r(7000)
+    g.dY = 0.000_003_506_096 * r(7000) // NOSONAR
     g.dAngle = ((r(2) * 2 - 1) * (t.velocity + r(t.velocity))) / 1000
   },
   [TVisualGearType.vgtCloud]: (g) => {

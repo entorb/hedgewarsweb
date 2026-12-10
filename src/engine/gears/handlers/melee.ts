@@ -401,9 +401,10 @@ export function doStepSeduction(Gear: TGear): void {
 // uGearsHandlersMess.pas:7011 doStepKnife: arm the knife's damage and wear (it may break on hard hits)
 function knifeWear(Gear: TGear): void {
   if (Gear.Radius === 4 && Gear.CollisionMask === lfAll) Gear.Radius = 7
-  if (Gear.Damage > 100) {
-    Gear.CollisionMask = 0
-  } else if (Gear.Damage > 30 && GetRandom(Math.max(4, 18 - Math.trunc(Gear.Damage / 10))) < 3) {
+  if (
+    Gear.Damage > 100 ||
+    (Gear.Damage > 30 && GetRandom(Math.max(4, 18 - Math.trunc(Gear.Damage / 10))) < 3)
+  ) {
     Gear.CollisionMask = 0
   }
   Gear.Damage = 0

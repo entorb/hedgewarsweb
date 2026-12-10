@@ -156,7 +156,7 @@ function doStepKamikazeIdle(Gear: TGear): void {
   Gear.Timer--
   const hh = Gear.Hedgehog as NonNullable<TGear["Hedgehog"]>
   const HHGear = hh.Gear
-  if (HHGear === null || HHGear.Damage !== 0) {
+  if (HHGear?.Damage !== 0) {
     if (HHGear !== null) AfterAttack()
     endKamikaze(Gear)
     return
