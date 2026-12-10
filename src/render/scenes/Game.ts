@@ -86,6 +86,7 @@ function debugSetup(seed: string): GameSetup {
 const fmtVolume = (v: number): string => tr(1, TMsgStrId.sidVolume).replace("%1", String(v))
 
 const EDGE_PX = 24 // screen-edge scroll band
+const EDGE_HOLD_MS = 200 // a shorter touch in the band is a tap or swipe
 
 export class Game extends Scene {
   private view!: LandView
@@ -99,7 +100,8 @@ export class Game extends Scene {
   private pinned: TGear | null = null // find-hog: follow target until the engine picks its own
   private readonly volKeys = [false, false] // up, down
   private volAcc = 0
-  private camHoldUntil = 0 // keyboard camera moves pause the follow-camera
+  private released: TGear | null = null // follow target the player scrolled away from
+  private dragged = false // the pointer press panned or scrolled: its release is no tap
   private setup!: GameSetup
   private gears!: GearView
   private backdrop!: Backdrop
@@ -195,7 +197,6 @@ export class Game extends Scene {
     this.startZoom = cam.zoom
     cam.centerOn(width / 2, height / 2)
     this.landSize = { width, height }
-    let dragged = false
     this.input.addPointer(1) // second finger for pinch zoom
     let pinch = 0 // previous finger distance while two pointers are down
     const { pointer1, pointer2 } = this.input
@@ -203,20 +204,22 @@ export class Game extends Scene {
       this.gears.cursorOverride = null // the mouse takes the target cursor back
       if (!p.isDown) return
       if (pointer1.isDown && pointer2.isDown) {
-        dragged = true // no tap "put" after the pinch
+        this.dragged = true // no tap "put" after the pinch
         const d = Math.hypot(pointer1.x - pointer2.x, pointer1.y - pointer2.y)
         if (pinch > 0 && d > 0) this.zoomBy(d / pinch)
         pinch = d
         return
       }
       pinch = 0
-      dragged ||= p.getDistance() > 8
+      if (this.edgeTouch() === p) return
+      this.dragged ||= p.getDistance() > 8
+      if (this.dragged) this.release()
       cam.scrollX -= (p.x - p.prevPosition.x) / cam.zoom
       cam.scrollY -= (p.y - p.prevPosition.y) / cam.zoom
     })
     this.input.mouse?.disableContextMenu()
     this.input.on("pointerdown", (p: Input.Pointer) => {
-      dragged = pointer1.isDown && pointer2.isDown // second finger: pinch, never a tap
+      this.dragged = pointer1.isDown && pointer2.isDown // second finger: pinch, never a tap
       pinch = 0 // a new pinch starts from its own finger distance
       // QTfrontend binds.cpp: right mouse button = "ammomenu"
       if (p.rightButtonDown()) ParseCommand("ammomenu")
@@ -224,12 +227,15 @@ export class Game extends Scene {
     // debug: click = explosion (engine-side, so gears get shoved and damaged)
     this.input.on("pointerup", (p: Input.Pointer) => {
       // uTouch/QTfrontend binds: left click while choosing a target = "put" (world coordinates)
-      if (!(dragged || vars.bShowAmmoMenu || p.rightButtonReleased()) && vars.isCursorVisible) {
+      if (
+        !(this.dragged || vars.bShowAmmoMenu || p.rightButtonReleased()) &&
+        vars.isCursorVisible
+      ) {
         this.putAt({ x: p.worldX, y: p.worldY })
         return
       }
       // dev builds only: players must not blow up the map by clicking
-      if (import.meta.env.DEV && !(dragged || vars.bShowAmmoMenu || p.rightButtonReleased()))
+      if (import.meta.env.DEV && !(this.dragged || vars.bShowAmmoMenu || p.rightButtonReleased()))
         doMakeExplosion(
           Math.round(p.worldX),
           Math.round(p.worldY),
@@ -295,7 +301,7 @@ export class Game extends Scene {
     if (vars.CurrentHedgehog === null) return
     viewState.autoCamera = !viewState.autoCamera
     this.pinned = viewState.autoCamera ? (vars.CurrentHedgehog.Gear ?? null) : null
-    this.camHoldUntil = 0
+    this.released = null
     this.hud().say(
       tr(1, viewState.autoCamera ? TMsgStrId.sidAutoCameraOn : TMsgStrId.sidAutoCameraOff),
     )
@@ -327,9 +333,18 @@ export class Game extends Scene {
     ParseCommand(`put ${Math.round(c.x)} ${Math.round(c.y)}`, humanTurn())
   }
 
+  private followTarget(): TGear | null {
+    return vars.FollowGear ?? this.pinned
+  }
+
+  // uWorld.pas MoveCamera: a manual move drops the followed gear until another one or a command
+  private release(): void {
+    this.released = this.followTarget()
+  }
+
   // uCursor.handlePositionUpdate: held cursor keys move the target cursor while choosing a target,
-  // else the camera; at the screen edge the camera scrolls to the cursor (edge scroll)
-  private moveCursor(time: number, delta: number): void {
+  // else the camera
+  private moveCursor(delta: number): void {
     const cam = this.cameras.main
     const choosing = vars.isCursorVisible && humanTurn()
     const d = cursorDelta(this.curHeld, this.precise, delta)
@@ -344,22 +359,51 @@ export class Game extends Scene {
       } else {
         cam.scrollX += d.x / cam.zoom
         cam.scrollY += d.y / cam.zoom
-        this.camHoldUntil = time + 1500
+        this.release()
       }
     }
-    if (choosing) this.edgeScroll(time, delta)
   }
 
-  private edgeScroll(time: number, delta: number): void {
+  // finger put down and held in the edge band
+  private edgeTouch(): Input.Pointer | null {
+    const { pointer1: p, pointer2 } = this.input
+    if (!p.isDown || pointer2.isDown || p.getDuration() <= EDGE_HOLD_MS) return null
+    return this.inEdge(p.downX, p.downY) && this.inEdge(p.x, p.y) ? p : null
+  }
+
+  private inEdge(x: number, y: number): boolean {
+    const { width, height } = this.scale
+    return edgeDir(x, width, EDGE_PX) !== 0 || edgeDir(y, height, EDGE_PX) !== 0
+  }
+
+  // screen position that scrolls: keyboard/pad target cursor, held finger or mouse
+  private edgePos(): { x: number; y: number } | null {
+    const o = this.gears.cursorOverride
+    if (o && vars.isCursorVisible && humanTurn()) {
+      const cam = this.cameras.main
+      return { x: (o.x - cam.worldView.x) * cam.zoom, y: (o.y - cam.worldView.y) * cam.zoom }
+    }
+    const touch = this.edgeTouch()
+    if (touch) {
+      this.dragged = true // no tap "put" after scrolling
+      return touch
+    }
+    // an unmoved mouse sits at 0,0; a held button drags instead
+    const m = this.input.mousePointer
+    return m && m.moveTime > 0 && !m.isDown && this.game.input.isOver ? m : null
+  }
+
+  private edgeScroll(delta: number): void {
+    const pos = vars.bShowAmmoMenu ? null : this.edgePos()
+    if (!pos) return
+    const dx = edgeDir(pos.x, this.scale.width, EDGE_PX)
+    const dy = edgeDir(pos.y, this.scale.height, EDGE_PX)
+    if (dx === 0 && dy === 0) return
     const cam = this.cameras.main
-    const c = this.cursorWorld()
-    const sx = (c.x - cam.worldView.x) * cam.zoom
-    const sy = (c.y - cam.worldView.y) * cam.zoom
     const step = cursorDelta(new Set(["curRight"]), false, delta).x / cam.zoom
-    cam.scrollX += edgeDir(sx, this.scale.width, EDGE_PX) * step
-    cam.scrollY += edgeDir(sy, this.scale.height, EDGE_PX) * step
-    // keyboard cursor: the follow-camera must not pull the view away
-    if (this.gears.cursorOverride) this.camHoldUntil = time + 1500
+    cam.scrollX += dx * step
+    cam.scrollY += dy * step
+    this.release()
   }
 
   // zoom out until the whole land stays visible even with the follow-camera centered on a land edge
@@ -402,6 +446,7 @@ export class Game extends Scene {
       if (humanTurn() && vars.ReadyTimeLeft > 1 && !isCursorKey(action))
         ParseCommand("gencmd R", true)
       if (this.viewAction(action, down)) return
+      if (down) this.released = null // a game command: follow again
       if (down && menuKey((this.scene.get("Hud") as Hud).ammoMenu, action)) return
       const cmd = actionCommand(action, down)
       if (cmd) ParseCommand(cmd, humanTurn())
@@ -482,11 +527,12 @@ export class Game extends Scene {
     if (!paused) ProcessVisualGears(Math.round(delta))
     this.gears.update()
     this.visuals.update()
-    this.moveCursor(time, delta)
+    this.moveCursor(delta)
+    if (!paused) this.edgeScroll(delta)
     if (!paused) this.volumeKeys(delta)
     if (vars.FollowGear) this.pinned = null
     const f = viewState.autoCamera ? (vars.FollowGear ?? this.pinned) : null
-    if (f && time >= this.camHoldUntil) {
+    if (f && f !== this.released) {
       const cam = this.cameras.main
       cam.centerOn(
         cam.midPoint.x + (hwRound(f.X) - cam.midPoint.x) * 0.1,

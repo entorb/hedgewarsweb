@@ -82,7 +82,7 @@ const tabs: readonly (readonly [string, readonly RowDef[]])[] = [
       ["Zoom", "Mouse wheel"],
       ["Reset zoom", ["zoomReset"]],
       ["Find hedgehog / auto camera", ["findHog"]],
-      ["Move camera", "Drag"],
+      ["Move camera", "Drag, mouse / finger at screen edge", "Right stick"],
       ["Pause menu", "Escape", "Start"],
     ],
   ],
