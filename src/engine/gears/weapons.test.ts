@@ -1410,7 +1410,7 @@ describe("tardis", () => {
     expect(t).not.toBeNull()
     runUntil(() => hh.Gear === null, 15_000)
     expect(hh.GearHidden).toBe(hog)
-    expect(findGear(TGearType.gtHedgehog)).not.toBe(null)
+    expect(findGear(TGearType.gtHedgehog)).not.toBeNull()
     runUntil(() => t.Pos === 4, 15_000)
     runUntil(() => vars.CurrentHedgehog !== hh && vars.CurrentHedgehog?.Gear != null, 20_000)
     t.Timer = 0 // time is up: warp back

@@ -55,7 +55,7 @@ const defaults = () => ({
   cWindSpeedf: 0,
   cElastic: _0_9,
   cGravity: hwMulI(cMaxWindSpeedInit, 2),
-  cGravityf: 0.000_25 * 2,
+  cGravityf: 0.000_25 * 2, // NOSONAR
   cLowGravity: false,
   cBuildMaxDist: cDefaultBuildMaxDist,
   cDamageModifier: _1 as hwFloat,

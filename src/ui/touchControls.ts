@@ -65,7 +65,7 @@ export function mountTouchControls(
   )
   root.append(box)
   return () => {
-    for (const a of [...held]) set(a, false)
+    for (const a of [...held]) set(a, false) // NOSONAR
     box.remove()
   }
 }

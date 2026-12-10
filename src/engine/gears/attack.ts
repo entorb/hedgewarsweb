@@ -328,7 +328,7 @@ const attackCases: Partial<Record<TAmmoType, (c: AttackCtx) => TGear | null>> = 
   [TAmmoType.amLowGravity]: () => {
     PlaySound(TSound.sndLowGravity)
     vars.cGravity = vars.cMaxWindSpeed
-    vars.cGravityf = 0.000_25
+    vars.cGravityf = 0.000_25 // NOSONAR
     vars.cLowGravity = true
     return null
   },

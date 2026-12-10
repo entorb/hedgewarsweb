@@ -25,7 +25,7 @@ import {
   hwSub,
   int2hwFloat,
 } from "../../fixed.ts"
-import { _0_1, _0_02, _1 } from "../../fixedConsts.ts"
+import { _0_1, _0_02 } from "../../fixedConsts.ts"
 import { landState } from "../../land/land.ts"
 import { EraseLand } from "../../land/placement.ts"
 import { TGearType, THogEffect, TSound, TSprite, TVisualGearType, TWorldEdge } from "../../types.ts"
@@ -98,12 +98,7 @@ function stunned(Gear: TGear): void {
 
 // uGearsHandlersMess.pas:2138 the hunted hog, null = none (or it escaped)
 function currentTarget(Gear: TGear): TGear | null {
-  if (
-    vars.TurnTimeLeft === 0 ||
-    Gear.Angle === 0 ||
-    Gear.Hedgehog === null ||
-    Gear.Hedgehog.Gear === null
-  ) {
+  if (vars.TurnTimeLeft === 0 || Gear.Angle === 0 || !Gear.Hedgehog?.Gear) {
     Gear.Hedgehog = null
     return null
   }

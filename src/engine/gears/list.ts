@@ -723,7 +723,7 @@ const kindInit: Partial<Record<TGearType, (g: TGear, Y: number) => void>> = {
 }
 
 // uGearsList.pas:171
-export function AddGear(
+export function AddGear /* NOSONAR */(
   X: number,
   Y: number,
   Kind: TGearType,

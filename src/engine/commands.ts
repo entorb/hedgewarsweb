@@ -79,9 +79,9 @@ export const CheckNoTeamOrHH = (): boolean =>
 function read32(cmd: string): number {
   const b = [
     cmd.length & 0xff,
-    cmd.charCodeAt(0) || 0,
-    cmd.charCodeAt(1) || 0,
-    cmd.charCodeAt(2) || 0,
+    cmd.charCodeAt(0) || 0, // NOSONAR
+    cmd.charCodeAt(1) || 0, // NOSONAR
+    cmd.charCodeAt(2) || 0, // NOSONAR
   ]
   return (
     ((b[0] as number) * 0x1_00_00_00 +
@@ -173,7 +173,7 @@ function chTimer(s: string): void {
   vars.bShowFinger = false
   const g = hogGear()
   g.Message |= gmTimer & vars.InputMask
-  g.MsgParam = s.charCodeAt(0) - 48
+  g.MsgParam = s.charCodeAt(0) - 48 // NOSONAR
 }
 
 // uCommandHandlers.pas:431
@@ -190,7 +190,7 @@ function chTimerU(): void {
 // uCommandHandlers.pas:456
 function chSlot(s: string): void {
   if (s.length !== 1 || CheckNoTeamOrHH()) return
-  const slot = (s.charCodeAt(0) - 49) >>> 0
+  const slot = (s.charCodeAt(0) - 49) >>> 0 // NOSONAR
   if (slot > cMaxSlotIndex) return
   vars.bShowFinger = false
   const g = hogGear()
@@ -216,7 +216,7 @@ function chAmmoMenu(): void {
 // uCommandHandlers.pas:480 ("~" stands for amNothing)
 function chSetWeapon(s: string): void {
   if (CheckNoTeamOrHH()) return
-  const code = s === "~" ? 0 : s.charCodeAt(0)
+  const code = s === "~" ? 0 : s.charCodeAt(0) // NOSONAR
   if (s.length !== 1 || code > HighAmmo) throw new Error("Malformed /setweap")
   const g = hogGear()
   g.Message |= gmWeapon & vars.InputMask

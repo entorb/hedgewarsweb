@@ -387,7 +387,8 @@ function ammoGearPose(g: TGear, cur: TGear, sign: number): Pose | null {
 // uGearsRender.pas:46 thawing hog stands stiff, fully frozen one is an ice block
 const frozenPose = (frozen: number, sign: number): Pose | null => {
   if (frozen >= 150_000) return pose(2, 4, sign)
-  return frozen > 0 ? pose(0, 0, sign, frozen < 256 ? "static" : null) : null
+  if (frozen <= 0) return null
+  return pose(0, 0, sign, frozen < 256 ? "static" : null)
 }
 
 const restPose = (st: number, sign: number): Pose =>

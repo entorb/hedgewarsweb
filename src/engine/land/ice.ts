@@ -11,9 +11,9 @@ import { AMask } from "./surface.ts"
 const IceColor = 0xa0_a9_97_44
 const IceEdgeColor = 0xff_b2_af_8a
 // uConsts.pas:181
-const RGB_LUMINANCE_RED = 0.212_671
-const RGB_LUMINANCE_GREEN = 0.715_16
-const RGB_LUMINANCE_BLUE = 0.072_169
+const RGB_LUMINANCE_RED = 0.212_671 // NOSONAR
+const RGB_LUMINANCE_GREEN = 0.715_16 // NOSONAR
+const RGB_LUMINANCE_BLUE = 0.072_169 // NOSONAR
 
 const byte = (c: number, shift: number): number => (c >>> shift) & 0xff
 

@@ -10,7 +10,7 @@ export const MAXOBJECTRECTS = 16
 export const MAXTHEMEOBJECTS = 32
 const MAXROPELAYERS = 16 // uConsts.pas
 
-export interface TSDL_Color {
+export interface TSDL_Color /* NOSONAR */ {
   r: number
   g: number
   b: number

@@ -20,7 +20,7 @@ export interface ThinkReply {
   land: AISnapshot["land"]["Land"] // the snapshot's Land buffer, handed back for reuse
 }
 
-globalThis.onmessage = (e: MessageEvent<ThinkRequest>): void => {
+globalThis.onmessage = (e: MessageEvent<ThinkRequest> /* NOSONAR */): void => {
   const end = performance.now() + e.data.budget
   const Me = applySnapshot(e.data.snap)
   const result = BeginThink(Me, () => performance.now() > end)

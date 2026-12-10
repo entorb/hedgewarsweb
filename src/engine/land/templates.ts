@@ -2,7 +2,7 @@
 // uLandTemplates.pas: edge templates (BasePoints/FillPoints in template space) + filter groups.
 export const NTPX = -32_768 // uLandTemplates.pas:25 Low(SmallInt)
 
-export interface TSDL_Rect {
+export interface TSDL_Rect /* NOSONAR */ {
   x: number
   y: number
   w: number

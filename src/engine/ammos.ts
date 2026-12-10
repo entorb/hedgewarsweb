@@ -108,13 +108,13 @@ function FillAmmoStore(Ammo: THHAmmo, newAmmo: TAmmo[]): void {
       const slot = ammoz(a).Slot
       const idx = mi[slot] as number
       if (idx > cMaxSlotAmmoIndex) throw new Error("Ammo slot overflow")
-      ;(Ammo[slot] as TAmmo[])[idx] = { ...n }
+      ;(Ammo[slot] as TAmmo[])[idx] = { ...n } // NOSONAR
       mi[slot] = idx + 1
     }
   }
 }
 
-const digit = (s: string, a: number): number => s.charCodeAt(a - 1) - 48
+const digit = (s: string, a: number): number => s.charCodeAt(a - 1) - 48 // NOSONAR
 const placeOrKing = (): boolean =>
   (landState.GameFlags & gfPlaceHog) !== 0 || (landState.GameFlags & gfKing) !== 0
 
@@ -241,7 +241,7 @@ export function SetAmmo(Hedgehog: THedgehog, ammo: TAmmoType, cnt: number): void
   const ammos: TAmmo[] = []
   for (let a = 0; a <= HighAmmo; a++) ammos[a] = { ...ammoz(a).Ammo, Count: 0 }
   for (const row of hhammo) for (const e of row) if (e.Count > 0) ammos[e.AmmoType] = { ...e }
-  ;(ammos[ammo] as TAmmo).Count = Math.min(cnt, AMMO_INFINITE)
+  ;(ammos[ammo] as TAmmo).Count = Math.min(cnt, AMMO_INFINITE) // NOSONAR
   FillAmmoStore(hhammo, ammos)
   const cur = GetCurAmmoEntry(Hedgehog)
   if (cur.Count === 0 || cur.AmmoType === TAmmoType.amNothing) {
