@@ -3,7 +3,7 @@ import { TGear, THedgehog, TTeam } from "../gears/gear.ts"
 import { themeState } from "../land/theme.ts"
 import { TVisualGearType } from "../types.ts"
 import { vars } from "../variables.ts"
-import { ChangeToSDClouds } from "./particles.ts"
+import { ChangeToSDClouds, KickFlakes } from "./particles.ts"
 import {
   AddSpeechBubble,
   AddVisualGear,
@@ -20,6 +20,20 @@ vi.mock("../events.ts", async (importOriginal) => {
 })
 
 describe("particle visual gears", () => {
+  it("KickFlakes pushes close flakes away, chunks and ammo icons expire", () => {
+    initVisualGears()
+    themeState.vobCount = 10
+    const flake = AddVisualGear(110, 90, TVisualGearType.vgtFlake)
+    flake!.Layer = 5
+    KickFlakes(50, 100, 100)
+    expect(flake?.tdX).toBeGreaterThan(0)
+    expect(flake?.tdY).toBeLessThan(0)
+    expect(flake?.Timer).toBe(200)
+    const ammo = AddVisualGear(0, 0, TVisualGearType.vgtAmmo)
+    for (let i = 0; i < 700; i++) ProcessVisualGears(1)
+    expect(VisualGears).not.toContain(ammo)
+  })
+
   it("speech bubble follows its hog, replaces the previous one and expires", () => {
     initVisualGears()
     const hh = new THedgehog(new TTeam())

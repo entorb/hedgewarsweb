@@ -1,3 +1,4 @@
+import type { Binds } from "../input/actions.ts"
 // Team model (QTfrontend/team.cpp HWTeam) and random names (QTfrontend/util/namegen.cpp HWNamegen).
 
 export const HEDGEHOGS_PER_TEAM = 8 // hwconsts.h
@@ -14,6 +15,7 @@ export interface Team {
   voice: string
   flag: string
   difficulty: number // 0 = human, 1 (strongest) .. 5 (weakest) bot level
+  binds?: Binds | undefined // key map override for this team, unset = global binds
   hogs: Hog[] // always HEDGEHOGS_PER_TEAM, the game uses the first hogCount
 }
 
@@ -135,5 +137,33 @@ export function createNamegen(
     if (names.length > 0) team.name = pick(names)
   }
 
-  return { randomHogNames, randomEverything }
+  // namegen.cpp teamRandomHogName(team, i): one hog, dict of its hat
+  const randomHogNameAt = async (team: Team, i: number): Promise<void> => {
+    const dict = await dictContents(pick(await dictsForHat(team.hogs[i]?.hat ?? "")))
+    randomHogName(team, i, dict)
+  }
+
+  // namegen.cpp teamRandomHats: 50% one hat for all, else a random hat each
+  const randomTeamHats = (team: Team): void => {
+    const same = rand(2) === 0
+    team.hogs.forEach((h, i) => {
+      h.hat = same && i > 0 ? (team.hogs[0] as Hog).hat : pick(data.hats)
+    })
+  }
+
+  // namegen.cpp getRandomTeamName(kind): a random themed block
+  const randomTeamName = async (team: Team): Promise<void> => {
+    const types = await loadTypes()
+    const names = types[rand(types.length)]?.teams ?? []
+    if (names.length > 0) team.name = pick(names)
+  }
+
+  return {
+    randomHogNames,
+    randomEverything,
+    randomHogNameAt,
+    randomTeamHats,
+    randomTeamName,
+    pick,
+  }
 }

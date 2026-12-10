@@ -15,6 +15,20 @@ export type Action =
   | "ammoMenu"
   | "zoomIn"
   | "zoomOut"
+  | "curUp"
+  | "curDown"
+  | "curLeft"
+  | "curRight"
+  | "put"
+  | "zoomReset"
+  | "findHog"
+  | "hideBars"
+  | "rotateTags"
+  | "mute"
+  | "volUp"
+  | "volDown"
+  | "gearInfo"
+  | "mission"
   | `slot${Digit}`
   | `timer${1 | 2 | 3 | 4 | 5}`
 
@@ -41,6 +55,23 @@ export const defaultBinds: Binds = {
   Tab: "switch",
   Equal: "zoomIn",
   Minus: "zoomOut",
+  // binds.cpp: +cur_u/d/l/r = keypad 8/2/4/6; "put" is the left mouse button there, KeyP is a web addition
+  Numpad8: "curUp",
+  Numpad2: "curDown",
+  Numpad4: "curLeft",
+  Numpad6: "curRight",
+  KeyP: "put",
+  // binds.cpp / InitDefaultBinds: rotmask, rottags, +mission, gearinfo, findhh, volume keys
+  // (mousem zoomreset has no key there; Digit0 is no timer, the timers are 1-5)
+  Delete: "hideBars",
+  Home: "rotateTags",
+  KeyM: "mission",
+  KeyO: "gearInfo",
+  KeyH: "findHog",
+  KeyV: "zoomReset", // web addition: the middle mouse button also resets
+  Digit0: "volUp",
+  Digit9: "volDown",
+  Digit8: "mute",
   ...fKeys,
   ...timerKeys,
 }

@@ -32,8 +32,9 @@ import {
   gsttmpFlag,
   lfBasic,
   posCaseHealth,
+  sfMax,
 } from "../consts.ts"
-import { emit, PlaySound } from "../events.ts"
+import { AddVoice, emit, PlaySound } from "../events.ts"
 import {
   hw,
   hwAbs,
@@ -59,6 +60,7 @@ import {
   TGearType,
   THogEffect,
   TMapGen,
+  TScreenFade,
   TSound,
   TSprite,
   TWorldEdge,
@@ -262,6 +264,10 @@ export function initGears(): void {
   vars.KilledHHs = 0
   vars.SuddenDeath = false
   vars.SuddenDeathDmg = false
+  // uWorld.pas:215 fade in from black at start
+  vars.ScreenFade = TScreenFade.sfFromBlack
+  vars.ScreenFadeValue = sfMax
+  vars.ScreenFadeSpeed = 1
   vars.AllInactive = false
   vars.PrvInactive = false
 }
@@ -620,7 +626,7 @@ function tickClock(): void {
   }
   if (vars.ReadyTimeLeft > 0) {
     if (vars.ReadyTimeLeft === 2000 && !vars.PlacingHogs)
-      PlaySound(TSound.sndComeonthen, vars.CurrentTeam?.voicepack)
+      AddVoice(TSound.sndComeonthen, vars.CurrentTeam?.voicepack)
     vars.ReadyTimeLeft--
   } else vars.TurnTimeLeft--
 }
@@ -998,6 +1004,9 @@ export function StartSuddenDeath(): void {
   vars.SuddenDeathActive = true
   if (vars.cHealthDecrease !== 0) {
     vars.SuddenDeathDmg = true
+    vars.ScreenFade = TScreenFade.sfFromWhite
+    vars.ScreenFadeValue = sfMax
+    vars.ScreenFadeSpeed = 1
     ChangeToSDClouds()
     ChangeToSDFlakes()
   }

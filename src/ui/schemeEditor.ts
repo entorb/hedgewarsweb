@@ -7,64 +7,139 @@ import { savePrefs, saveSchemes, state } from "./state.ts"
 type BoolKey = { [K in keyof Scheme]: Scheme[K] extends boolean ? K : never }[keyof Scheme]
 type NumKey = { [K in keyof Scheme]: Scheme[K] extends number ? K : never }[keyof Scheme]
 
-const flags: readonly (readonly [BoolKey, string])[] = [
-  ["switchhog", "Switch hedgehog before turn ends"],
-  ["divteams", "Divide teams (two sides)"],
-  ["solidland", "Indestructible land"],
-  ["border", "Add border"],
-  ["bottomborder", "Add bottom border"],
-  ["lowgrav", "Low gravity"],
-  ["laser", "Laser sight"],
-  ["invulnerability", "Invulnerable hedgehogs"],
-  ["vampiric", "Vampiric attacks"],
-  ["karma", "Karma (shared damage)"],
-  ["artillery", "Artillery mode"],
-  ["randomorder", "Random hedgehog order"],
-  ["king", "King mode"],
-  ["placehog", "Place hedgehogs manually"],
-  ["resethealth", "Reset health each round"],
-  ["sharedammo", "Share ammo in clan"],
-  ["perhogammo", "Ammo per hedgehog"],
-  ["resetweps", "Reset weapons each round"],
-  ["infattack", "Unlimited attacks"],
-  ["tagteam", "Tag team"],
-  ["aisurvival", "AI survival mode"],
-  ["disablegirders", "Disable girders"],
-  ["disablelandobjects", "Disable land objects"],
-  ["disablewind", "No wind"],
-  ["morewind", "More wind"],
+const flags: readonly (readonly [BoolKey, string, string])[] = [
+  ["switchhog", "Switch hedgehog before turn ends", "Select a hedgehog at the beginning of a turn"],
+  ["divteams", "Divide teams (two sides)", "Each clan starts in its own part of the terrain."],
+  ["solidland", "Indestructible land", "Land can not be destroyed by most weapons."],
+  ["border", "Add border", "Add an indestructible border around the terrain"],
+  ["bottomborder", "Add bottom border", "Add an indestructible border along the bottom"],
+  ["lowgrav", "Low gravity", "Lower gravity"],
+  ["laser", "Laser sight", "Assisted aiming with laser sight"],
+  ["invulnerability", "Invulnerable hedgehogs", "All hogs have a personal forcefield"],
+  ["vampiric", "Vampiric attacks", "Gain 80% of the damage you do back in health"],
+  ["karma", "Karma (shared damage)", "Share your opponents pain, share their damage"],
+  [
+    "artillery",
+    "Artillery mode",
+    "Your hogs are unable to move, put your artillery skills to the test",
+  ],
+  ["randomorder", "Random hedgehog order", "Order of play is random instead of in room order."],
+  ["king", "King mode", "Play with a King. If he dies, your side dies."],
+  [
+    "placehog",
+    "Place hedgehogs manually",
+    "Take turns placing your hedgehogs before the start of play.",
+  ],
+  [
+    "resethealth",
+    "Reset health each round",
+    "All (living) hedgehogs are fully restored at the end of turn",
+  ],
+  ["sharedammo", "Share ammo in clan", "Ammo is shared between all teams that share a colour."],
+  [
+    "perhogammo",
+    "Ammo per hedgehog",
+    "Each hedgehog has its own ammo. It does not share with the team.",
+  ],
+  ["resetweps", "Reset weapons each round", "Weapons are reset to starting values each turn."],
+  ["infattack", "Unlimited attacks", "Attacking does not end your turn."],
+  ["tagteam", "Tag team", "Teams in each clan take successive turns sharing their turn time."],
+  ["aisurvival", "AI survival mode", "AI respawns on death."],
+  ["disablegirders", "Disable girders", "Disable girders when generating random maps."],
+  [
+    "disablelandobjects",
+    "Disable land objects",
+    "Disable land objects when generating random maps.",
+  ],
+  ["disablewind", "No wind", "You will not have to worry about wind anymore."],
+  ["morewind", "More wind", "Wind will affect almost everything."],
 ]
 
-// [key, label, min, max]; limits follow the Qt scheme editor
-const numbers: readonly (readonly [NumKey, string, number, number])[] = [
-  ["damagefactor", "Damage modifier %", 10, 300],
-  ["turntime", "Turn time (s)", 1, 99],
-  ["health", "Initial health", 1, 200],
-  ["suddendeath", "Sudden death turns", 0, 50],
-  ["waterrise", "Water rise", 0, 100],
-  ["healthdecrease", "Health decrease", 0, 100],
-  ["caseprobability", "Crate drop chance", 0, 9],
-  ["healthprobability", "Health crate chance %", 0, 100],
-  ["healthcaseamount", "Health crate amount", 5, 200],
-  ["minesnum", "Mines", 0, 80],
-  ["minestime", "Mine timer (s, -1 random)", -1, 5],
-  ["minedudpct", "Dud mines %", 0, 100],
-  ["explosives", "Explosives", 0, 80],
-  ["airmines", "Air mines", 0, 80],
-  ["ropepct", "Rope length %", 25, 999],
-  ["getawaytime", "Get away time %", 0, 999],
+// [key, label, min, max, help]; limits follow the Qt scheme editor
+const numbers: readonly (readonly [NumKey, string, number, number, string])[] = [
+  ["damagefactor", "Damage modifier %", 10, 300, "Overall damage and knockback in percent"],
+  ["turntime", "Turn time (s)", 1, 99, "Turn time in seconds"],
+  ["health", "Initial health", 1, 200, "Initial health of hedgehogs"],
+  [
+    "suddendeath",
+    "Sudden death turns",
+    0,
+    50,
+    "How many rounds have to be played before Sudden Death begins",
+  ],
+  [
+    "waterrise",
+    "Water rise",
+    0,
+    100,
+    "How much the water rises per turn while in Sudden Death. Set to 0 along with Sudden Death Health Decrease to disable Sudden Death.",
+  ],
+  [
+    "healthdecrease",
+    "Health decrease",
+    0,
+    100,
+    "How much health hedgehogs lose per turn while in Sudden Death, down to 1 health. Set to 0 along with Sudden Death Water Rise to disable Sudden Death.",
+  ],
+  ["caseprobability", "Crate drop chance", 0, 9, "Likelihood of a crate dropping before a turn"],
+  [
+    "healthprobability",
+    "Health crate chance %",
+    0,
+    100,
+    "Likelihood of a dropped crate being a health crate. All other crates will be weapon or utility crates.",
+  ],
+  ["healthcaseamount", "Health crate amount", 5, 200, "Health bonus for collecting a health crate"],
+  [
+    "minesnum",
+    "Mines",
+    0,
+    80,
+    "Average number of mines to be placed a medium-sized island map. This number will be scaled for other maps.",
+  ],
+  [
+    "minestime",
+    "Mine timer (s, -1 random)",
+    -1,
+    5,
+    "Detonation timer of mines. The random timer lies between 0 and 5 seconds. The timer of air mines will be a quarter of the mines timer.",
+  ],
+  [
+    "minedudpct",
+    "Dud mines %",
+    0,
+    100,
+    "Likelihood of a mine being a dud. Does not affect mines placed by hedgehogs.",
+  ],
+  [
+    "explosives",
+    "Explosives",
+    0,
+    80,
+    "Average number of barrels to be placed a medium-sized island map. This number will be scaled for other maps.",
+  ],
+  [
+    "airmines",
+    "Air mines",
+    0,
+    80,
+    "Average number of air mines to be placed a medium-sized island map. This number will be scaled for other maps.",
+  ],
+  ["ropepct", "Rope length %", 25, 999, "Maximum rope length in percent"],
+  ["getawaytime", "Get away time %", 0, 999, "Time you get after an attack"],
 ]
 
+// help texts: Qt pagescheme.cpp whatsThis
 const worldEdges = ["Normal", "Wrap", "Bounce", "Sea"].map((t, i) => [String(i), t] as const)
 
-function numberField(scheme: Scheme, [key, label, min, max]: (typeof numbers)[number]) {
+function numberField(scheme: Scheme, [key, label, min, max, help]: (typeof numbers)[number]) {
   return input(
     label,
     String(scheme[key]),
     (v) => {
       scheme[key] = Math.min(max, Math.max(min, Math.trunc(Number(v)) || 0))
     },
-    { type: "number", min, max },
+    { type: "number", min, max, title: help },
   )
 }
 
@@ -95,12 +170,16 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
     }
   }
   const remove = (): void => {
-    // the game needs a scheme: keep at least one
-    if (state.schemes.length > 1) {
-      state.schemes.splice(selected, 1)
-      if (!state.schemes.some((s) => s.name === state.prefs.scheme)) {
-        state.prefs.scheme = state.schemes[0]?.name ?? ""
-      }
+    // the game needs a scheme: keep at least one; built-in presets stay (Qt: default schemes)
+    if (state.schemes.length <= 1) return
+    if (presetOf()) {
+      globalThis.alert(`Cannot delete default scheme '${scheme.name}'!`)
+      return
+    }
+    if (!globalThis.confirm(`Delete scheme '${scheme.name}'?`)) return
+    state.schemes.splice(selected, 1)
+    if (!state.schemes.some((s) => s.name === state.prefs.scheme)) {
+      state.prefs.scheme = state.schemes[0]?.name ?? ""
     }
     open(0)
   }
@@ -127,6 +206,12 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
           String(selected),
           (v) => open(Number(v)),
         ),
+        button("New", () => {
+          // Qt GameSchemeModel::insertRows(-1): the default scheme values under the name "New"
+          const base = defaultSchemes[0] ?? scheme
+          state.schemes.push(newScheme({ ...base, name: "New" }))
+          open(state.schemes.length - 1)
+        }),
         button("Copy", () => {
           state.schemes.push(newScheme(scheme))
           open(state.schemes.length - 1)
@@ -142,10 +227,13 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
           "fieldset",
           {},
           el("legend", {}, "Rules"),
-          ...flags.map(([k, label]) =>
-            checkbox(label, scheme[k], (v) => {
-              scheme[k] = v
-            }),
+          ...flags.map(([k, label, help]) =>
+            Object.assign(
+              checkbox(label, scheme[k], (v) => {
+                scheme[k] = v
+              }),
+              { title: help },
+            ),
           ),
         ),
         el(
@@ -153,9 +241,12 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
           {},
           el("legend", {}, "Values"),
           ...numbers.map((n) => numberField(scheme, n)),
-          select("World edge", worldEdges, String(scheme.worldedge), (v) => {
-            scheme.worldedge = Number(v)
-          }),
+          Object.assign(
+            select("World edge", worldEdges, String(scheme.worldedge), (v) => {
+              scheme.worldedge = Number(v)
+            }),
+            { title: "Affects the left and right boundaries of the map" },
+          ),
         ),
       ),
       button("Back", back),

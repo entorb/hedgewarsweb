@@ -14,6 +14,7 @@ import {
   gstHHDriven,
   gstMoving,
   gsttmpFlag,
+  htTransparent,
   NoPointX,
   posCaseAmmo,
   posCaseHealth,
@@ -28,14 +29,23 @@ import { TAmmoType, TGearType, TSprite, TVisualGearType, TWorldEdge } from "../e
 import { vars } from "../engine/variables.ts"
 import { AddVisualGear } from "../engine/visual/visualGears.ts"
 import { FingerView, preloadFinger } from "./fingerView.ts"
-import { createFlyerExtras, createFuelText, drawFlyer, flyerSprites } from "./flyerView.ts"
+import {
+  CONTOUR_DEPTH,
+  createFlyerExtras,
+  createFuelText,
+  drawFlyer,
+  flyerSprites,
+  needsContour,
+} from "./flyerView.ts"
 import { createHogLayers, drawHogLayers, type HogLayers, preloadHogSprites } from "./hogView.ts"
 import { LaserSight } from "./laserSight.ts"
 import { RopeNodes } from "./ropeNodes.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 import { SpritesData } from "./sprites.ts"
 import { preloadSwitcher, SwitcherView } from "./switcherView.ts"
+import { preloadTargetMark, TargetMark } from "./targetMark.ts"
 import { teamColor } from "./teamColor.ts"
+import { tagLines, viewState } from "./viewState.ts"
 
 const G = "data/Graphics"
 
@@ -80,9 +90,20 @@ const caseSprites: [pos: number, spr: TSprite, frame: (t: number) => number][] =
   [posCaseUtility, TSprite.sprUtility, (t) => (t % 70 > 23 ? 0 : t % 70) % 12],
 ]
 
+const mineKinds = new Set<number>([TGearType.gtMine, TGearType.gtSMine, TGearType.gtAirMine])
+
+const graveKey = (name: string): string => `grave:${name}`
+
 export function preloadGearSprites(scene: Scene, theme: string): void {
   for (const [key, url, size] of sheets)
     scene.load.spritesheet(key, url, { frameWidth: size, frameHeight: size })
+  // uStore.LoadGraves: per-team grave, a missing file falls back to Statue (key "grave")
+  for (const name of new Set(vars.TeamsArray.map((t) => t.GraveName)))
+    if (name !== "Statue" && name !== "")
+      scene.load.spritesheet(graveKey(name), `${G}/Graves/${name}.png`, {
+        frameWidth: 32,
+        frameHeight: 32,
+      })
   const extra = [
     TSprite.sprPower,
     TSprite.sprFlame,
@@ -120,6 +141,7 @@ export function preloadGearSprites(scene: Scene, theme: string): void {
     queueSprite(scene, spr, theme)
   preloadHogSprites(scene)
   preloadFinger(scene)
+  preloadTargetMark(scene)
   preloadSwitcher(scene)
 }
 
@@ -163,6 +185,7 @@ const colMajor = (frame: number, rows: number, cols: number): number =>
 interface Shown {
   sprite: GameObjects.Sprite
   tag?: GameObjects.Text
+  info?: GameObjects.Text // timer digits / health number (RenderGearTimer, RenderGearHealth)
   layers?: HogLayers
   extras?: GameObjects.Sprite[] // overlay sprites (airplane frames)
   gfx?: GameObjects.Graphics // ice beam
@@ -224,6 +247,7 @@ export class GearView {
   private readonly crosshair: GameObjects.Sprite
   private readonly laser: LaserSight
   private readonly finger: FingerView
+  private readonly targetMark: TargetMark
   private readonly switcher: SwitcherView
   private readonly placing: GameObjects.Sprite
   private readonly power: GameObjects.Sprite[]
@@ -235,6 +259,7 @@ export class GearView {
     this.crosshair = scene.add.sprite(0, 0, "crosshair").setDepth(6).setVisible(false)
     this.laser = new LaserSight(scene)
     this.finger = new FingerView(scene)
+    this.targetMark = new TargetMark(scene)
     this.switcher = new SwitcherView(scene)
     this.placing = scene.add.sprite(0, 0, spriteKey(TSprite.sprAmGirder)).setDepth(6).setAlpha(0.6)
     this.placing.setVisible(false)
@@ -282,7 +307,7 @@ export class GearView {
       ...flyerKeys(),
     }[g.Kind as number]
     if (!key) return null
-    const sprite = this.scene.add.sprite(0, 0, key).setDepth(5)
+    const sprite = this.scene.add.sprite(0, 0, this.textureFor(g, key)).setDepth(5)
     const s: Shown = { sprite }
     if (g.Kind === TGearType.gtPiano) s.extras = this.createPianoTrail()
     if (g.Kind === TGearType.gtTardis)
@@ -292,6 +317,17 @@ export class GearView {
     if (g.Kind === TGearType.gtCase)
       s.extras = [
         this.scene.add.sprite(0, 0, spriteKey(TSprite.sprPortal)).setDepth(5).setAngle(270),
+      ]
+    if (g.Kind === TGearType.gtAirMine)
+      s.extras = [
+        this.scene.add
+          .sprite(
+            0,
+            0,
+            spriteKey(TSprite.sprAirMine),
+            frameIndex(this.scene, TSprite.sprAirMine, 32),
+          )
+          .setDepth(CONTOUR_DEPTH),
       ]
     if (flyerSprites[g.Kind] !== undefined) s.extras = createFlyerExtras(this.scene, g)
     if (g.Kind === TGearType.gtJetpack || g.Kind === TGearType.gtLandGun)
@@ -316,6 +352,39 @@ export class GearView {
     }
     this.shown.set(g, s)
     return s
+  }
+
+  private textureFor(g: TGear, key: string): string {
+    const grave = graveKey(g.Hedgehog?.Team.GraveName ?? "")
+    return g.Kind === TGearType.gtGrave && this.scene.textures.exists(grave) ? grave : key
+  }
+
+  // uGearsRender.pas:1753 timers of non-mine gears always, mines and health numbers with gearinfo
+  private infoText(g: TGear): string {
+    const timer =
+      g.RenderTimer && g.Timer > 0 && (viewState.gearInfo || !mineKinds.has(g.Kind))
+        ? `${Math.max(1, Math.trunc(g.Timer / 1000))}`
+        : ""
+    const health =
+      viewState.gearInfo &&
+      g.RenderHealth &&
+      (g.Kind === TGearType.gtExplosives ||
+        (g.Kind === TGearType.gtCase && (g.Pos & posCaseHealth) !== 0))
+    return health ? `${g.Health}` : timer
+  }
+
+  private drawInfo(g: TGear, s: Shown, x: number, y: number): void {
+    const text = this.infoText(g)
+    if (text === "") {
+      s.info?.setVisible(false)
+      return
+    }
+    s.info ??= createFuelText(this.scene)
+    const health = g.Kind === TGearType.gtExplosives || g.Kind === TGearType.gtCase
+    s.info
+      .setText(text)
+      .setVisible(true)
+      .setPosition(x + (health ? 0 : 8), y + (health ? -38 : 8))
   }
 
   // uGearsRender.pas:1542 plane = body (clan tint) + detail + propeller (sea edge: frame 3) overlays
@@ -372,6 +441,20 @@ export class GearView {
     if ((g.State & gstFrozen) === 0 && g.Tag === 0 && (g.State & gsttmpFlag) === 0)
       s.sprite.setTint(0x96_96_96)
     else s.sprite.clearTint()
+    this.drawAirMineContour(g, s)
+  }
+
+  // uGearsRender.pas:364 contour under opaque water, tinted by the mine state
+  private drawAirMineContour(g: TGear, s: Shown): void {
+    const o = s.extras?.[0]
+    if (!o) return
+    const x = hwRound(g.X)
+    o.setPosition(x, hwRound(g.Y)).setVisible(needsContour(x, hwRound(g.Y), g.Radius + 16, 24))
+    const dim = (g.State & gstFrozen) !== 0 || (g.State & gsttmpFlag) === 0 || g.Tag !== 0
+    const chasing = g.Hedgehog?.Gear != null
+    if (dim || (!chasing && (g.State & gstChooseTarget) === 0)) o.setTint(0xff_ff_ff).setAlpha(0.5)
+    else if (chasing) o.setTint(0xff_30_30).setAlpha(1)
+    else o.clearTint().setAlpha(1)
   }
 
   // uGearsRender.pas:1514 fuse sparks, spawned by the view as unsynced visual gears
@@ -388,7 +471,11 @@ export class GearView {
   private drawHog(g: TGear, s: Shown, x: number, y: number): void {
     const hh = g.Hedgehog
     if (s.layers) drawHogLayers(this.scene, g, s.sprite, s.layers)
-    s.tag?.setText(`${hh?.Name ?? ""}\n${g.Health}`).setPosition(x, y - 14)
+    const lines = tagLines(hh?.Team.TeamName ?? "", hh?.Name ?? "", g.Health)
+    s.tag
+      ?.setText(lines.join("\n"))
+      .setAlpha((viewState.tagsMask & htTransparent) === 0 ? 1 : 0.5)
+      .setPosition(x, y - 14)
   }
 
   // uGearsRender.pas:1497 rolling barrels turn along DirAngle, resting ones wobble
@@ -523,6 +610,7 @@ export class GearView {
     if (draw) draw(g, s, x, y)
     else if (flightSprites[g.Kind] !== undefined) s.sprite.setAngle(dxDy2Angle(g))
     else if (spinSprites[g.Kind] !== undefined) s.sprite.setAngle(g.DirAngle)
+    this.drawInfo(g, s, x, y)
   }
 
   private drawCrosshair(): void {
@@ -545,13 +633,19 @@ export class GearView {
   }
 
   // uWorld.pas:1844 target cursor: girder/rubber preview, else the crosshair, at the mouse position
+  // keyboard/pad cursor in world coordinates, null = follow the mouse
+  cursorOverride: { x: number; y: number } | null = null
+
   private drawTargetCursor(): void {
     const hh = vars.CurrentHedgehog
     const g = hh?.Gear
     const choosing = hh && g && (g.State & gstChooseTarget) !== 0 && vars.isCursorVisible
     const ammo = hh?.CurAmmoType
     const girder = ammo === TAmmoType.amGirder || ammo === TAmmoType.amRubber
-    const p = this.scene.input.activePointer
+    const ptr = this.scene.input.activePointer
+    const p = this.cursorOverride
+      ? { worldX: this.cursorOverride.x, worldY: this.cursorOverride.y }
+      : ptr
     this.placing.setVisible(Boolean(choosing && girder))
     if (!choosing) return
     if (girder && hh) {
@@ -646,6 +740,7 @@ export class GearView {
       if (seen.has(g)) continue
       s.sprite.destroy()
       s.tag?.destroy()
+      s.info?.destroy()
       s.gfx?.destroy()
       for (const o of [...Object.values(s.layers ?? {}), ...(s.extras ?? [])]) o.destroy()
       this.shown.delete(g)
@@ -653,6 +748,7 @@ export class GearView {
     this.updateFinger()
     this.drawCrosshair()
     this.drawTargetCursor()
+    this.targetMark.update(this.scene.time.now)
     this.drawPowerBar()
     this.drawRope()
   }

@@ -119,6 +119,19 @@ export class LandView {
     }
   }
 
+  // uWorld.pas DrawWorld replicateToLeft/Right: a second land image set one playWidth away, sharing the textures
+  replicate(dx: number): void {
+    for (const t of this.tiles) {
+      const { img } = t
+      img.scene.add
+        .image(img.x + dx, img.y, img.texture.key)
+        .setOrigin(0, 0)
+        .setCrop(1, 1, t.w, t.h)
+        .setScale(this.scale)
+        .setDepth(img.depth)
+    }
+  }
+
   setDepth(depth: number): this {
     for (const t of this.tiles) t.img.setDepth(depth)
     return this

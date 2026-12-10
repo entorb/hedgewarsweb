@@ -11,6 +11,7 @@ const buttonInputs: Record<number, PadInput> = {
   3: "ammoMenu",
   4: "slotPrev",
   5: "slotNext",
+  7: "put",
   9: "pause",
   12: "up",
   13: "down",
@@ -35,6 +36,11 @@ export function heldInputs(pad: PadSnapshot): Set<PadInput> {
   if (x > DEADZONE) held.add("right")
   if (y < -DEADZONE) held.add("up")
   if (y > DEADZONE) held.add("down")
+  const [, , rx = 0, ry = 0] = pad.axes // right stick: target cursor / camera
+  if (rx < -DEADZONE) held.add("curLeft")
+  if (rx > DEADZONE) held.add("curRight")
+  if (ry < -DEADZONE) held.add("curUp")
+  if (ry > DEADZONE) held.add("curDown")
   return held
 }
 

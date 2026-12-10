@@ -53,6 +53,10 @@ export const cBarrelHealth = 60
 export const cShotgunRadius = 22
 export const cBlowTorchC = 6
 export const cakeDmg = 75
+// uConsts.pas:174 water opacity above which gears get an underwater contour
+export const cGearContourThreshold = 179
+// uConsts.pas:49 maximum ScreenFadeValue
+export const sfMax = 1000
 export const cDefaultBuildMaxDist = 256
 export const cResurrectorDist = 100
 export const cSeductionDist = 250

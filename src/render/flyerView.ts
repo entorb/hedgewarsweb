@@ -1,6 +1,7 @@
 // Gear views of the flying weapons (RC plane, jetpack, birdy, egg), see uGearsRender.pas DrawGear.
 import type { GameObjects, Scene } from "phaser"
 import {
+  cGearContourThreshold,
   gmLeft,
   gmRight,
   gmUp,
@@ -11,7 +12,9 @@ import {
 import { hwMulI, hwRound } from "../engine/fixed.ts"
 import type { TGear } from "../engine/gears/gear.ts"
 import { landState } from "../engine/land/land.ts"
-import { TGearType, TSprite } from "../engine/types.ts"
+import { themeState } from "../engine/land/theme.ts"
+import { TGearType, TSprite, TWorldEdge } from "../engine/types.ts"
+import { vars } from "../engine/variables.ts"
 import { frameIndex, spriteKey } from "./spriteStore.ts"
 
 export interface FlyerShown {
@@ -27,13 +30,27 @@ export const flyerSprites: Partial<Record<TGearType, TSprite>> = {
   [TGearType.gtTeleport]: TSprite.sprTeleport,
 }
 
+// uGearsRender.pas:336 contour for gears hidden by opaque water; edge = water-line margin, side = sea wall margin
+export const CONTOUR_DEPTH = 10 // above the water layers (backdrop NEAR_DEPTH 9..9.5)
+export function needsContour(x: number, y: number, edge: number, side: number): boolean {
+  const opacity = vars.SuddenDeathDmg ? themeState.SDWaterOpacity : themeState.WaterOpacity
+  if (opacity <= cGearContourThreshold) return false
+  const sea =
+    landState.WorldEdge === TWorldEdge.weSea &&
+    (x < landState.leftX + side || x > landState.rightX - side)
+  return landState.cWaterLine < y + edge || sea
+}
+
 // extra overlay sprites created next to the main sprite
 export function createFlyerExtras(scene: Scene, g: TGear): GameObjects.Sprite[] {
   const spr = flyerSprites[g.Kind]
   if (spr === undefined) return []
   const mk = (): GameObjects.Sprite => scene.add.sprite(0, 0, spriteKey(spr)).setDepth(5)
   if (g.Kind === TGearType.gtRCPlane || g.Kind === TGearType.gtTeleport) return [mk()]
-  if (g.Kind === TGearType.gtJetpack) return [mk(), mk(), mk()] // flames: up, left, right
+  if (g.Kind === TGearType.gtJetpack) {
+    // flames: up, left, right, then the underwater contour
+    return [mk(), mk(), mk(), mk().setDepth(CONTOUR_DEPTH)]
+  }
   return []
 }
 
@@ -67,7 +84,13 @@ function drawJetpack(
     [gmLeft, 4, 4],
     [gmRight, -4, 4],
   ]
+  const hog = g.Hedgehog?.Gear ?? g
+  const contour = needsContour(hwRound(hog.X), hwRound(hog.Y), hog.Radius - 16, 0)
   for (const [i, o] of (s.extras ?? []).entries()) {
+    if (i === 3) {
+      o.setFrame(f(4)).setPosition(x, y).setVisible(contour)
+      continue
+    }
     const [mask, dx, dy] = flames[i] ?? [0, 0, 0]
     o.setFrame(f(i + 1))
       .setDepth(5.5)

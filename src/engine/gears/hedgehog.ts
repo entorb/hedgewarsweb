@@ -69,7 +69,7 @@ import {
   MSGPARAM_INVALID,
 } from "../consts.ts"
 import { GetEventString, TEventId } from "../eventStrings.ts"
-import { emit, PlaySound, StopSound, visualRandom } from "../events.ts"
+import { AddVoice, emit, PlaySound, StopSound, visualRandom } from "../events.ts"
 import {
   hw,
   hwAbs,
@@ -790,7 +790,7 @@ function endDrivenTurn(HHGear: TGear, hh: THedgehog): void {
     HHGear.Health > 0 &&
     !getIsTurnSkipped()
   ) {
-    PlaySound(TSound.sndBoring, hh.Team.voicepack)
+    AddVoice(TSound.sndBoring, hh.Team.voicepack)
     emit({ type: "caption", text: GetEventString(TEventId.eidTimeout, hh.Name) })
   }
   vars.isCursorVisible = false

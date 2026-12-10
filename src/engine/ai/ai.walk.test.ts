@@ -34,7 +34,7 @@ describe("AI walk", () => {
   it("level 5 bot deals less damage than level 1 over several shots (aim noise)", () => {
     const damage = (level: number): number => {
       let n = 0
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 12; i++) {
         // short turn: little walking (level 5 none), the shot is what differs
         const { me, enemies } = weaponGame(TAmmoType.amBazooka, {
           level,
@@ -47,6 +47,6 @@ describe("AI walk", () => {
       }
       return n
     }
-    expect(damage(1)).toBeGreaterThan(damage(5)) // 195 vs 119 with the test-order visualRandom
+    expect(damage(1)).toBeGreaterThan(damage(5)) // stream-sensitive: more shots average it out
   }, 30_000)
 })

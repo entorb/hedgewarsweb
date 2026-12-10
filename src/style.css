@@ -312,6 +312,13 @@ body {
   text-align: center;
 }
 
+.weapon .ammo-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  background-repeat: no-repeat;
+}
+
 .weapon .grow {
   min-width: 0;
 }
@@ -470,4 +477,51 @@ body {
   width: 100%;
   max-height: 12rem;
   background: rgb(0 0 0 / 30%);
+}
+
+.theme-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.theme-btn {
+  padding: 2px;
+  min-width: 0;
+}
+
+.theme-btn.on {
+  outline: 2px solid currentColor;
+}
+
+.item-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.item-btn {
+  padding: 2px;
+  min-width: 0;
+}
+
+.item-btn.on {
+  outline: 2px solid currentColor;
+}
+
+.item-btn img {
+  display: block;
+}
+
+#fps {
+  position: fixed;
+  top: 4px;
+  right: 8px;
+  z-index: 20;
+  color: #fff;
+  font: 12px monospace;
+  text-shadow: 0 0 3px #000;
+  pointer-events: none;
 }

@@ -10,6 +10,7 @@ import { cssColor, viewColor } from "../render/teamColor.ts"
 import { button, el, input, select, show } from "./dom.ts"
 import { drawPreview, genPreview, PREVIEW_H, PREVIEW_W } from "./mapPreview.ts"
 import { showSchemeEditor } from "./schemeEditor.ts"
+import { mapChooser, rulesSelects, themeChooser } from "./setupChoosers.ts"
 import { randomSeed, savePrefs, state } from "./state.ts"
 import { showTeamEditor } from "./teamEditor.ts"
 import { showWeaponEditor } from "./weaponEditor.ts"
@@ -80,6 +81,16 @@ function setMapKind(map: MapSettings, kind: string): void {
   }
 }
 
+// game.cpp StartQuick: random map type (Qt weights, images folded into random) and theme
+export function randomizeQuickMap(map: MapSettings): void {
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)] as T
+  const kind = pick([0, 0, 0, 1, 1, 2, 2, 4]) // ~Qt weights
+  setMapKind(map, `gen:${kind}`)
+  map.templateFilter = kind === 0 ? pick([1, 2, 4]) : 0
+  map.featureSize = 4 + Math.floor(Math.random() * 18)
+  map.theme = pick(data.themes)
+}
+
 // bumped on every preview refresh: a late image load must not replace a newer preview
 let previewGen = 0
 
@@ -138,7 +149,7 @@ function mapPanel(onChange: () => void): HTMLElement {
   const rebuild = (): void => {
     options.replaceChildren(...mapOptions(map, refresh))
     theme.replaceChildren(
-      select("Theme", data.themes, map.theme, (v) => {
+      themeChooser(map.theme, (v) => {
         map.theme = v
       }),
     )
@@ -153,10 +164,16 @@ function mapPanel(onChange: () => void): HTMLElement {
     if (field) field.value = map.seed
     refresh()
   }
-  const kind = select("Map", mapKinds, mapKind(map), (v) => {
+  const pickKind = (v: string): void => {
     setMapKind(map, v)
     rebuild()
     refresh()
+  }
+  const kind = select("Map", mapKinds, mapKind(map), pickKind)
+  const chooser = mapChooser(map.map, (name) => {
+    const sel = kind.querySelector("select")
+    if (sel) sel.value = `map:${name}`
+    pickKind(`map:${name}`)
   })
   rebuild()
   // after the panel is attached, so a slow generation does not delay the screen
@@ -168,6 +185,7 @@ function mapPanel(onChange: () => void): HTMLElement {
     canvas,
     button("New map", newSeed),
     kind,
+    chooser,
     options,
     seed,
     theme,
@@ -179,14 +197,7 @@ function rulesPanel(again: () => void): HTMLElement {
     "fieldset",
     {},
     el("legend", {}, "Rules"),
-    select(
-      "Scheme",
-      state.schemes.map((s) => s.name),
-      state.prefs.scheme,
-      (v) => {
-        state.prefs.scheme = v
-      },
-    ),
+    ...rulesSelects(again),
     button("Edit schemes", () => showSchemeEditor(again)),
     select(
       "Weapons",

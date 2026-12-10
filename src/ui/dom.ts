@@ -1,3 +1,5 @@
+import { state } from "./state.ts"
+
 // Tiny DOM builder for the HTML overlay screens (no innerHTML: team names are user input).
 type Props = Record<string, string | number | boolean | ((e: Event) => void)>
 type Child = Node | string | null | undefined | false
@@ -9,6 +11,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 ): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag)
   for (const [k, v] of Object.entries(props)) {
+    if (k === "title" && !state.settings.tooltips) continue
     if (typeof v === "function") node.addEventListener(k.slice(2), v)
     else if (typeof v === "boolean") node.toggleAttribute(k, v)
     else node.setAttribute(k, String(v))

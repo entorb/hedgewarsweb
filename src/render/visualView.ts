@@ -4,6 +4,7 @@ import { gsttmpFlag } from "../engine/consts.ts"
 import { TSprite, TVisualGearType } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { type TVisualGear, VisualGears } from "../engine/visual/visualGears.ts"
+import { state } from "../ui/state.ts"
 import { skyOffsetOf } from "./backdrop.ts"
 import { renderSpeechBubbleTex, speechBubbleSprites } from "./speechBubble.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
@@ -40,6 +41,13 @@ export const preloadVisualSprites = (scene: Scene, theme: string): void => {
     TSprite.sprSmokeRing,
     TSprite.sprShell,
     TSprite.sprBulletHit,
+    TSprite.sprBeeTrace,
+    TSprite.sprChunk,
+    TSprite.sprAMAmmos,
+    TSprite.sprCloudL,
+    TSprite.sprFlakeL,
+    TSprite.sprSDFlakeL,
+    TSprite.sprSDCloudL,
     ...speechBubbleSprites,
   ])
     queueSprite(scene, s, theme)
@@ -47,6 +55,13 @@ export const preloadVisualSprites = (scene: Scene, theme: string): void => {
 
 // uVisualGears.pas GetSprite
 const sdOr = (normal: TSprite, sd: TSprite): TSprite => (vars.SuddenDeathDmg ? sd : normal)
+
+// uVisualGears.pas:128 GetSpriteByWind: mirrored variant while the wind blows left (if the theme has one)
+const view: { scene: Scene | null } = { scene: null }
+const flakeL = (): TSprite => sdOr(TSprite.sprFlakeL, TSprite.sprSDFlakeL)
+const cloudL = (): TSprite => sdOr(TSprite.sprCloudL, TSprite.sprSDCloudL)
+const windSprite = (normal: TSprite, left: () => TSprite): TSprite =>
+  vars.cWindSpeedf < 0 && view.scene?.textures.exists(spriteKey(left())) ? left() : normal
 
 // layer (uVisualGearsList.pas) -> Phaser depth: 0/4/5 behind the land (depth 0), 2/6 in front of it
 const LAYER_DEPTH = [-5, 4, 12, 11, -3, -1, 12]
@@ -143,23 +158,40 @@ const particles: Partial<Record<TVisualGearType, Particle>> = {
     frame: (g) => 7 - Math.trunc(g.FrameTicks / 50),
     style: (o, g) => o.setAngle(g.Angle),
   },
+  [TVisualGearType.vgtBeeTrace]: {
+    spr: () => TSprite.sprBeeTrace,
+    frame: (g) => g.Frame,
+    style: (o, g, t) =>
+      o
+        .setAngle((t >> 4) % 360)
+        .setAlpha(g.FrameTicks < 0xff ? g.FrameTicks / 2 / 255 : 0x80 / 255),
+  },
+  [TVisualGearType.vgtChunk]: {
+    spr: () => TSprite.sprChunk,
+    frame: (g) => g.Frame,
+    style: (o, g) => o.setAngle(g.Angle),
+  },
   [TVisualGearType.vgtFlake]: {
-    spr: () => sdOr(TSprite.sprFlake, TSprite.sprSDFlake),
+    spr: () => windSprite(sdOr(TSprite.sprFlake, TSprite.sprSDFlake), flakeL),
     frame: (g) => g.Frame,
     style: (o, g) => o.setAngle(g.Angle).setScale(g.Scale),
   },
   [TVisualGearType.vgtCloud]: {
-    spr: () => sdOr(TSprite.sprCloud, TSprite.sprSDCloud),
+    spr: () => windSprite(sdOr(TSprite.sprCloud, TSprite.sprSDCloud), cloudL),
     frame: (g) => g.Frame,
     style: (o, g) => o.setScale(g.Scale),
   },
 }
 
 export class VisualView {
-  private readonly shown = new Map<TVisualGear, GameObjects.Sprite | GameObjects.Text>()
+  private readonly shown = new Map<
+    TVisualGear,
+    GameObjects.Sprite | GameObjects.Text | GameObjects.Container
+  >()
   private readonly lines: GameObjects.Graphics
 
   constructor(private readonly scene: Scene) {
+    view.scene = scene
     this.lines = scene.add.graphics().setDepth(9)
   }
 
@@ -179,7 +211,9 @@ export class VisualView {
     }
   }
 
-  private create(g: TVisualGear): GameObjects.Sprite | GameObjects.Text | null {
+  private create(
+    g: TVisualGear,
+  ): GameObjects.Sprite | GameObjects.Text | GameObjects.Container | null {
     const add = this.scene.add
     switch (g.Kind) {
       case TVisualGearType.vgtExplosion:
@@ -188,6 +222,18 @@ export class VisualView {
         return add.sprite(0, 0, spriteKey(TSprite.sprSmoke)).setDepth(4)
       case TVisualGearType.vgtSmokeTrace:
         return add.sprite(0, 0, spriteKey(TSprite.sprSmokeTrace)).setOrigin(0).setDepth(4)
+      case TVisualGearType.vgtSmallDamageTag:
+        if (!state.settings.altDamage) return null
+        return add
+          .text(0, 0, String(g.State), {
+            fontFamily: "sans-serif",
+            fontSize: "10px",
+            color: css(teamColor(g.Hedgehog?.Team)),
+            stroke: "#000",
+            strokeThickness: 2,
+          })
+          .setOrigin(0.5, 1)
+          .setDepth(11)
       case TVisualGearType.vgtHealthTag: {
         const color = teamColor(g.Hedgehog?.Team)
         return add
@@ -206,9 +252,30 @@ export class VisualView {
         if (!renderSpeechBubbleTex(this.scene, key, g.Text, g.FrameTicks)) return null
         return add.sprite(0, 0, key).setOrigin(0, 1).setDepth(11)
       }
+      case TVisualGearType.vgtAmmo:
+        return this.createAmmo(g)
       default:
         return this.createParticle(g)
     }
+  }
+
+  // uVisualGears.pas vgtAmmo: crate pickup icon (28x28 dark round rect + ammo sprite), grows and fades
+  private createAmmo(g: TVisualGear): GameObjects.Container {
+    const bg = this.scene.add
+      .graphics()
+      .fillStyle(0x0d_0d_0d)
+      .fillRoundedRect(-14, -14, 28, 28, 6)
+      .lineStyle(2, 0xff_ff_ff)
+      .strokeRoundedRect(-13, -13, 26, 26, 5)
+    const icon = this.scene.add
+      .sprite(
+        0,
+        0,
+        spriteKey(TSprite.sprAMAmmos),
+        frameIndex(this.scene, TSprite.sprAMAmmos, g.Frame - 1),
+      )
+      .setScale(0.9)
+    return this.scene.add.container(0, 0, [bg, icon]).setDepth(LAYER_DEPTH[g.Layer] ?? 4)
   }
 
   private createParticle(g: TVisualGear): GameObjects.Sprite | null {
@@ -261,7 +328,12 @@ export class VisualView {
         o = made
         this.shown.set(g, o)
       }
-      this.place(g, o as GameObjects.Sprite)
+      if (g.Kind === TVisualGearType.vgtAmmo)
+        (o as GameObjects.Container)
+          .setPosition(Math.round(g.X), Math.round(g.Y))
+          .setScale(g.Scale)
+          .setAlpha(Math.max(0, g.Alpha))
+      else this.place(g, o as GameObjects.Sprite)
     }
     for (const [g, o] of this.shown)
       if (!VisualGears.includes(g)) {

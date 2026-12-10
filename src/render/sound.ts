@@ -77,7 +77,29 @@ const generation = new Map<TSound, number>()
 let musicTrack: Phaser.Sound.BaseSound | undefined
 let musicPaused = false // requested pause state, kept for a track that loads later
 
-const masterVolume = (): number => state.settings.volume / 100
+const mute = { on: false } // uSound isAudioMuted, per session (mute key)
+// uSound.pas DampenAudio: volume drops by 7/9 while the window has no focus
+const focus = { lost: false }
+const masterVolume = (): number =>
+  mute.on ? 0 : (state.settings.volume / 100) * (focus.lost && state.settings.dampen ? 2 / 9 : 1)
+
+let soundMgr: Phaser.Sound.BaseSoundManager | undefined
+
+// Phaser would pause all sound on blur: with dampening the audio keeps playing, only quieter
+export function applyDampen(): void {
+  if (soundMgr) soundMgr.pauseOnBlur = !state.settings.dampen
+}
+
+export function attachDampen(sound: Phaser.Sound.BaseSoundManager): void {
+  soundMgr = sound
+  applyDampen()
+  const set = (lost: boolean): void => {
+    focus.lost = lost
+    applyVolume()
+  }
+  globalThis.addEventListener("blur", () => set(true))
+  globalThis.addEventListener("focus", () => set(false))
+}
 const setVolume = (s: Phaser.Sound.BaseSound, v: number): void => {
   ;(s as Phaser.Sound.WebAudioSound).volume = v
 }
@@ -89,6 +111,13 @@ const genOf = (snd: TSound): number => generation.get(snd) ?? 0
 export function applyVolume(): void {
   for (const s of chans.values()) applyFade(s)
   if (musicTrack) setVolume(musicTrack, masterVolume() * 0.5)
+}
+
+// mute key (uSound.MuteAudio): returns whether audio is muted now
+export function toggleMute(): boolean {
+  mute.on = !mute.on
+  applyVolume()
+  return mute.on
 }
 
 function track(snd: TSound, s: Phaser.Sound.BaseSound): void {
@@ -146,11 +175,16 @@ function stopSnd(snd: TSound): void {
   for (const s of [...(bySnd.get(snd) ?? [])]) stopSound(s) // NOSONAR
 }
 
+interface PlayOpts {
+  theme: string
+  vp: string
+  done?: () => void // called once when the sound ends, fails or is dropped (voice queue)
+}
+
 function playOnce(
   scene: Scene,
   e: Extract<EngineEvent, { type: "sound" }>,
-  theme: string,
-  vp: string,
+  { theme, vp, done }: PlayOpts,
 ): void {
   const url = soundUrl(e.snd, theme, vp)
   const fb = e.fallback
@@ -158,18 +192,55 @@ function playOnce(
   const live = (): boolean => genOf(e.snd) === gen
   const onMissing = fb
     ? () => {
-        if (live()) playOnce(scene, { type: "sound", ...fb }, theme, fb.voicepack ?? vp)
+        if (live())
+          playOnce(scene, { type: "sound", ...fb }, { theme, vp: fb.voicepack ?? vp, done })
+        else done?.()
       }
-    : undefined
+    : done
   const start: Start = (u) => {
-    if (!live()) return
+    if (!live()) {
+      done?.()
+      return
+    }
     const s = scene.sound.add(u, { volume: masterVolume() })
     track(e.snd, s)
     s.once("complete", () => s.destroy())
+    if (done) s.once("destroy", done)
     s.play()
   }
   if (url) whenLoaded(scene, url, soundUrl(e.snd, theme, vp, true), start, onMissing)
   else onMissing?.()
+}
+
+// uSound.pas AddVoice/PlayNextVoice: team voice lines wait for the previous one to end (max 8 queued)
+type SoundEvent = Extract<EngineEvent, { type: "sound" }>
+const voiceQueue: { e: SoundEvent; opts: PlayOpts }[] = []
+const voiceState = { playing: false, last: undefined as SoundEvent | undefined }
+
+function pumpVoice(scene: Scene): void {
+  if (voiceState.playing) return
+  const next = voiceQueue.shift()
+  if (!next) return
+  voiceState.playing = true
+  voiceState.last = next.e
+  playOnce(scene, next.e, {
+    ...next.opts,
+    done: () => {
+      voiceState.playing = false
+      if (voiceQueue.length === 0) voiceState.last = undefined // PlayNextVoice: LastVoice.snd = sndNone
+      pumpVoice(scene)
+    },
+  })
+}
+
+const sameVoice = (a: SoundEvent | undefined, b: SoundEvent): boolean =>
+  a?.snd === b.snd && a.voicepack === b.voicepack
+
+function addVoice(scene: Scene, e: SoundEvent, opts: PlayOpts): void {
+  if (sameVoice(voiceState.last, e) || sameVoice(voiceQueue.at(-1)?.e, e)) return
+  if (voiceQueue.length >= 8) return
+  voiceQueue.push({ e, opts })
+  pumpVoice(scene)
 }
 
 function startLoop(
@@ -218,8 +289,11 @@ function onEvent(e: EngineEvent, scene: Scene, theme: string, defaultVoice: stri
     return
   }
   if (!state.settings.sound) return
-  if (e.type === "sound") playOnce(scene, e, theme, e.voicepack ?? defaultVoice)
-  else if (e.type === "loopSound") startLoop(scene, e, theme)
+  if (e.type === "sound") {
+    const opts = { theme, vp: e.voicepack ?? defaultVoice }
+    if (e.queued) addVoice(scene, e, opts)
+    else playOnce(scene, e, opts)
+  } else if (e.type === "loopSound") startLoop(scene, e, theme)
   else if (e.type === "stopChan") stopChan(scene, e.chan, e.fadems)
   else if (e.type === "stopSound") stopSnd(e.snd)
 }
@@ -228,6 +302,9 @@ export function attachSound(scene: Scene, theme: string, defaultVoice = "Default
   const off = onEngineEvent((e) => onEvent(e, scene, theme, defaultVoice))
   return () => {
     off()
+    voiceQueue.length = 0
+    voiceState.playing = false
+    voiceState.last = undefined
     for (const s of [...chans.values()]) stopSound(s) // NOSONAR
     chans.clear()
     stoppedEarly.clear()

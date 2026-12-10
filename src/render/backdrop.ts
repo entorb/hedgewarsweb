@@ -44,7 +44,7 @@ export const skyOffsetOf = (scene: Scene): number => div(viewOf(scene).offsetY, 
 const rgb = (c: { r: number; g: number; b: number } | undefined): number =>
   c ? (c.r << 16) | (c.g << 8) | c.b : 0
 
-function viewOf(scene: Scene): View {
+export function viewOf(scene: Scene): View {
   const cam = scene.cameras.main
   const width = cam.width / cam.zoom
   const height = cam.height / cam.zoom
@@ -204,6 +204,11 @@ export class Backdrop {
       this.edge.lineBetween(land.leftX, 0, land.leftX, land.waterLine)
       this.edge.lineBetween(land.rightX, 0, land.rightX, land.waterLine)
     }
+  }
+
+  // view-anchored layers: a wrap replica camera must not draw them shifted
+  objects(): GameObjects.GameObject[] {
+    return [...this.bodies, ...this.waves, ...(this.edge ? [this.edge] : [])]
   }
 
   // now: real time in ms (RealTicks)

@@ -4,6 +4,9 @@
 import type { GameObjects, Scene } from "phaser"
 import { GetCurAmmoEntry } from "../engine/ammos.ts"
 import {
+  ammoprop_AltUse,
+  ammoprop_AttackInMove,
+  ammoprop_ShowSelIcon,
   cMaxAngle,
   gmLeft,
   gmRight,
@@ -175,12 +178,23 @@ export interface HogLayers {
   tint: GameObjects.Sprite
   smoke: GameObjects.Sprite
   ice: GameObjects.Sprite
+  selBg: GameObjects.Graphics
+  sel: GameObjects.Sprite
 }
 
 export function createHogLayers(scene: Scene): HogLayers {
   const mk = (depth: number): GameObjects.Sprite =>
     scene.add.sprite(0, 0, "__DEFAULT").setDepth(depth).setVisible(false)
-  return { hand: mk(4.9), hat: mk(5.5), tint: mk(5.6), smoke: mk(5.0), ice: mk(5.7) }
+  const selBg = scene.add.graphics().setDepth(5.8).setVisible(false)
+  return {
+    hand: mk(4.9),
+    hat: mk(5.5),
+    tint: mk(5.6),
+    smoke: mk(5.0),
+    ice: mk(5.7),
+    selBg,
+    sel: mk(5.9),
+  }
 }
 
 const idlePose = (sign: number): Pose => ({
@@ -508,6 +522,44 @@ function showOverlays(scene: Scene, g: TGear, layers: HogLayers): void {
     .setAlpha(Math.min(255, 127 + Math.trunc(frozen / 800)) / 255)
 }
 
+const ALT_KINDS = new Set([TGearType.gtJetpack, TGearType.gtRope, TGearType.gtParachute])
+
+// uGearsRender.pas:178 DrawSelectedWeapon: ammo icon next to the driven hog, or the alt-use icon during jetpack/rope/parachute
+function selectedIcon(
+  g: TGear,
+  sx: number,
+  sy: number,
+): { x: number; y: number; ammo: number } | null {
+  const hh = g.Hedgehog
+  if (!hh || (g.State & gstHHDriven) === 0 || (g.State & gstAttacked) !== 0) return null
+  const props = (vars.Ammoz[hh.CurAmmoType] as (typeof vars.Ammoz)[number]).Ammo.Propz
+  const cur = vars.CurAmmoGear
+  if (cur) {
+    if (!ALT_KINDS.has(cur.Kind) || (props & ammoprop_AltUse) === 0) return null
+    return { x: sx, y: sy, ammo: hh.CurAmmoType }
+  }
+  const noMove = (props & ammoprop_AttackInMove) === 0 && (g.State & gstMoving) !== 0
+  if ((props & ammoprop_ShowSelIcon) === 0 || noMove) return null
+  return { x: g.dX.isNegative ? sx - 61 : sx, y: sy - 64, ammo: hh.CurAmmoType }
+}
+
+function showSelected(scene: Scene, g: TGear, layers: HogLayers): void {
+  const i = selectedIcon(g, hwRound(g.X) + 1, hwRound(g.Y) - 3)
+  layers.selBg.clear().setVisible(i !== null)
+  layers.sel.setVisible(i !== null)
+  if (!i) return
+  // ropeIconTex: 28x28 white-bordered near-black round rect at (+16,+16); sprite centered at (+30,+30)
+  layers.selBg
+    .fillStyle(0x0d_0d_0d)
+    .fillRoundedRect(i.x + 16, i.y + 16, 28, 28, 6)
+    .lineStyle(2, 0xff_ff_ff)
+    .strokeRoundedRect(i.x + 17, i.y + 17, 26, 26, 5)
+  layers.sel
+    .setTexture(spriteKey(TSprite.sprAMAmmos), frameIndex(scene, TSprite.sprAMAmmos, i.ammo - 1))
+    .setScale(0.75)
+    .setPosition(i.x + 30, i.y + 30)
+}
+
 // applies the pose to the hog sprite, hand and hat of one hedgehog
 export function drawHogLayers(
   scene: Scene,
@@ -541,6 +593,7 @@ export function drawHogLayers(
   }
   showHat(scene, layers, g, p)
   showOverlays(scene, g, layers)
+  showSelected(scene, g, layers)
 }
 
 // Pascal sprite frames run down the first column, Phaser numbers row-major

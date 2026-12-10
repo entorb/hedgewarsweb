@@ -21,14 +21,15 @@ import {
   posCaseUtility,
 } from "../consts.ts"
 import { GetEventString, TEventId } from "../eventStrings.ts"
-import { emit, PlaySound, visualRandom } from "../events.ts"
+import { AddVoice, emit, PlaySound, visualRandom } from "../events.ts"
 import { hwAbs, hwMul, hwRound, hwSub, int2hwFloat } from "../fixed.ts"
 import { _0, _90, _360 } from "../fixedConsts.ts"
 import { landState } from "../land/land.ts"
 import { AddRandomness, GetRandom, GetRandomf } from "../random.ts"
 import { RecountTeamHealth } from "../teams.ts"
-import { TAmmoType, TGearType, THogEffect, TSound } from "../types.ts"
+import { TAmmoType, TGearType, THogEffect, TSound, TVisualGearType } from "../types.ts"
 import { vars } from "../variables.ts"
+import { AddVisualGear } from "../visual/visualGears.ts"
 import type { TGear, THedgehog } from "./gear.ts"
 import { AddGear, DeleteGear } from "./list.ts"
 import { CountGears, doMakeExplosion, FindPlace, HHHeal, IncHogHealth } from "./utils.ts"
@@ -143,12 +144,12 @@ function PlayBoxSpawnTaunt(Gear: TGear): void {
   }
   const vp = vars.CurrentTeam?.voicepack
   if (closest?.Hedgehog && minD <= ThisOneIsMineDistance && visualRandom(3) > 0)
-    PlaySound(TSound.sndThisOneIsMine, closest.Hedgehog.Team.voicepack)
-  else PlaySound(TSound.sndReinforce, vp)
+    AddVoice(TSound.sndThisOneIsMine, closest.Hedgehog.Team.voicepack)
+  else AddVoice(TSound.sndReinforce, vp)
 }
 
 // uGearsHedgehog.pas:746 (every local game hog is local: caption always shown)
-export function AddPickup(HH: THedgehog, ammo: TAmmoType, cnt: number): void {
+export function AddPickup(HH: THedgehog, ammo: TAmmoType, cnt: number, crate: TGear): void {
   if (cnt === 0) {
     AddAmmo(HH, ammo)
   } else {
@@ -159,6 +160,10 @@ export function AddPickup(HH: THedgehog, ammo: TAmmoType, cnt: number): void {
   if (ammo !== TAmmoType.amNothing && n !== 0)
     s = `${ammoName(ammo)} (+${n >= AMMO_INFINITE ? "∞" : n})`
   emit({ type: "caption", text: s })
+  if (ammo !== TAmmoType.amNothing && n !== 0) {
+    const vga = AddVisualGear(hwRound(crate.X), hwRound(crate.Y), TVisualGearType.vgtAmmo)
+    if (vga) vga.Frame = ammo
+  }
 }
 
 // uGearsHedgehog.pas:820 empty content: roll the generic fallers, then the delayed pick gear
@@ -213,7 +218,7 @@ export function PickUp(HH: TGear, Gear: TGear): void {
     if (Gear.AmmoType === TAmmoType.amNothing) {
       pickUpRandom(Gear)
     } else {
-      AddPickup(hh, Gear.AmmoType, Gear.Power)
+      AddPickup(hh, Gear.AmmoType, Gear.Power, Gear)
     }
   } else if (Gear.Pos === posCaseHealth) pickUpHealth(hh, Gear)
 }
@@ -242,6 +247,6 @@ export function doStepAddAmmo(Gear: TGear): void {
   }
   const hh = Gear.Hedgehog as THedgehog
   const a = Gear.Pos === posCaseUtility ? GetUtility(hh) : GetAmmo()
-  AddPickup(hh, a, Gear.Power)
+  AddPickup(hh, a, Gear.Power, Gear)
   DeleteGear(Gear)
 }

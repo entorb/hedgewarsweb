@@ -1,18 +1,23 @@
 import { type GameObjects, Scene } from "phaser"
-import { ammoprop_Power } from "../../engine/consts.ts"
+import { tr } from "../../data/locale.ts"
+import { ammoName } from "../../engine/ammos.ts"
+import { ammoprop_Power, sfMax } from "../../engine/consts.ts"
 import { onEngineEvent } from "../../engine/events.ts"
 import { hwFloat2Float } from "../../engine/fixed.ts"
 import type { TTeam } from "../../engine/gears/gear.ts"
 import { teamsState } from "../../engine/teams.ts"
-import { TSprite } from "../../engine/types.ts"
+import { TAmmoType, TScreenFade, TSprite } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
 import { saveSettings, state } from "../../ui/state.ts"
 import { isTouchDevice } from "../../ui/touchControls.ts"
 import { AmmoMenu, preloadAmmoMenu } from "../ammoMenu.ts"
+import { goalsMission } from "../goals.ts"
 import { hudSize } from "../hudSize.ts"
+import { MissionPanel, preloadMissionIcons } from "../missionPanel.ts"
 import { queueSprite, spriteKey } from "../spriteStore.ts"
 import { cssColor, teamColor } from "../teamColor.ts"
 import { UtilityIcons } from "../utilityIcons.ts"
+import { viewState } from "../viewState.ts"
 
 const CAPTION_MS = 2500
 const BANNER_MS = 2000
@@ -64,11 +69,14 @@ export class Hud extends Scene {
   private bars!: GameObjects.Graphics
   private cinema!: GameObjects.Graphics
   private cinematicSteps = 0
+  private fade!: GameObjects.Graphics
   private readonly teamBars = new Map<TTeam, TeamBar>()
   private captionUntil = 0
   private banner!: GameObjects.Text
   private bannerTeam: TTeam | null = null
   private bannerUntil = 0
+  missionPanel!: MissionPanel // Game holds its key, Lua ShowMission will call show()
+  private lastAmmo: { hog: unknown; ammo: number } | null = null
   private readonly hint = hintTexts(isTouchDevice())
 
   constructor() {
@@ -77,6 +85,7 @@ export class Hud extends Scene {
 
   preload(): void {
     preloadAmmoMenu(this)
+    preloadMissionIcons(this)
     for (const s of [TSprite.sprWindBar, TSprite.sprWindL, TSprite.sprWindR])
       queueSprite(this, s, "")
   }
@@ -107,9 +116,14 @@ export class Hud extends Scene {
     this.windLast = this.time.now
     this.bars = this.add.graphics()
     this.cinema = this.add.graphics().setDepth(-1)
+    this.fade = this.add.graphics().setDepth(1000)
     this.teamBars.clear()
     this.ammoMenu = new AmmoMenu(this)
     this.utilityIcons = new UtilityIcons(this)
+    this.missionPanel = new MissionPanel(this)
+    this.lastAmmo = null
+    const goals = goalsMission()
+    if (goals) this.missionPanel.show(goals)
     const off = onEngineEvent((e) => {
       if (e.type !== "caption") return
       this.caption.setText(e.text)
@@ -127,7 +141,12 @@ export class Hud extends Scene {
 
   update(_time: number, delta: number): void {
     this.layout()
+    // UIDisplay = uiNone hides the whole HUD (hide-bars key with precise + switch)
+    this.scene.setVisible(viewState.ui !== "none")
+    this.missionPanel.update(delta, vars.ReadyTimeLeft > 0)
+    this.announceWeapon()
     this.drawCinematic(delta)
+    this.drawFade(delta)
     const team = vars.CurrentTeam?.TeamName ?? ""
     const ready = vars.ReadyTimeLeft > 0 ? ` ready ${Math.ceil(vars.ReadyTimeLeft / 1000)}` : ""
     this.timer.setText(`${team}  ${Math.ceil(vars.TurnTimeLeft / 1000)}s${ready}`)
@@ -138,6 +157,22 @@ export class Hud extends Scene {
     this.drawTeams()
     this.ammoMenu.update()
     this.utilityIcons.update()
+  }
+
+  // one-line message at the top (volume, camera, weapon)
+  say(text: string): void {
+    this.caption.setText(text)
+    this.captionUntil = this.time.now + CAPTION_MS
+  }
+
+  // web addition: selecting a weapon (F1-F10, menu) prints its name
+  private announceWeapon(): void {
+    const hog = vars.CurrentHedgehog
+    const ammo = hog?.CurAmmoType ?? 0
+    const prev = this.lastAmmo
+    this.lastAmmo = { hog, ammo }
+    if (prev?.hog === hog && prev.ammo !== ammo && humanTurn() && ammo !== TAmmoType.amNothing)
+      this.say(tr(0, ammo) || ammoName(ammo))
   }
 
   // uWorld.pas:1428 cinematic bars for bot/remote turns (autoCameraOn assumed). Pascal's HUD hide
@@ -155,6 +190,39 @@ export class Hud extends Scene {
       .fillStyle(0x00_00_00)
       .fillRect(0, 0, width, h)
       .fillRect(0, height - h, width, h)
+  }
+
+  // uWorld.pas:1788 screen fade (start, Sudden Death flash, end of game), Lag = real ms.
+  // Engine only requests a fade (mode + start value + speed); the view animates a local copy.
+  private readonly fadeState = {
+    seen: TScreenFade.sfNone,
+    mode: TScreenFade.sfNone,
+    value: 0,
+    speed: 0,
+  }
+  private drawFade(delta: number): void {
+    this.fade.clear()
+    const st = this.fadeState
+    if (vars.ScreenFade !== st.seen) {
+      st.seen = vars.ScreenFade
+      st.mode = vars.ScreenFade
+      st.value = vars.ScreenFadeValue
+      st.speed = vars.ScreenFadeSpeed
+    }
+    const f = st.mode
+    if (f === TScreenFade.sfNone) return
+    const step = Math.round(delta) * st.speed
+    if (f === TScreenFade.sfToBlack || f === TScreenFade.sfToWhite) {
+      st.value = Math.min(sfMax, st.value + step)
+    } else {
+      st.value = Math.max(0, st.value - step)
+    }
+    const white = f === TScreenFade.sfToWhite || f === TScreenFade.sfFromWhite
+    const { width, height } = hudSize(this)
+    this.fade.fillStyle(white ? 0xff_ff_ff : 0, st.value / sfMax).fillRect(0, 0, width, height)
+    if (st.value === 0 || st.value === sfMax) {
+      st.mode = TScreenFade.sfNone
+    }
   }
 
   // web addition: "Next: <team>" banner in clan color when a human team's turn starts
@@ -218,7 +286,7 @@ export class Hud extends Scene {
     for (const t of teams) {
       const b = this.teamBar(t)
       b.health += (t.TeamHealth - b.health) * BAR_EASE
-      const visible = hasHogs(t)
+      const visible = hasHogs(t) && viewState.ui === "all"
       b.name.setVisible(visible)
       if (!visible) continue
       ny -= BAR_H + 2
@@ -229,6 +297,21 @@ export class Hud extends Scene {
       this.bars
         .fillStyle(teamColor(t), 1)
         .fillRect(cx + 2, y + 2, (cTeamHealthWidth * b.health) / maxHealth, BAR_H - 4)
+      this.splitLines(t, { x: cx + 2, y: y + 2 }, (cTeamHealthWidth * b.health) / maxHealth)
+    }
+  }
+
+  // web addition: one dark line per hedgehog share, scaled to the eased bar width
+  private splitLines(t: TTeam, at: { x: number; y: number }, fillW: number): void {
+    const total = Math.max(t.TeamHealth, 1)
+    let cum = 0
+    this.bars.fillStyle(0x00_00_00, 0.8)
+    for (const h of t.Hedgehogs) {
+      const hp = h.Gear?.Health ?? 0
+      if (hp <= 0) continue
+      cum += hp
+      const lx = Math.round((fillW * cum) / total)
+      if (lx > 0 && lx < fillW) this.bars.fillRect(at.x + lx - 1, at.y, 1, BAR_H - 4)
     }
   }
 
