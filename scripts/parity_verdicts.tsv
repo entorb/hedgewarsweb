@@ -1,0 +1,863 @@
+ArgParsers.DisplayProtocol	na	native command line parsing
+ArgParsers.DisplayUsage	na	native command line parsing
+ArgParsers.GciEasterEgg	na	command line easter egg
+ArgParsers.GetParams	na	native command line parsing
+ArgParsers.PCharArray	na	native argv char* array for CLI parsing
+ArgParsers.PPCharArray	na	pointer to native argv array
+ArgParsers.ParamCount	na	native command line parsing
+ArgParsers.ParamStr	na	native command line parsing
+ArgParsers.getLongIntParameter	na	native command line parsing
+ArgParsers.getstringParameter	na	native command line parsing
+ArgParsers.parseCommandLine	na	native command line parsing
+ArgParsers.parseNick	na	native command line parsing
+ArgParsers.parseParameter	na	native command line parsing
+ArgParsers.reallyAll	na	command-line argument list
+ArgParsers.setIpcPort	na	native command line parsing
+ArgParsers.setStereoMode	na	GL stereo rendering mode
+ArgParsers.startVideoRecording	na	native video encoder
+ArgParsers.statsOnlyGame	na	native command line parsing
+hwengine.DoTimer	ported	src/render/tickRunner.ts:4 createTickRunner
+hwengine.Game	na	process entry/init plumbing
+hwengine.GameRoutine	na	process entry/init plumbing
+hwengine.GenLandPreview	ported	src/engine/land/genMap.ts:160 GenPreview
+hwengine.MainLoop	ported	src/render/scenes/Game.ts:89 runTicks
+hwengine.RecorderMainLoop	na	native video recording loop
+hwengine.RunEngine	na	process entry/init plumbing
+hwengine.TSetProcessDpiAwareness	na	Windows DPI API callback
+hwengine.catchUnhandledException	na	process entry/init plumbing
+hwengine.freeEverything	na	process entry/init plumbing
+hwengine.initEverything	na	process entry/init plumbing
+hwengine.preInitEverything	na	process entry/init plumbing
+uAI.FallPixForBranching	ported	src/engine/ai/ai.ts:430 cHHRadius
+uAI.Pop	ported	src/engine/ai/ai.ts:317 Pop
+uAI.Push	ported	src/engine/ai/ai.ts:306 Push
+uAI.freeModule	na	module init/free plumbing
+uAIActions.SpecActionIdToStr	na	only debug console logging of AI actions
+uAIAmmoTests.TestSnowball	na	unused in 1.0.3: amSnowball registered with proc nil
+uAIAmmoTests.TestTeleport	na	unused in 1.0.3: returns BadTurn, commented out
+uAILandMarks.clearMarks	ported	src/engine/ai/landMarks.ts:30 clearAllMarks
+uAILandMarks.freeModule	na	module init/free plumbing
+uAILandMarks.initModule	na	module init/free plumbing
+uAILandMarks.setAILandMarks	ported	src/engine/ai/landMarks.ts:30 clearAllMarks
+uAIMisc.TBonuses	ported	src/engine/ai/ai.ts:546 bonuses
+uAIMisc.TTargets	ported	src/engine/ai/misc.ts:102 Targets
+uAIMisc.Twalkbonuses	ported	src/engine/ai/misc.ts:104 walkbonuses
+uAIMisc.freeModule	na	module init/free plumbing
+uAmmos.SetWeapon	ported	src/engine/commands.ts:217 chSetWeapon
+uAmmos.TAmmoArray	ported	FillAmmoStore in src/engine/ammos.ts; plain TS array
+uAmmos.chAddAmmoStore	ported	src/engine/commands.ts:533 AddAmmoStore
+uAmmos.freeModule	na	module init/free plumbing
+uCaptions.AddCaption	ported	src/engine/events.ts:25 caption
+uCaptions.DrawCaptions	ported	src/render/scenes/Hud.ts:115 setText
+uCaptions.ReloadCaptions	na	texture reload plumbing
+uCaptions.TCaptionStr	ported	src/engine/events.ts:25 caption
+uCaptions.freeModule	na	module init/free plumbing
+uCaptions.initModule	na	module init/free plumbing
+uChat.AcceptChatString	missing	no in-game chat input line (slash commands: hog speech, taunts)
+uChat.AddChatString	missing	no on-screen chat/message lines
+uChat.ClDisplayDuration	missing	in-game chat message timeout (v3 online scope)
+uChat.ClHeight	missing	in-game chat display (v3 online scope)
+uChat.CleanupInput	na	text editing internals, a DOM input would do this
+uChat.CopySelectionToClipboard	na	text editing internals, a DOM input would do this
+uChat.CopyToClipboard	na	text editing internals, a DOM input would do this
+uChat.DelBytesFromInputStrBack	na	text editing internals, a DOM input would do this
+uChat.DeleteLastUTF8CharFromStr	na	text editing internals, a DOM input would do this
+uChat.DeleteSelected	na	text editing internals, a DOM input would do this
+uChat.DrawChat	missing	no on-screen chat/message lines
+uChat.GetInputCharSkipClass	na	text editing internals, a DOM input would do this
+uChat.HandleSelection	na	text editing internals, a DOM input would do this
+uChat.InsertIntoInputStr	na	text editing internals, a DOM input would do this
+uChat.IsFirstCharByte	na	text editing internals, a DOM input would do this
+uChat.KeyPressChat	missing	no in-game chat input line (slash commands: hog speech, taunts)
+uChat.MaxInputStrLen	missing	in-game chat input (v3 online scope)
+uChat.MaxStrIndex	missing	in-game chat window (v3 online scope)
+uChat.MoveCursorToNextChar	na	text editing internals, a DOM input would do this
+uChat.MoveCursorToPreviousChar	na	text editing internals, a DOM input would do this
+uChat.PasteFromClipboard	na	text editing internals, a DOM input would do this
+uChat.ReloadLines	na	text editing internals, a DOM input would do this
+uChat.RenderChatLineTex	missing	no on-screen chat/message lines
+uChat.ResetCursor	na	text editing internals, a DOM input would do this
+uChat.ResetSelection	na	text editing internals, a DOM input would do this
+uChat.SendConsoleCommand	na	net/IPC chat
+uChat.SendHogSpeech	missing	player cannot make a hog say/think/shout (engine hogsay exists, no UI)
+uChat.SetLine	na	text editing internals, a DOM input would do this
+uChat.SkipInputChars	na	text editing internals, a DOM input would do this
+uChat.TCharSkip	missing	chat input cursor word-skip: no chat input
+uChat.TChatCmd	missing	chat command set (quit/pause/history/fullscreen typed in chat) not ported
+uChat.TChatLine	missing	chat history lines: no chat input or chat log in web, players cannot chat
+uChat.TextInput	na	text editing internals, a DOM input would do this
+uChat.UpdateCursorCoords	na	text editing internals, a DOM input would do this
+uChat.UpdateInputLinePrefix	na	text editing internals, a DOM input would do this
+uChat.ccFullScreen	ported	src/ui/pauseMenu.ts:37 toggleFullscreen
+uChat.ccPause	ported	src/ui/pauseMenu.ts:16 openPause
+uChat.ccQuit	ported	src/ui/pauseMenu.ts:41 onQuit
+uChat.ccShowHistory	missing	chat history window: no chat in web
+uChat.chChat	missing	no in-game chat input line (slash commands: hog speech, taunts)
+uChat.chChatMessage	na	net/IPC chat
+uChat.chHistory	missing	no chat history view
+uChat.chSay	missing	player cannot make a hog say/think/shout (engine hogsay exists, no UI)
+uChat.chTeamSay	na	net/IPC chat
+uChat.charIsForHogSpeech	na	text editing internals, a DOM input would do this
+uChat.freeModule	na	module init/free plumbing
+uChat.initModule	na	module init/free plumbing
+uChat.nonStateMask	na	SDL keymod mask for chat input
+uChat.numalpha	missing	chat input word skip: no chat input
+uChat.shadowint	missing	in-game chat text shadow (v3 online scope)
+uChat.wspace	missing	chat input word skip: no chat input
+uCollisions.PGearArray	na	pointer alias
+uCollisions.PGearHitOrder	na	pointer alias
+uCollisions.PGearProximityCache	na	pointer alias
+uCollisions.TGearHitOrder	ported	src/engine/collisions.ts:286 UpdateHitOrder
+uCollisions.TGearProximityCache	ported	src/engine/collisions.ts:324 RefillProximityCache
+uCollisions.TLineCollision	ported	src/engine/collisions.ts:174 LineCollisionTest
+uCollisions.cMaxGearArrayInd	na	fixed native array capacity; TS uses dynamic arrays
+uCollisions.freeModule	na	module init/free plumbing
+uCommandHandlers.chAdvancedMapGenMode	missing	hand-drawn maps not supported (drawn-map mode flag)
+uCommandHandlers.chAirMines	ported	src/engine/commands.ts:494 airmines
+uCommandHandlers.chAttack_m	ported	src/engine/commands.ts:373 -attack
+uCommandHandlers.chCampVar	missing	no Lua campaigns/missions variables
+uCommandHandlers.chCapture	missing	no screenshot key
+uCommandHandlers.chCaseFactor	ported	src/engine/commands.ts:422 casefreq
+uCommandHandlers.chCheckProto	na	net/IPC protocol
+uCommandHandlers.chConfirm	ported	src/ui/pauseMenu.ts:38 Quit
+uCommandHandlers.chCurD_m	missing	cannot move target cursor/camera with keyboard (keypad) or pad; targeting needs mouse/touch
+uCommandHandlers.chCurD_p	missing	cannot move target cursor/camera with keyboard (keypad) or pad; targeting needs mouse/touch
+uCommandHandlers.chCurL_m	missing	cannot move target cursor/camera with keyboard (keypad) or pad; targeting needs mouse/touch
+uCommandHandlers.chCurL_p	missing	cannot move target cursor/camera with keyboard (keypad) or pad; targeting needs mouse/touch
+uCommandHandlers.chCurR_m	missing	cannot move target cursor/camera with keyboard (keypad) or pad; targeting needs mouse/touch
+uCommandHandlers.chCurR_p	missing	cannot move target cursor/camera with keyboard (keypad) or pad; targeting needs mouse/touch
+uCommandHandlers.chCurU_m	missing	cannot move target cursor/camera with keyboard (keypad) or pad; targeting needs mouse/touch
+uCommandHandlers.chCurU_p	missing	cannot move target cursor/camera with keyboard (keypad) or pad; targeting needs mouse/touch
+uCommandHandlers.chDamagePercent	ported	src/engine/commands.ts:464 damagepct
+uCommandHandlers.chDown_m	ported	src/engine/commands.ts:369 -down
+uCommandHandlers.chDown_p	ported	src/engine/commands.ts:368 +down
+uCommandHandlers.chExplosives	ported	src/engine/commands.ts:500 explosives
+uCommandHandlers.chFastUntilLag	na	net/IPC protocol
+uCommandHandlers.chFeatureSize	ported	src/engine/commands.ts:404 feature_size
+uCommandHandlers.chFindhh	missing	no find-hedgehog / auto camera on-off key (H)
+uCommandHandlers.chForceQuit	na	process exit
+uCommandHandlers.chGearInfo	na	sets a flag nothing reads in 1.0.3
+uCommandHandlers.chGenCmd	missing	key press does not skip the Get Ready countdown
+uCommandHandlers.chGetAwayTime	ported	src/engine/commands.ts:476 getawaytime
+uCommandHandlers.chHJump	ported	src/engine/commands.ts:370 hjump
+uCommandHandlers.chHalt	na	process exit
+uCommandHandlers.chHealthCaseAmount	ported	src/engine/commands.ts:434 hcaseamount
+uCommandHandlers.chHealthCaseProb	ported	src/engine/commands.ts:428 healthprob
+uCommandHandlers.chHealthDecrease	ported	src/engine/commands.ts:452 healthdec
+uCommandHandlers.chHedgehogTurnTime	ported	src/engine/commands.ts:506 turntime
+uCommandHandlers.chInactDelay	ported	src/engine/commands.ts:410 delay
+uCommandHandlers.chInitHealth	ported	src/engine/commands.ts:458 inithealth
+uCommandHandlers.chLJump	ported	src/engine/commands.ts:371 ljump
+uCommandHandlers.chLandMines	ported	src/engine/commands.ts:488 minesnum
+uCommandHandlers.chLeft_m	ported	src/engine/commands.ts:366 -left
+uCommandHandlers.chMapGen	ported	src/engine/commands.ts:398 mapgen
+uCommandHandlers.chMineDudPercent	ported	src/engine/commands.ts:482 minedudpct
+uCommandHandlers.chMinesTime	ported	src/engine/commands.ts:512 minestime
+uCommandHandlers.chMissVar	missing	no Lua campaigns/missions variables
+uCommandHandlers.chMute	ported	src/render/sound.ts:89 applyVolume
+uCommandHandlers.chPause	ported	src/ui/pauseMenu.ts:16 openPause
+uCommandHandlers.chPrecise_m	ported	src/engine/commands.ts:377 -precise
+uCommandHandlers.chPrecise_p	ported	src/engine/commands.ts:376 +precise
+uCommandHandlers.chPut	ported	src/engine/commands.ts:248 chPut
+uCommandHandlers.chQuit	ported	src/ui/pauseMenu.ts:38 Quit
+uCommandHandlers.chReadyDelay	ported	src/engine/commands.ts:416 ready
+uCommandHandlers.chRecord	na	native video recording
+uCommandHandlers.chRight_m	ported	src/engine/commands.ts:362 -right
+uCommandHandlers.chRight_p	ported	src/engine/commands.ts:361 +right
+uCommandHandlers.chRopePercent	ported	src/engine/commands.ts:470 ropepct
+uCommandHandlers.chRotateMask	missing	cannot hide team health bars / HUD (Delete)
+uCommandHandlers.chRotateTags	missing	cannot toggle/cycle hog name/health tags or make them translucent
+uCommandHandlers.chScript	missing	no Lua scripts / game styles / script parameters
+uCommandHandlers.chScriptParam	missing	no Lua scripts / game styles / script parameters
+uCommandHandlers.chSetMap	ported	src/engine/land/genMap.ts:31 cPathz
+uCommandHandlers.chSetTheme	ported	src/engine/land/genMap.ts:29 LoadThemeConfig
+uCommandHandlers.chShowMission_m	na	key-release half of mission panel
+uCommandHandlers.chShowMission_p	missing	no mission/game-rules panel on demand (M)
+uCommandHandlers.chSpeedup_m	na	demo/replay fast forward, no demos
+uCommandHandlers.chSpeedup_p	na	demo/replay fast forward, no demos
+uCommandHandlers.chSuddenDTurns	ported	src/engine/commands.ts:440 sd_turns
+uCommandHandlers.chSwitch	ported	src/engine/commands.ts:378 switch
+uCommandHandlers.chTaunt	missing	no taunt animations (/wave, /juggle, /rollup etc.)
+uCommandHandlers.chTeamLocal	na	net/IPC protocol
+uCommandHandlers.chTemplateFilter	ported	src/engine/commands.ts:386 template_filter
+uCommandHandlers.chUp_m	ported	src/engine/commands.ts:364 -up
+uCommandHandlers.chUp_p	ported	src/engine/commands.ts:363 +up
+uCommandHandlers.chVolDown_m	na	key-release half of volume keys, slider replaces it
+uCommandHandlers.chVolDown_p	ported	src/ui/pauseMenu.ts:31 volume
+uCommandHandlers.chVolUp_m	na	key-release half of volume keys, slider replaces it
+uCommandHandlers.chVolUp_p	ported	src/ui/pauseMenu.ts:31 volume
+uCommandHandlers.chWaterRise	ported	src/engine/commands.ts:446 waterrise
+uCommandHandlers.chWorldEdge	ported	src/engine/commands.ts:518 worldedge
+uCommandHandlers.chZoomIn	ported	src/render/scenes/Game.ts:256 zoomBy
+uCommandHandlers.chZoomOut	ported	src/render/scenes/Game.ts:256 zoomBy
+uCommandHandlers.chZoomReset	missing	no reset zoom to default (middle mouse)
+uCommandHandlers.freeModule	na	module init/free plumbing
+uCommands.PVariable	na	pointer alias
+uCommands.ParseTeamCommand	na	net team message parsing
+uCommands.freeModule	na	module init/free plumbing
+uCommands.initModule	na	module init/free plumbing
+uConsole.ShortStringAsPChar	na	stdout logging
+uConsole.WriteLnToConsole	na	stdout logging
+uConsole.WriteToConsole	na	stdout logging
+uConsts.GL_BGR	na	OpenGL texture format
+uConsts.GL_BGRA	na	OpenGL texture format
+uConsts.GL_CLAMP_TO_EDGE	na	OpenGL texture wrap
+uConsts.GL_TEXTURE_PRIORITY	na	OpenGL texture priority
+uConsts.HDPIScaleFactor	na	SDL HiDPI scale; browser canvas handles DPR
+uConsts.HaltFatalError	na	native process exit code
+uConsts.HaltFatalErrorNoIPC	na	native process exit code
+uConsts.HaltNoError	na	native process exit code
+uConsts.HaltStartupError	na	native process exit code
+uConsts.HaltTestFailed	na	engine test-harness exit code
+uConsts.HaltTestLuaError	na	engine test-harness exit code
+uConsts.HaltTestSuccess	na	engine test-harness exit code
+uConsts.HaltTestUnexpected	na	engine test-harness exit code
+uConsts.HaltUsageError	na	native process exit code
+uConsts.cCentralMessageColor	ported	pause shown by src/ui/pauseMenu.ts; AFK/Sync are online-only
+uConsts.cDefaultZoomLevel	missing	no zoom reset to 100% (zoomreset); only zoom in/out
+uConsts.cFontBorder	na	SDL font layout; Phaser text
+uConsts.cFontPadding	na	SDL font layout; Phaser text
+uConsts.cGearContourThreshold	missing	no outline for jetpack or air mine under opaque water: player loses sight of them
+uConsts.cKbdMaxIndex	na	SDL keycode table size; web uses KeyboardEvent.code
+uConsts.cKeyMaxIndex	na	SDL keycode table size; web uses KeyboardEvent.code
+uConsts.cNearBlackColor	ported	dark label/box backgrounds; exact shade differs
+uConsts.cNearBlackColorChannels	ported	dark label/box backgrounds; exact shade differs
+uConsts.cTargetPointRef	ported	src/render/gearView.ts:199 NoPointX
+uConsts.cWhiteColor	ported	white text/tint literals (e.g. ammoMenu.ts #fff)
+uConsts.cWhiteColorChannels	ported	white text/tint literals (e.g. ammoMenu.ts #fff)
+uConsts.cameraKeyboardSpeed	missing	no keyboard camera panning; arrow keys only drive the hedgehog (src/input/actions.ts:32)
+uConsts.cameraKeyboardSpeedSlow	missing	no keyboard camera panning; arrow keys only drive the hedgehog (src/input/actions.ts:32)
+uConsts.capcolDefault	ported	single white caption in scenes/Hud.ts
+uConsts.capcolDefaultLua	na	only exports colors to Lua scripts
+uConsts.capcolSetting	missing	no in-game mute/volume keys or auto-camera toggle, nor their feedback captions
+uConsts.capcolSettingLua	na	only exports colors to Lua scripts
+uConsts.cifAllInited	na	engine launch parameter check
+uConsts.cifMap	na	engine launch parameter check
+uConsts.cifRandomize	na	engine launch parameter check
+uConsts.cifTheme	na	engine launch parameter check
+uConsts.errmsgCreateSurface	na	SDL surface error text
+uConsts.errmsgIncorrectUse	na	console error text; web has no command console
+uConsts.errmsgLuaTestTerm	na	Lua test-harness warning text
+uConsts.errmsgShouldntRun	na	console error text for native CLI run
+uConsts.errmsgTransparentSet	na	SDL surface error text
+uConsts.errmsgUnknownCommand	na	console error text; web has no command console
+uConsts.errmsgUnknownVariable	na	console error text; web has no command console
+uConsts.errmsgWrongNumber	na	console error text; web has no command console
+uConsts.ifAlpha	na	image loader flag (SDL alpha)
+uConsts.ifColorKey	na	SDL color-key image loading; PNG alpha used
+uConsts.ifCritical	ported	src/render/sprites.ts:17 critical
+uConsts.ifDigestAll	na	image loader flag (SDL)
+uConsts.ifDigestAlpha	na	image loader flag (SDL)
+uConsts.ifIgnoreCaps	na	image loader flag (SDL)
+uConsts.ifNone	na	image loader flag (SDL)
+uConsts.kSystemSoundID_Vibrate	na	iOS vibration
+uConsts.msgFailed	na	console/status text
+uConsts.msgFailedSize	na	console/status text
+uConsts.msgGettingConfig	na	console/status text
+uConsts.msgLoading	na	console/status text
+uConsts.msgOK	na	console/status text
+uConsts.rq2DWater	na	low-quality toggle; full-quality behavior is the web default
+uConsts.rqAntiBoom	na	low-quality toggle; full-quality behavior is the web default
+uConsts.rqClampLess	na	GL texture clamping workaround
+uConsts.rqDesyncVBlank	na	vblank desync render flag for native frontend
+uConsts.rqKillFlakes	na	low-quality toggle; full-quality behavior is the web default
+uConsts.rqNoBackground	missing	sky/background-less theme option; src/engine/land/theme.ts:303 says unsupported
+uConsts.rqNone	na	render-request flag for native frontend
+uConsts.rqPlainSplash	na	low-quality toggle; full-quality behavior is the web default
+uConsts.rqSimpleRope	na	low-quality toggle; full-quality behavior is the web default
+uConsts.rqSlowMenu	ported	no-animation path exists for short turns (ammoMenu.ts animProgress); quality toggle itself not needed
+uConsts.rqTooltipsOff	missing	no option to hide weapon tooltips; tooltip always shown (src/render/ammoMenu.ts:86)
+uConsts.sfMax	missing	no screen fades: white flash at Sudden Death, fade-in at game start, fade-out on quit (TScreenFade enum unused)
+uConsts.tpHigh	na	OpenGL texture priority
+uConsts.tpHighest	na	OpenGL texture priority
+uConsts.tpLow	na	OpenGL texture priority
+uConsts.tpLowest	na	OpenGL texture priority
+uConsts.tpMedium	na	OpenGL texture priority
+uCursor.handlePositionUpdate	na	SDL cursor warping; browser pointer used
+uCursor.init	na	SDL cursor warping; browser pointer used
+uCursor.resetPosition	na	SDL cursor warping; browser pointer used
+uCursor.resetPositionDelta	na	SDL cursor warping; browser pointer used
+uCursor.updatePosition	na	SDL cursor warping; browser pointer used
+uCursor.updatePositionDelta	na	SDL cursor warping; browser pointer used
+uFloat.cstr	na	debug float formatting
+uFloat.hwAbs	ported	src/engine/fixed.ts:219 hwAbs
+uFloat.lThreshold	na	Pascal software float emulation; TS uses JS numbers
+uFloat.pwr	na	Pascal software float emulation; TS uses JS numbers
+uFloat.rThreshold	na	Pascal software float emulation; TS uses JS numbers
+uGame.maxCheckedGameDuration	na	network desync-check limit; no network in v1/v2
+uGears.DrawFinger	ported	src/render/fingerView.ts:30 FingerView
+uGears.DrawGears	ported	src/render/gearView.ts:214 GearView
+uGears.DrawGearsGui	ported	src/render/gearView.ts:389 tag
+uGears.FreeGearsList	na	memory free
+uGears.SpawnCustomCrateAt	missing	Lua-only custom/fake crates (no scripting)
+uGears.SpawnFakeCrateAt	missing	Lua-only custom/fake crates (no scripting)
+uGears.freeModule	na	module init/free plumbing
+uGearsHandlersMess.doStepCreeper	na	creeper is unfinished (TODO) in 1.0.3
+uGearsHandlersMess.ytol	ported	teleport upward placement search, handlers/tools.ts near line 234
+uGearsHandlersRope.IsNilHHFatal	na	debug error severity flag
+uGearsHedgehog.PlayTaunt	missing	no hog taunt animations
+uGearsHedgehog.timertime	ported	src/engine/gears/hedgehog.ts:362 frametime
+uGearsRender.DrawHHOrder	missing	no hog order numbers while choosing speaker in chat
+uGearsRender.DrawRopeLayer	ported	src/render/ropeNodes.ts:8 RopeNodes
+uGearsRender.DrawRopeLinesRQ	ported	src/render/gearView.ts:607 drawRopeLines
+uGearsRender.DrawSelectedWeapon	missing	no selected-weapon icon next to hog (incl. alt weapon while on rope/parachute)
+uGearsRender.RenderGearHealth	missing	no health numbers over barrels/health crates
+uGearsRender.RenderGearTimer	missing	no countdown digits over grenades/mines/cake etc.
+uGearsRender.TRopePoints	ported	src/engine/gears/handlers/rope.ts:96 RopePoints
+uGearsRender.Tar	ported	src/engine/gears/handlers/rope.ts:96 RopePoints
+uGearsUtils.IsHogLocal	na	net/script locality check
+uInputHandler.CheckDefaultSlotKeys	missing	ammo menu shows no F1-F10 slot key labels
+uInputHandler.ControllerAxisEvent	ported	src/input/gamepad.ts:33 axes
+uInputHandler.ControllerButtonEvent	ported	src/input/gamepad.ts:29 buttons
+uInputHandler.ControllerHatEvent	ported	src/input/gamepad.ts:29 buttons
+uInputHandler.ControllerInit	ported	src/input/gamepad.ts:89 createGamepad
+uInputHandler.FreezeEnterKey	na	SDL keycode plumbing
+uInputHandler.InitDefaultBinds	ported	src/input/actions.ts:31 defaultBinds
+uInputHandler.InitKbdKeyTable	na	SDL keycode plumbing
+uInputHandler.KeyBindToCode	na	SDL keycode plumbing
+uInputHandler.KeyBindToName	ported	src/input/controls.ts:27 keyLabel
+uInputHandler.KeyNameToCode	na	SDL keycode plumbing
+uInputHandler.LALT	na	SDL key modifier mask; web uses KeyboardEvent flags
+uInputHandler.LCTRL	na	SDL key modifier mask; web uses KeyboardEvent flags
+uInputHandler.LSHIFT	na	SDL key modifier mask; web uses KeyboardEvent flags
+uInputHandler.MaskModifier	na	SDL keycode plumbing
+uInputHandler.ProcessMouseButton	ported	src/render/scenes/Game.ts:191 pointerdown
+uInputHandler.ProcessMouseMotion	ported	src/render/scenes/Game.ts:176 pointermove
+uInputHandler.ProcessMouseWheel	ported	src/render/scenes/Game.ts:214 wheel
+uInputHandler.RALT	na	SDL key modifier mask; web uses KeyboardEvent flags
+uInputHandler.RCTRL	na	SDL key modifier mask; web uses KeyboardEvent flags
+uInputHandler.RSHIFT	na	SDL key modifier mask; web uses KeyboardEvent flags
+uInputHandler.RegisterBind	ported	src/input/actions.ts:31 defaultBinds
+uInputHandler.ResetKbd	ported	src/input/actions.ts:94 releaseAll
+uInputHandler.ResetMouseWheel	na	SDL keycode plumbing
+uInputHandler.SetBinds	missing	no custom/per-team key rebinding
+uInputHandler.SetDefaultBinds	ported	src/input/actions.ts:31 defaultBinds
+uInputHandler.addBind	missing	no custom/per-team key rebinding
+uInputHandler.chDefaultBind	missing	no custom/per-team key rebinding
+uInputHandler.freeModule	na	module init/free plumbing
+uInputHandler.initModule	na	module init/free plumbing
+uInputHandler.loadBinds	missing	no custom/per-team key rebinding
+uKeyNames.TKeyNames	na	key names come from browser KeyboardEvent, no string table needed
+uKeyNames.populateKeyNames	ported	src/input/controls.ts:27 keyLabel
+uLand.ColorizeLand	ported	src/engine/land/landSurface.ts:56 ColorizeLandFast
+uLand.GenDrawnMap	missing	hand-drawn maps cannot be played
+uLand.chLandCheck	na	net land checksum
+uLand.freeModule	na	module init/free plumbing
+uLand.initModule	na	module init/free plumbing
+uLandGenMaze.cell_t	ported	src/engine/land/genMaze.ts
+uLandGenMaze.operator	ported	src/engine/land/genMaze.ts
+uLandGraphics.DrawDots	missing	hand-drawn map line drawing
+uLandGraphics.DrawExplosionBorder	ported	src/engine/land/graphics.ts:585 DrawExplosionBorder
+uLandGraphics.DrawThickLine	missing	hand-drawn map line drawing
+uLandGraphics.DumpLandToLog	na	debug dump
+uLandGraphics.EraseLandRectRaw	na	no callers in 1.0.3
+uLandGraphics.GetPlaceCollisionTex	ported	src/render/visualView.ts:170 vgtNoPlaceWarn
+uLandGraphics.PRangeArray	na	pointer alias
+uLandGraphics.TLandCircleProcedure	ported	replaced by fillType argument
+uLandGraphics.TRangeArray	ported	src/engine/ai/ammoTests.ts:394 range
+uLandGraphics.TWrapNeeded	ported	src/engine/land/graphics.ts:673 tunnelWrap
+uLandGraphics.TryPlaceOnLandSimple	ported	src/engine/land/placement.ts:89 TryPlaceOnLand
+uLandGraphics.wnLeft	ported	src/engine/land/graphics.ts:673 tunnelWrap
+uLandGraphics.wnNone	ported	src/engine/land/graphics.ts:673 tunnelWrap
+uLandGraphics.wnRight	ported	src/engine/land/graphics.ts:673 tunnelWrap
+uLandObjects.AddThemeObjects	ported	src/engine/land/objects.ts:504 ThemeObjects
+uLandObjects.CheckRect	na	no callers in 1.0.3
+uLandObjects.FreeLandObjects	na	memory free
+uLandObjects.FreeRects	na	memory free
+uLandObjects.PLongWord	na	pointer alias
+uLandObjects.ReadOverlay	ported	src/engine/land/theme.ts:21 TThemeObjectOverlay
+uLandObjects.TRectsArray	ported	src/engine/land/graphics.ts:558 collectDirtyRects
+uLandObjects.TSprayObjects	ported	src/engine/land/objects.ts:510 SprayObjects
+uLandObjects.TThemeObjects	ported	src/engine/land/objects.ts:504 ThemeObjects
+uLandObjects.cThemeCFGFilename	ported	src/render/landLoader.ts:101 cfg
+uLandOutline.Pop	ported	src/engine/land/outline.ts:126 stack
+uLandPainted.Draw	missing	hand-drawn maps cannot be loaded/drawn
+uLandPainted.PPointEntry	na	pointer alias to missing PointEntry
+uLandPainted.PPointRec	na	pointer alias to missing PointRec
+uLandPainted.PointEntry	missing	drawn map point list: drawn maps (mgDrawn) not ported, see src/engine/land/genMap.ts:154
+uLandPainted.PointRec	missing	hand-drawn map point data: drawn maps (mgDrawn) not ported, see src/engine/land/genMap.ts:154
+uLandPainted.chDraw	missing	hand-drawn maps cannot be loaded/drawn
+uLandPainted.freeModule	na	module init/free plumbing
+uLandPainted.initModule	na	module init/free plumbing
+uLandTemplates.PPointArray	na	pointer alias
+uLandTemplates.TPointArray	ported	templates.ts point arrays
+uLandTemplates.Template0FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template0Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template10FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template10Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template11FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template11Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template12FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template12Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template13FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template13Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template14FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template14Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template15FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template15Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template16FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template16Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template17FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template17Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template18FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template18Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template19FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template19Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template1FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template1Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template20FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template20Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template21FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template21Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template22FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template22Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template23FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template23Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template24FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template24Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template25FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template25Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template26FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template26Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template27FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template27Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template28FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template28Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template29FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template29Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template2FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template2Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template30FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template30Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template31FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template31Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template32FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template32Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template33FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template33Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template34FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template34Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template35FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template35Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template36FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template36Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template37FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template37Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template38FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template38Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template39FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template39Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template3FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template3Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template40FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template40Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template41FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template41Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template42FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template42Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template43FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template43Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template44FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template44Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template45FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template45Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template46FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template46Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template4FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template4Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template5FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template5Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template6FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template6Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template7FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template7Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template8FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template8Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template9FPoints	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTemplates.Template9Points	ported	src/engine/land/templates.ts:32 EdgeTemplates
+uLandTexture.BLURRYLANDOVERLAP	na	GL texture overlap blur for land drawing; no GL pipeline in web
+uLandTexture.DrawLand	ported	src/render/landView.ts:39 LandView
+uLandTexture.Pixels2	na	GL texture plumbing
+uLandTexture.RealLandTexUpdate	ported	src/render/landView.ts:97 flush
+uLandTexture.ResetLand	na	GL texture plumbing
+uLandTexture.SetLandTexture	na	GL texture plumbing
+uLandTexture.TEXSIZE	na	OpenGL land texture tile size (uLandTexture.pas GL uploads); web land uses dirty-rect tile upload
+uLandTexture.TLandRecord	ported	tile dirty-update in src/render/landView.ts
+uLandTexture.UpdateLandTexture	ported	src/render/landView.ts:77 markDirty
+uLandTexture.freeModule	na	module init/free plumbing
+uLandTexture.initModule	na	module init/free plumbing
+uLocale.Format	ported	src/engine/eventStrings.ts:61 replace
+uLocale.FormatA	ported	src/engine/eventStrings.ts:61 replace
+uLocale.LoadLocale	ported	src/data/locale.ts:6 parseLocale
+uLocale.LoadLocaleWrapper	na	C library wrapper
+uLocale.MAX_EVENT_STRINGS	na	Pascal fixed-size array cap; web event string arrays are unbounded (src/engine/eventStrings.ts:53 setEventStrings)
+uMisc.GetTeamStatString	ported	src/engine/stats.ts:411 rankOf
+uMisc.MakeScreenshot	missing	no screenshot function
+uMisc.PScreenshot	na	pointer alias
+uMisc.ReduceImage	na	SDL surface helpers
+uMisc.SDL_PIXELFORMAT_ABGR8888	na	SDL pixel format constant; web uses canvas/Phaser textures
+uMisc.SDL_RectMake	na	SDL surface helpers
+uMisc.SaveScreenshot	missing	no screenshot function
+uMisc.TScreenshot	na	screenshot pixel capture via GL readback and file write; browser screenshots are outside the game
+uMisc.doSurfaceConversion	na	SDL surface helpers
+uMisc.freeModule	na	module init/free plumbing
+uMisc.initModule	na	module init/free plumbing
+uRenderUtils.DrawLine2Surf	na	SDL surface drawing; Phaser/canvas replaces
+uRenderUtils.DrawRoundRect	na	SDL surface drawing; Phaser/canvas replaces
+uRenderUtils.DrawSprite2Surf	na	SDL surface drawing; Phaser/canvas replaces
+uRenderUtils.DrawSpriteFrame2Surf	na	SDL surface drawing; Phaser/canvas replaces
+uRenderUtils.GetNextSpeechLine	ported	src/render/speechBubble.ts:38 wrap
+uRenderUtils.IsTooDarkToRead	ported	src/render/fingerView.ts:22 tooDark
+uRenderUtils.RenderStringTex	na	SDL surface drawing; Phaser/canvas replaces
+uRenderUtils.RenderStringTexLim	na	SDL surface drawing; Phaser/canvas replaces
+uRenderUtils.WriteInRoundRect	na	SDL surface drawing; Phaser/canvas replaces
+uRenderUtils.copyRotatedSurface	na	SDL surface drawing; Phaser/canvas replaces
+uRenderUtils.flipSurface	na	SDL surface drawing; Phaser/canvas replaces
+uSound.AddVoice	ported	src/engine/stats.ts:187 AddVoice
+uSound.AskForVoicepack	ported	src/render/sound.ts:16 voicepack
+uSound.ChangeMusic	na	no callers in 1.0.3
+uSound.ChangeVolume	ported	src/render/sound.ts:89 applyVolume
+uSound.DampenAudio	ported	src/main.ts:7 Game
+uSound.GetFallbackV	ported	src/render/sound.ts:161 fb
+uSound.GetVolumePercent	ported	src/ui/pauseMenu.ts:29 volume
+uSound.InitSound	na	SDL mixer init/free
+uSound.LoopSoundV	ported	src/engine/events.ts:76 LoopSound
+uSound.MuteAudio	ported	src/render/sound.ts:89 applyVolume
+uSound.PlayNextVoice	missing	voice lines not queued, can overlap
+uSound.PlaySoundV	ported	src/engine/events.ts:53 PlaySound
+uSound.ReleaseSound	na	SDL mixer init/free
+uSound.ResetSound	na	SDL mixer init/free
+uSound.SetAudioDampen	na	command line audio option
+uSound.SetMusic	ported	src/render/sound.ts:238 playMusic
+uSound.SetMusicName	ported	src/render/scenes/Game.ts:141 playMusic
+uSound.SetSound	ported	src/render/sound.ts:89 applyVolume
+uSound.StopMusic	ported	src/render/sound.ts:250 musicTrack
+uSound.UndampenAudio	ported	src/main.ts:7 Game
+uSound.chVoicepack	ported	src/engine/commands.ts:346 voicepack
+uSound.chanTPU	na	SDL_mixer channel pool (Mix_AllocateChannels); Web Audio has no channel cap
+uSound.channels	na	SDL_mixer stereo open parameter; Web Audio handles output
+uSound.freeModule	na	module init/free plumbing
+uSound.initModule	na	module init/free plumbing
+uSound.preInitModule	na	module init/free plumbing
+uStats.HedgehogSacrificed	ported	src/engine/gears/handlers/special.ts:103 Sacrificed
+uStats.declareAchievement	missing	Lua-only achievements / race ghost recording
+uStats.dumpPoint	missing	Lua-only achievements / race ghost recording
+uStats.freeModule	na	module init/free plumbing
+uStats.hedgehogFlight	na	stdout stat line for frontend
+uStats.startGhostPoints	missing	Lua-only achievements / race ghost recording
+uStore.AddProgress	ported	src/ui/menu.ts:15 show
+uStore.FinishProgress	ported	src/ui/menu.ts:15 show
+uStore.InitOffscreenOpenGL	na	native surface/GL/memory plumbing
+uStore.InitZoom	ported	src/render/scenes/Game.ts:220 zoomBy
+uStore.LoadDataImage	ported	src/render/landLoader.ts:111 loadPng
+uStore.LoadDataImageAltFile	ported	src/render/landLoader.ts:111 loadPng
+uStore.LoadDataImageAltPath	ported	src/render/landLoader.ts:111 loadPng
+uStore.LoadDefaultClanColors	ported	src/data/gameConfig.ts:32 teamColors
+uStore.LoadFonts	na	browser fonts, no TTF loading
+uStore.LoadGraves	missing	team-chosen grave not shown in game (always Statue.png)
+uStore.LoadHedgehogHat	ported	src/render/hogView.ts:43 hatTexture
+uStore.LoadHedgehogHat2	ported	src/render/hogView.ts:43 hatTexture
+uStore.LoadImage	ported	src/render/landLoader.ts:111 loadPng
+uStore.MakeCrossHairs	ported	src/render/gearView.ts:526 drawCrosshair
+uStore.RenderHelpWindow	missing	no mission/objective window (game-mode goals panel at start)
+uStore.RenderWeaponTooltip	ported	src/render/ammoMenu.ts:86 tooltipText
+uStore.SetSkyColor	ported	src/render/backdrop.ts:235 setBackgroundColor
+uStore.SetupOpenGL	na	native surface/GL/memory plumbing
+uStore.SetupOpenGLAttributes	na	native surface/GL/memory plumbing
+uStore.ShowWeaponTooltip	ported	src/render/ammoMenu.ts:158 tooltipText
+uStore.StoreLoad	ported	src/render/spriteStore.ts:1 LoadSprite
+uStore.StoreRelease	na	native surface/GL/memory plumbing
+uStore.SwapBuffers	na	native surface/GL/memory plumbing
+uStore.WarpMouse	na	native surface/GL/memory plumbing
+uStore.WriteInRect	na	native surface/GL/memory plumbing
+uStore.WriteNames	ported	src/render/gearView.ts:297 teamColor
+uStore.cCHFileName	na	asset folder name; web asset table replaces it (src/render/sprites.ts:359 Cross)
+uStore.cHHFileName	na	asset folder name; web asset table replaces it (src/render/sprites.ts:151 path Hedgehog)
+uStore.chFullScr	ported	src/ui/settings.ts:38 toggleFullscreen
+uStore.freeModule	na	native surface/GL/memory plumbing
+uStore.freeTmpHatSurf	na	native surface/GL/memory plumbing
+uStore.initModule	na	native surface/GL/memory plumbing
+uStore.makeHealthBarTexture	ported	src/render/scenes/Hud.ts:230 teamColor
+uTeams.RestoreTeamsFromSave	missing	no save/load or resume of a game
+uTeams.SetMissionTeam	missing	Lua missions/training: mission team setup not supported
+uTeams.chAddMissionHH	missing	Lua missions/training: mission team setup not supported
+uTeams.chBind	missing	no custom/per-team key bindings (defaultBinds only)
+uTeams.chFlag	ported	src/engine/commands.ts:345 flag
+uTeams.chFort	ported	src/engine/commands.ts:344 fort
+uTeams.chGrave	ported	src/engine/commands.ts:343 grave
+uTeams.chOwner	na	net play (team leaves/rejoins/owner)
+uTeams.chSetHHCoords	missing	no preset hog positions (hhcoords, used by missions/saves)
+uTeams.chSetMissionTeam	missing	Lua missions/training: mission team setup not supported
+uTeams.chTeamBack	na	net play (team leaves/rejoins/owner)
+uTeams.chTeamGone	na	net play (team leaves/rejoins/owner)
+uTeams.freeModule	na	init/free plumbing
+uTeams.loadTeamBinds	missing	no custom/per-team key bindings (defaultBinds only)
+uTeams.makeTeamNameUnique	ported	src/ui/teamEditor.ts:153 uniqueName
+uTouch.NewTurnBeginning	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.ProcessTouch	ported	src/ui/touchControls.ts:29 mountTouchControls
+uTouch.addFinger	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.aim	ported	src/ui/touchControls.ts:17 up
+uTouch.baseRectSize	ported	touch buttons sized in CSS
+uTouch.calculateDelta	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.clickTime	na	only splits tap/long-press on jump widget; web has separate Jump and Back jump buttons
+uTouch.convertToCursorX	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.convertToCursorY	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.convertToFingerCoord	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.convertToWorldCoord	ported	src/render/scenes/Game.ts:201 worldX
+uTouch.deleteFinger	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.findFinger	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.fingerHasMoved	ported	src/render/scenes/Game.ts:186 dragged
+uTouch.freeModule	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.getSecondFinger	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.initModule	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.isOnCrosshair	ported	src/ui/touchControls.ts:17 up
+uTouch.isOnCurrentHog	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.isOnRect	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.isOnWidget	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTouch.nilFingerId	na	SDL touch finger id sentinel; web uses pointer events (src/ui/touchControls.ts:45)
+uTouch.onTouchClick	ported	src/ui/touchControls.ts:20 ammoMenu
+uTouch.onTouchDoubleClick	na	empty body in Pascal
+uTouch.onTouchDown	ported	src/render/scenes/Game.ts:191 pointerdown
+uTouch.onTouchLongClick	ported	src/ui/touchControls.ts:16 backjump
+uTouch.onTouchMotion	ported	src/render/scenes/Game.ts:176 pointermove
+uTouch.onTouchUp	ported	src/render/scenes/Game.ts:198 pointerup
+uTouch.printFinger	na	SDL finger bookkeeping/hit-test math, handled by Phaser pointers and DOM buttons
+uTypes.CJKfnt16	missing	CJK font variant: no CJK fonts loaded, CJK text cannot render as in original
+uTypes.CJKfntBig	missing	CJK font variant: no CJK fonts loaded
+uTypes.CJKfntSmall	missing	CJK font variant: no CJK fonts loaded
+uTypes.HwColor4f	na	OpenGL colour record; web uses Phaser/CSS colours
+uTypes.PAmmo	na	pointer alias
+uTypes.PCakeData	na	pointer alias
+uTypes.PClan	na	pointer alias
+uTypes.PClanDeathLogEntry	na	pointer alias
+uTypes.PGear	na	pointer alias
+uTypes.PGearArrayS	ported	src/engine/gears/utils.ts:1350 GearsNear
+uTypes.PHHAmmo	na	pointer alias
+uTypes.PHedgehog	na	pointer alias
+uTypes.POnScreenWidget	na	pointer alias
+uTypes.PSpriteData	na	pointer alias
+uTypes.PTeam	na	pointer alias
+uTypes.PTexture	na	pointer alias
+uTypes.PTouch_Data	na	pointer alias
+uTypes.PVisualGear	na	pointer alias
+uTypes.PVoicepack	na	pointer alias
+uTypes.PWidgetMovement	na	pointer alias
+uTypes.TBinds	ported	src/engine/gears/gear.ts:130 Binds
+uTypes.TClanDeathLogEntry	ported	src/engine/stats.ts:37 ClanDeathLog
+uTypes.TClansArray	ported	src/engine/ai/snapshot.ts:125 ClansArray
+uTypes.TCmdHelpStrId	missing	chat command help texts: no chat commands in web
+uTypes.TCollisionArray	ported	Land Uint16Array in src/engine/land/land.ts
+uTypes.TDirtyTag	ported	src/engine/land/graphics.ts:557 smoothDirtyTiles
+uTypes.THHFont	ported	src/render/ammoMenu.ts:110 fontFamily
+uTypes.THWFont	ported	src/render/ammoMenu.ts:110 fontFamily
+uTypes.TKeyboardState	na	SDL key state; browser events used
+uTypes.TLandArray	ported	src/engine/land/graphics.ts:160 Land
+uTypes.TMatrix4x4f	na	OpenGL matrix
+uTypes.TMobileRecord	na	native mobile frontend callbacks (rumble, loading)
+uTypes.TOnScreenWidget	na	native touch widget records; HTML touch controls instead
+uTypes.TPGearArray	na	array of pointers; TS keeps TGear references in plain arrays
+uTypes.TPathType	na	native file path categories; web loads assets by URL
+uTypes.TPreview	ported	src/engine/land/genMap.ts:160 GenPreview
+uTypes.TPreviewAlpha	ported	src/ui/mapPreview.ts:14 previewAlpha
+uTypes.TRenderMode	missing	stereo eye render modes not ported, see src/engine/land/theme.ts:3
+uTypes.TSpriteData	ported	src/render/sprites.ts:11 SpriteData
+uTypes.TStereoMode	missing	anaglyph and split stereo display modes not ported, see src/engine/land/theme.ts:3
+uTypes.TTeamStats	ported	src/engine/stats.ts:92 TeamKills
+uTypes.TTexture	na	OpenGL texture handle; Phaser texture manager replaces it
+uTypes.TTouch_Data	na	native touch finger records; browser pointer events replace them
+uTypes.TVGearStepProcedure	ported	visual gear step functions
+uTypes.TVertex2f	na	OpenGL vertex record
+uTypes.TVertex2i	na	OpenGL vertex record
+uTypes.TVoice	ported	src/engine/events.ts:15 fallback
+uTypes.TVoicepack	ported	voicepack per team, src/render/sound.ts
+uTypes.TWidgetMovement	na	native touch widget records; HTML touch controls instead
+uTypes.cdeclIntPtr	na	C callback type for native frontend hooks
+uTypes.cdeclPtr	na	C callback type for native frontend hooks
+uTypes.fnt16	ported	src/render/ammoMenu.ts:111 fontSize
+uTypes.fntBig	ported	src/render/ammoMenu.ts:111 fontSize
+uTypes.fntSmall	ported	src/render/ammoMenu.ts:111 fontSize
+uTypes.funcDoublePtr	na	C callback type for native frontend hooks
+uTypes.ptAmmoMenu	na	native file-path category; web fetches assets by URL
+uTypes.ptButtons	na	native file-path category; web fetches assets by URL
+uTypes.ptConfig	na	native file-path category; web fetches assets by URL
+uTypes.ptCurrTheme	na	native file-path category; web fetches assets by URL
+uTypes.ptData	na	native file-path category; web fetches assets by URL
+uTypes.ptDefaultVoice	na	native file-path category; web fetches assets by URL
+uTypes.ptDemos	na	native file-path category; web fetches assets by URL
+uTypes.ptFlags	na	native file-path category; web fetches assets by URL
+uTypes.ptFonts	na	native file-path category; web fetches assets by URL
+uTypes.ptForts	na	native file-path category; web fetches assets by URL
+uTypes.ptGraphics	na	native file-path category; web fetches assets by URL
+uTypes.ptGraves	na	native file-path category; web fetches assets by URL
+uTypes.ptHats	na	native file-path category; web fetches assets by URL
+uTypes.ptHedgehog	na	native file-path category; web fetches assets by URL
+uTypes.ptLocale	na	native file-path category; web fetches assets by URL
+uTypes.ptMapCurrent	na	native file-path category; web fetches assets by URL
+uTypes.ptMaps	na	native file-path category; web fetches assets by URL
+uTypes.ptMisc	na	native file-path category; web fetches assets by URL
+uTypes.ptMissionMaps	na	native file-path category; web fetches assets by URL
+uTypes.ptNone	na	native file-path category; web fetches assets by URL
+uTypes.ptShaders	na	native file-path category; web fetches assets by URL
+uTypes.ptSounds	na	native file-path category; web fetches assets by URL
+uTypes.ptSuddenDeath	na	native file-path category; web fetches assets by URL
+uTypes.ptTeams	na	native file-path category; web fetches assets by URL
+uTypes.ptThemes	na	native file-path category; web fetches assets by URL
+uTypes.ptVoices	na	native file-path category; web fetches assets by URL
+uTypes.rmDefault	missing	stereo eye render modes not ported, see src/engine/land/theme.ts:3
+uTypes.rmLeftEye	missing	stereo eye render modes not ported, see src/engine/land/theme.ts:3
+uTypes.rmRightEye	missing	stereo eye render modes not ported, see src/engine/land/theme.ts:3
+uTypes.sidCmdFullscreen	ported	src/ui/pauseMenu.ts:37 toggleFullscreen
+uTypes.sidCmdHeaderBasic	missing	chat command help text: no chat commands in web
+uTypes.sidCmdHeaderTaunts	missing	chat taunt help header: no chat in web
+uTypes.sidCmdHelp	missing	chat /help command: no chat in web
+uTypes.sidCmdHelpRoom	na	netgame room chat command, online play is v3
+uTypes.sidCmdHelpRoomFail	na	netgame room chat command, online play is v3
+uTypes.sidCmdHelpTaunts	missing	chat taunt help: no chat in web
+uTypes.sidCmdHistory	missing	chat history command: no chat in web
+uTypes.sidCmdHsa	missing	typed taunt shortcut: no chat in web
+uTypes.sidCmdHta	missing	typed taunt shortcut: no chat in web
+uTypes.sidCmdHurrah	ported	src/engine/types.ts:648 waveHurrah
+uTypes.sidCmdHya	missing	typed taunt shortcut: no chat in web
+uTypes.sidCmdIlovelotsoflemonade	ported	src/engine/types.ts:649 waveLemonade
+uTypes.sidCmdJuggle	ported	src/engine/types.ts:651 waveJuggle
+uTypes.sidCmdMe	missing	/me chat command: no chat in web
+uTypes.sidCmdPause	ported	src/ui/pauseMenu.ts:16 openPause
+uTypes.sidCmdPauseNet	na	network pause command, online play is v3
+uTypes.sidCmdQuit	ported	src/ui/pauseMenu.ts:41 onQuit
+uTypes.sidCmdRollup	ported	src/engine/types.ts:645 waveRollup
+uTypes.sidCmdShrug	ported	src/engine/types.ts:650 waveShrug
+uTypes.sidCmdSpeech	ported	src/engine/commands.ts:277 AddSpeechBubble
+uTypes.sidCmdSpeechNumberHint	missing	chat speech hint help: no chat in web
+uTypes.sidCmdTeam	missing	team chat command: no chat in web
+uTypes.sidCmdThink	ported	src/engine/commands.ts:277 AddSpeechBubble
+uTypes.sidCmdTogglechat	missing	chat command help text: no chat in web
+uTypes.sidCmdUnknown	missing	chat unknown-command message: no chat in web
+uTypes.sidCmdWave	ported	src/engine/types.ts:647 waveWave
+uTypes.sidCmdYell	ported	src/engine/commands.ts:277 AddSpeechBubble
+uTypes.sidLua	missing	Lua scripting and Lua missions not ported, see src/engine/teams.ts:431
+uTypes.smBlueRed	missing	anaglyph stereo mode not ported
+uTypes.smCyanRed	missing	anaglyph stereo mode not ported
+uTypes.smGreenRed	missing	anaglyph stereo mode not ported
+uTypes.smHorizontal	missing	split-screen stereo mode not ported
+uTypes.smNone	missing	stereo display modes not ported, see src/engine/land/theme.ts:3
+uTypes.smRedBlue	missing	anaglyph stereo mode not ported
+uTypes.smRedCyan	missing	anaglyph stereo mode not ported
+uTypes.smRedGreen	missing	anaglyph stereo mode not ported
+uTypes.smVertical	missing	split-screen stereo mode not ported
+uUtils.AddFileLog	na	file/console logging
+uUtils.AddFileLogRaw	na	file/console logging
+uUtils.CheckCJKFont	na	browser font fallback covers CJK
+uUtils.DecodeBase64	na	native file/path/string/byte plumbing
+uUtils.DxDy2Angle32	ported	src/engine/gears/utils.ts:1259 DxDy2Angle
+uUtils.EnumToStr	na	JS builtin / TS language feature
+uUtils.EscapeCharA	na	native file/path/string/byte plumbing
+uUtils.ExtractFileDir	na	native file/path/string/byte plumbing
+uUtils.ExtractFileName	na	native file/path/string/byte plumbing
+uUtils.FloatToStr	na	JS builtin / TS language feature
+uUtils.GetLastSlashPos	na	native file/path/string/byte plumbing
+uUtils.GetLaunchX	ported	src/engine/gears/attack.ts:82 lx
+uUtils.GetLaunchY	ported	src/engine/gears/attack.ts:82 GetLaunchX
+uUtils.IntToStr	na	JS builtin / TS language feature
+uUtils.Max	na	JS builtin / TS language feature
+uUtils.MaxAngleDivPI	ported	src/engine/ai/ammoTests.ts:79 cMaxAngle
+uUtils.Min	na	JS builtin / TS language feature
+uUtils.MinD	na	JS builtin / TS language feature
+uUtils.SetLengthA	na	JS builtin / TS language feature
+uUtils.SplitByChar	ported	src/data/cfg.ts:7 split
+uUtils.SplitByCharA	ported	src/data/cfg.ts:7 split
+uUtils.SplitBySpace	ported	src/data/cfg.ts:7 split
+uUtils.Str2PChar	na	native file/path/string/byte plumbing
+uUtils.StrLength	na	JS builtin / TS language feature
+uUtils.StrToInt	na	JS builtin / TS language feature
+uUtils.Trim	ported	src/data/cfg.ts:8 trim
+uUtils.UnEscapeCharA	na	native file/path/string/byte plumbing
+uUtils.Write	na	file/console logging
+uUtils.WriteLn	na	file/console logging
+uUtils._16divPI	na	only in DxDy2Angle32, which has no callers
+uUtils.endian	na	native file/path/string/byte plumbing
+uUtils.freeModule	na	native file/path/string/byte plumbing
+uUtils.initModule	na	native file/path/string/byte plumbing
+uUtils.isPhone	ported	src/ui/touchControls.ts:7 isTouchDevice
+uUtils.isPowerOf2	na	native file/path/string/byte plumbing
+uUtils.read1stLn	na	native file/path/string/byte plumbing
+uUtils.readValueFromINI	na	native file/path/string/byte plumbing
+uUtils.sanitizeCharForLog	na	file/console logging
+uUtils.sanitizeForLog	na	file/console logging
+uUtils.updateCursorMovementDelta	na	SDL relative-mouse delta, browser gives pointer position
+uUtils.updateVolumeDelta	ported	src/render/sound.ts:89 applyVolume
+uVariables.FontzInit	na	SDL_ttf font table; web uses CSS/Phaser fonts
+uVariables.SpritesDataInit	ported	src/render/sprites.ts:19 SpritesData
+uVariables.TAmmoCounts	ported	src/engine/ammos.ts:45 InitialAmmoCounts
+uVariables.cPathzInit	na	asset path strings for SDL file loader; web asset table (src/render/sprites.ts:9 SpritePath)
+uVariables.freeModule	na	init/free plumbing
+uVariables.initScreenSpaceVars	ported	src/engine/visual/particles.ts:29 cScreenSpace
+uVariables.preInitModule	na	init/free plumbing
+uVisualGears.AddClouds	ported	src/engine/visual/particles.ts:413 addBackgroundVisuals
+uVisualGears.AddDamageTag	missing	no small damage numbers (alternative damage display option)
+uVisualGears.GetSprite	ported	src/render/visualView.ts:147 sdOr
+uVisualGears.GetSpriteByWind	missing	no wind-direction sprite variants for clouds/flakes (CloudL/FlakeL)
+uVisualGears.GetSpriteData	ported	src/render/visualView.ts:152 sdOr
+uVisualGears.KickFlakes	missing	explosions do not blow snow/leaf flakes away
+uVisualGears.freeModule	na	init/free plumbing
+uVisualGears.initModule	na	init/free plumbing
+uVisualGearsHandlers.cSorterWorkTime	ported	health sorter with exponential ease, scenes/Hud.ts
+uVisualGearsHandlers.doStepAmmo	missing	no floating ammo icon when collecting a crate
+uVisualGearsHandlers.doStepBeeTrace	missing	bee leaves no trail (vgtBeeTrace has no handler)
+uVisualGearsHandlers.doStepBulletHit	ported	src/engine/visual/visualGears.ts:190 vgtBulletHit
+uVisualGearsHandlers.doStepChunk	missing	no flying land chunks/debris on explosions
+uVisualGearsHandlers.doStepCircle	na	vgtCircle only used by Lua scripts
+uVisualGearsHandlers.doStepEgg	ported	src/engine/visual/visualGears.ts:199 doStepFeather
+uVisualGearsHandlers.doStepSmallDamage	missing	no small damage numbers (alternative damage display option)
+uVisualGearsHandlers.doStepSmoothWindBar	ported	src/render/scenes/Hud.ts:253 windBar
+uVisualGearsHandlers.doStepSmoothWindBarWork	ported	src/render/scenes/Hud.ts:253 windBar
+uVisualGearsHandlers.doStepTeamHealthSorter	ported	src/render/scenes/Hud.ts:46 sortFactor
+uVisualGearsHandlers.doStepTeamHealthSorterWork	ported	src/render/scenes/Hud.ts:46 sortFactor
+uVisualGearsHandlers.initModule	na	init/free plumbing
+uVisualGearsHandlers.isSorterActive	na	guard for the sorter animation, bars are eased instead
+uVisualGearsHandlers.maxWindBarWidth	ported	src/render/scenes/Hud.ts:246 73
+uVisualGearsList.VisualGearByUID	na	web holds object references, no UID lookup needed
+uWorld.AMAnimDuration	ported	src/render/ammoMenu.ts:49 AM_ANIM_MS
+uWorld.AMHidden	ported	shown flag plus anim progress, ammoMenu.ts
+uWorld.AMHiding	ported	src/render/ammoMenu.ts:190 AMHiding
+uWorld.AMShowing	ported	shown flag plus anim progress, ammoMenu.ts
+uWorld.AMShowingUp	ported	src/render/ammoMenu.ts:190 AMShowingUp
+uWorld.AMSlotPadding	ported	0 for 32 px cells; icons placed at cell origin
+uWorld.AMTypeMaskAlpha	ported	slide plus alpha, ammoMenu.ts update
+uWorld.AMTypeMaskX	ported	slide plus alpha, ammoMenu.ts update
+uWorld.AMTypeMaskY	na	vertical slide variant never selected (AMAnimType = X or Alpha)
+uWorld.AddGoal	missing	no game-mode goal list (King, low gravity etc.) shown at start
+uWorld.BORDERSIZE	ported	BORDER in ammoMenu.ts
+uWorld.DrawRepeated	ported	src/render/backdrop.ts:186 Parallax
+uWorld.DrawWorld	ported	src/render/scenes/Game.ts:316 update
+uWorld.GetAmmoMenuTexture	ported	src/render/ammoMenu.ts:212 fillRect
+uWorld.HideMission	missing	no mission/goals panel and no hold-to-show-mission key
+uWorld.InitCameraBorders	na	screen border math, Phaser camera
+uWorld.InitTouchInterface	ported	src/ui/touchControls.ts:29 mountTouchControls
+uWorld.InitWorld	ported	src/render/scenes/Game.ts:170 centerOn
+uWorld.MoveCamera	ported	src/render/scenes/Game.ts:339 centerOn
+uWorld.RenderAttackBar	ported	src/render/gearView.ts:566 drawPowerBar
+uWorld.RenderWorldEdge	ported	src/render/backdrop.ts:201 worldEdge
+uWorld.ResetWorldTex	na	GL texture reset
+uWorld.SetAmmoTexts	ported	src/render/ammoMenu.ts:86 tooltipText
+uWorld.SetUtilityWidgetState	ported	src/render/scenes/Game.ts:330 timerable
+uWorld.ShiftWorld	missing	wrap world edge: land/gears not drawn replicated beyond the edges
+uWorld.ShowAmmoMenu	ported	src/render/ammoMenu.ts:168 bShowAmmoMenu
+uWorld.ShowMission	missing	no mission/goals panel and no hold-to-show-mission key
+uWorld.UnshiftWorld	missing	wrap world edge: land/gears not drawn replicated beyond the edges
+uWorld.amNumOffsetX	na	only clamps virtual cursor inside ammo menu; web uses pointer and keyboard highlight
+uWorld.amNumOffsetY	na	only clamps virtual cursor inside ammo menu; web uses pointer and keyboard highlight
+uWorld.animateWidget	na	touch widget fade animation, plain DOM buttons
+uWorld.cCursorEdgesDist	missing	screen-edge cursor scroll distance 100 (uWorld.pas:135, 1968); no edge scroll in src/render/scenes/Game.ts or src/input
+uWorld.cSendCursorPosTime	na	throttle for cursor position IPC send to Qt frontend (uWorld.pas:134); web has no IPC
+uWorld.cStereo_Horizon	missing	3D anaglyph stereo mode not ported (src/engine/land/theme.ts:3); player misses stereo depth layering
+uWorld.cStereo_Land	missing	3D anaglyph stereo mode not ported (src/engine/land/theme.ts:3); player misses stereo depth layering
+uWorld.cStereo_MidDistance	missing	3D anaglyph stereo mode not ported (src/engine/land/theme.ts:3); player misses stereo depth layering
+uWorld.cStereo_Outside	missing	3D anaglyph stereo mode not ported (src/engine/land/theme.ts:3); player misses stereo depth layering
+uWorld.cStereo_Sky	missing	3D anaglyph stereo mode not ported (src/engine/land/theme.ts:3); player misses stereo depth layering
+uWorld.cStereo_Water_distant	missing	3D anaglyph stereo mode not ported (src/engine/land/theme.ts:3); player misses stereo depth layering
+uWorld.cStereo_Water_near	missing	3D anaglyph stereo mode not ported (src/engine/land/theme.ts:3); player misses stereo depth layering
+uWorld.freeModule	na	init/free plumbing
+uWorld.initModule	na	init/free plumbing
+uWorld.onFocusStateChanged	ported	src/input/actions.ts:102 releaseAll
+uWorld.updateCursorVisibility	ported	src/render/gearView.ts:546 drawTargetCursor
+uWorld.updateTouchWidgets	ported	src/render/scenes/Game.ts:328 timerable
