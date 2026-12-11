@@ -1,14 +1,13 @@
 // Web additions on the HUD: current weapon chip, arrows to hedgehogs outside the view and a big
 // countdown for the last seconds of a turn. Reads engine state only.
 import type { GameObjects, Scene } from "phaser"
-import { GetCurAmmoEntry } from "../engine/ammos.ts"
+import { ammoName, GetCurAmmoEntry } from "../engine/ammos.ts"
 import { AMMO_INFINITE, ammoprop_Timerable } from "../engine/consts.ts"
 import { hwRound } from "../engine/fixed.ts"
 import type { TGear } from "../engine/gears/gear.ts"
 import { TAmmoType, TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { state } from "../ui/state.ts"
-import { ammoLabel } from "./ammoMenu.ts"
 import { hudSize } from "./hudSize.ts"
 import { frameIndex, spriteKey } from "./spriteStore.ts"
 import { teamColor } from "./teamColor.ts"
@@ -79,7 +78,7 @@ export class HudExtras {
     const entry = GetCurAmmoEntry(hog)
     const timer = (entry.Propz & ammoprop_Timerable) === 0 ? null : entry.Timer
     this.icon.setFrame(frameIndex(this.scene, TSprite.sprAMAmmos, ammo - 1))
-    this.chip.setText(chipText(ammoLabel(ammo), entry.Count, timer))
+    this.chip.setText(chipText(ammoName(ammo), entry.Count, timer))
   }
 
   private drawCountdown(human: boolean): void {

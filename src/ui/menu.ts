@@ -72,7 +72,10 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
         ),
         ...(document.fullscreenEnabled ? [button(i18n("Fullscreen"), toggleFullscreen)] : []),
         ...(canClose() ? [button(i18n("Exit"), () => globalThis.close())] : []),
-        select(i18n("Language"), LANGUAGES, lang, setLang),
+        // storage blocked: re-render so the select shows the active language again
+        select(i18n("Language"), LANGUAGES, lang, (v) => {
+          if (!setLang(v)) menu()
+        }),
         tip,
         el("small", {}, i18n("Unofficial web port · GPLv2")),
       ),
