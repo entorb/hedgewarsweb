@@ -80,8 +80,8 @@ let musicPaused = false // requested pause state, kept for a track that loads la
 const mute = { on: false } // uSound isAudioMuted, per session (mute key)
 // uSound.pas DampenAudio: volume drops by 7/9 while the window has no focus
 const focus = { lost: false }
-const masterVolume = (): number =>
-  mute.on ? 0 : (state.settings.volume / 100) * (focus.lost && state.settings.dampen ? 2 / 9 : 1)
+const dampening = (): number => (focus.lost && state.settings.dampen ? 2 / 9 : 1)
+const masterVolume = (): number => (mute.on ? 0 : (state.settings.volume / 100) * dampening())
 
 let soundMgr: Phaser.Sound.BaseSoundManager | undefined
 
