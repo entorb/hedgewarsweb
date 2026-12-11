@@ -36,13 +36,9 @@ await page.evaluate(() => {
   r.value = "1.5"
   r.dispatchEvent(new Event("input", { bubbles: true }))
 })
-await tap("button:text-is('Back')")
-await tap("text=Local game")
-await page.waitForTimeout(500)
-await page
-  .locator("button", { hasText: /^Start/u })
-  .first()
-  .click()
+await tap("button[aria-label='Back']")
+await tap("button:text-is('New game')")
+await tap("button:has-text('Random game')")
 await page.waitForFunction(() => globalThis.__game?.scene.isActive("Game"), undefined, {
   timeout: 60_000,
 })

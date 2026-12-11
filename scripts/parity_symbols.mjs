@@ -41,10 +41,22 @@ const walk = (dir) =>
 const byId = ([a], [b]) => Number(a > b) - Number(a < b)
 
 // blank comments (keep newlines so line numbers survive); strings are matched first and kept
+const TOKEN = /'[^'\n]*'|\{[^}]*\}|\(\*|\/\/[^\n]*/gu
 function stripPascal(src) {
-  return src.replace(/'[^'\n]*'|\{[^}]*\}|\(\*[^*]*\*+(?:[^*)][^*]*\*+)*\)|\/\/[^\n]*/gu, (m) =>
-    m.startsWith("'") ? m : m.replace(/[^\n]/gu, " "),
-  )
+  let out = ""
+  let last = 0
+  TOKEN.lastIndex = 0
+  for (let m = TOKEN.exec(src); m; m = TOKEN.exec(src)) {
+    // (* ... *) ends via indexOf: a regex for it backtracks
+    if (m[0] === "(*") {
+      const close = src.indexOf("*)", TOKEN.lastIndex)
+      TOKEN.lastIndex = close < 0 ? src.length : close + 2
+    }
+    const tok = src.slice(m.index, TOKEN.lastIndex)
+    out += src.slice(last, m.index) + (tok.startsWith("'") ? tok : tok.replace(/[^\n]/gu, " "))
+    last = TOKEN.lastIndex
+  }
+  return out + src.slice(last)
 }
 
 const SECTION = new Set([

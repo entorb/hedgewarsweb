@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Browser smoke check: open the app, click through UI texts / canvas points, screenshot, fail on page errors.
 // Needs a running server (`setsid pnpm dev >tmp/dev.log 2>&1 &`).
-// Usage: node scripts/smoke_game.mjs [--url http://localhost:5173/] [--click "Local game"]... [--at 640,450]...
+// Usage: node scripts/smoke_game.mjs [--url http://localhost:5173/] [--click "New game"]... [--at 640,450]...
 //        [--wait 1500] [--size 1280x720] [--out tmp/smoke.png]
 // Steps run in argument order; each step is followed by --wait ms (load too, unless the first step is --click).
 import process from "node:process"
