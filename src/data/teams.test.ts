@@ -35,7 +35,7 @@ describe("namegen", () => {
     await gen.randomHogNameAt(team, 1)
     expect(team.hogs[1]?.name).toBe("King")
     gen.randomTeamHats(team)
-    expect(team.hogs.every((h) => h.hat === team.hogs[0]?.hat)).toBe(true)
+    expect(team.hogs.slice(0, 2).map((h) => h.hat)).toEqual(["NoHat", "crown"])
     await gen.randomTeamName(team)
     expect(team.name).toBe("Royals")
   })

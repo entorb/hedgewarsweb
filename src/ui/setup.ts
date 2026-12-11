@@ -1,29 +1,24 @@
-// Local game setup (QTfrontend/ui/page/pagemultiplayer.cpp + gamecfgwidget + teamselect):
-// map with live preview, scheme, weapon set, playing teams with color and hog count.
+// New game, custom steps (QTfrontend/ui/page/pagemultiplayer.cpp + gamecfgwidget): map with live
+// preview and theme, then scheme and weapon set. Step 1 (teams) is teamsStep.ts.
 
 import data from "virtual:hw-data"
 import type { GameSetup, MapSettings, PlayingTeam } from "../data/gameConfig.ts"
 import { i18n } from "../data/i18n.ts"
-import { teamColors } from "../data/presets.ts"
-import { HEDGEHOGS_PER_TEAM } from "../data/teams.ts"
 import { landState } from "../engine/land/land.ts"
 import { TMapGen } from "../engine/types.ts"
-import { cssColor, viewColor } from "../render/teamColor.ts"
-import { button, el, input, select, show } from "./dom.ts"
+import { actionBar, backButton, button, el, iconButton, input, select, show } from "./dom.ts"
 import { drawPreview, genPreview, PREVIEW_H, PREVIEW_W } from "./mapPreview.ts"
+import { schemeInfo, weaponsInfo } from "./rulesInfo.ts"
 import { showSchemeEditor } from "./schemeEditor.ts"
-import { mapChooser, rulesSelects, themeChooser } from "./setupChoosers.ts"
+import { dice, imageChooser, mapChooser, weaponForScheme } from "./setupChoosers.ts"
 import { randomSeed, savePrefs, state } from "./state.ts"
-import { showTeamEditor } from "./teamEditor.ts"
 import { showWeaponEditor } from "./weaponEditor.ts"
 
-const MAX_TEAMS = 8 // cMaxTeams
 const templateFilters = ["All", "Small", "Medium", "Large", "Cavern", "Wacky"].map(
   (t, i) => [String(i), i18n(t)] as const,
 )
-const hex = (c: number): string => cssColor(viewColor(c))
 
-function playingTeams(): PlayingTeam[] {
+export function playingTeams(): PlayingTeam[] {
   const out: PlayingTeam[] = []
   for (const p of state.prefs.playing) {
     const team = state.teams.find((t) => t.name === p.name)
@@ -41,12 +36,16 @@ export function buildSetup(): GameSetup | undefined {
 }
 
 // Why the game cannot start yet, or "" when it can
-export function startProblem(teams: readonly PlayingTeam[]): string {
+// maxHogs 0 = no map chosen yet (random game: the generated map decides)
+export function startProblem(
+  teams: readonly PlayingTeam[],
+  maxHogs = landState.MaxHedgehogs,
+): string {
   if (teams.length < 2) return i18n("Add at least two teams.")
   if (new Set(teams.map((t) => t.color)).size < 2) return i18n("All teams share one color (clan).")
   const hogs = teams.reduce((n, t) => n + t.hogCount, 0)
-  if (landState.MaxHedgehogs > 0 && hogs > landState.MaxHedgehogs) {
-    return i18n("Too many hedgehogs for this map (%1/%2).", hogs, landState.MaxHedgehogs)
+  if (maxHogs > 0 && hogs > maxHogs) {
+    return i18n("Too many hedgehogs for this map (%1/%2).", hogs, maxHogs)
   }
   return ""
 }
@@ -71,12 +70,13 @@ const mazeStyles = [
 
 const mapKind = (map: MapSettings): string => (map.map ? `map:${map.map}` : `gen:${map.mapgen}`)
 
-function setMapKind(map: MapSettings, kind: string): void {
+// keepTheme: the map dice leaves the background to its own dice
+function setMapKind(map: MapSettings, kind: string, keepTheme = false): void {
   if (kind.startsWith("map:")) {
     const m = data.maps.find((x) => `map:${x.name}` === kind)
     map.map = m?.name
     map.mapgen = TMapGen.mgRandom
-    if (m && data.themes.includes(m.theme)) map.theme = m.theme
+    if (!keepTheme && m && data.themes.includes(m.theme)) map.theme = m.theme
   } else {
     map.map = undefined
     map.mapgen = Number(kind.slice(4)) as TMapGen
@@ -137,6 +137,26 @@ function mapOptions(map: MapSettings, refresh: () => void): HTMLElement[] {
   return [filter, features]
 }
 
+const themeIcon = (t: string): HTMLElement =>
+  el("img", { src: `data/Themes/${t}/icon.png`, alt: "", width: 32, height: 32, loading: "lazy" })
+
+// Qt themeprompt.cpp + random theme button, as an image chooser
+function backgroundChooser(map: MapSettings, rebuild: () => void): HTMLElement {
+  return imageChooser({
+    label: i18n("Background"),
+    options: data.themes,
+    value: map.theme,
+    set: (v) => {
+      map.theme = v
+    },
+    preview: themeIcon,
+    roll: () => {
+      map.theme = data.themes[Math.floor(Math.random() * data.themes.length)] ?? map.theme
+      rebuild()
+    },
+  })
+}
+
 function mapPanel(onChange: () => void): HTMLElement {
   const map = state.prefs.map
   const canvas = el("canvas", { width: PREVIEW_W, height: PREVIEW_H, class: "preview" })
@@ -149,12 +169,9 @@ function mapPanel(onChange: () => void): HTMLElement {
     onChange()
   }
   const rebuild = (): void => {
+    seedRow.hidden = Boolean(map.map) // a static map ignores the seed
     options.replaceChildren(...mapOptions(map, refresh))
-    theme.replaceChildren(
-      themeChooser(map.theme, (v) => {
-        map.theme = v
-      }),
-    )
+    theme.replaceChildren(backgroundChooser(map, rebuild))
   }
   const seed = input(i18n("Seed"), map.seed, (v) => {
     map.seed = v
@@ -166,17 +183,13 @@ function mapPanel(onChange: () => void): HTMLElement {
     if (field) field.value = map.seed
     refresh()
   }
-  const pickKind = (v: string): void => {
-    setMapKind(map, v)
+  const pickKind = (v: string, rolled: boolean): void => {
+    setMapKind(map, v, rolled)
     rebuild()
     refresh()
   }
-  const kind = select(i18n("Map"), mapKinds, mapKind(map), pickKind)
-  const chooser = mapChooser(map.map, (name) => {
-    const sel = kind.querySelector("select")
-    if (sel) sel.value = `map:${name}`
-    pickKind(`map:${name}`)
-  })
+  const seedRow = el("div", { class: "row" }, seed, dice(i18n("New map"), newSeed))
+  const kind = mapChooser(i18n("Map"), mapKinds, mapKind(map), pickKind)
   rebuild()
   // after the panel is attached, so a slow generation does not delay the screen
   requestAnimationFrame(refresh)
@@ -184,96 +197,137 @@ function mapPanel(onChange: () => void): HTMLElement {
     "fieldset",
     {},
     el("legend", {}, i18n("Map")),
-    canvas,
-    button(i18n("New map"), newSeed),
-    kind,
-    chooser,
-    options,
-    seed,
-    theme,
-  )
-}
-
-function rulesPanel(again: () => void): HTMLElement {
-  return el(
-    "fieldset",
-    {},
-    el("legend", {}, i18n("Rules")),
-    ...rulesSelects(again),
-    button(i18n("Edit schemes"), () => showSchemeEditor(again)),
-    select(
-      i18n("Weapons"),
-      state.weaponSets.map((w) => w.name),
-      state.prefs.weapons,
-      (v) => {
-        state.prefs.weapons = v
-      },
+    el(
+      "div",
+      { class: "columns" },
+      el("div", { class: "stack" }, kind, theme, options),
+      el("div", { class: "stack" }, canvas, seedRow),
     ),
-    button(i18n("Edit weapons"), () => showWeaponEditor(again)),
   )
 }
 
-function teamRow(p: SetupPrefsEntry, update: () => void, rebuild: () => void): HTMLElement {
-  const swatch = button(
-    "",
-    () => {
-      p.color = (p.color + 1) % teamColors.length
-      swatch.style.background = hex(teamColors[p.color] ?? 0)
-      update()
-    },
-    {
-      class: "swatch",
-      title: i18n("Team color (same color = same clan)"),
-      "aria-label": i18n("%1 color", p.name),
-    },
-  )
-  swatch.style.background = hex(teamColors[p.color] ?? 0)
-  const remove = (): void => {
-    state.prefs.playing.splice(state.prefs.playing.indexOf(p), 1)
-    rebuild()
+// the fieldset legend already names the select: keep its label for screen readers only
+const srLabel = (label: HTMLLabelElement): HTMLLabelElement => {
+  label.querySelector("span")?.classList.add("sr-only")
+  return label
+}
+
+function rulesPanel(again: () => void): HTMLElement[] {
+  const schemeText = el("p", { class: "info" })
+  const weaponsText = el("p", { class: "info" })
+  const showScheme = (name: string): void => {
+    schemeText.textContent = schemeInfo(state.schemes.find((s) => s.name === name))
   }
-  return el(
-    "div",
-    { class: "row team" },
-    swatch,
-    el("span", { class: "grow" }, p.name),
-    input(
-      i18n("Hogs"),
-      String(p.hogCount),
-      (v) => {
-        p.hogCount = Math.min(HEDGEHOGS_PER_TEAM, Math.max(1, Number(v) || 1))
-        update()
-      },
-      { type: "number", min: 1, max: HEDGEHOGS_PER_TEAM, class: "hogcount" },
+  const showWeapons = (name: string): void => {
+    weaponsText.textContent = weaponsInfo(
+      name,
+      state.schemes.map((s) => s.name),
+    )
+  }
+  showScheme(state.prefs.scheme)
+  showWeapons(state.prefs.weapons)
+  const weaponsSelect = select(
+    i18n("Weapons"),
+    state.weaponSets.map((w) => w.name),
+    state.prefs.weapons,
+    (v) => {
+      state.prefs.weapons = v
+      showWeapons(v)
+    },
+  )
+  const schemeSelect = select(
+    i18n("Scheme"),
+    state.schemes.map((s) => s.name),
+    state.prefs.scheme,
+    (v) => {
+      state.prefs.scheme = v
+      showScheme(v)
+      const w = weaponForScheme(v)
+      const field = weaponsSelect.querySelector("select")
+      if (!(w && field)) return
+      state.prefs.weapons = w
+      field.value = w
+      showWeapons(w)
+    },
+  )
+  return [
+    el(
+      "fieldset",
+      {},
+      el("legend", {}, i18n("Rules")),
+      srLabel(schemeSelect),
+      schemeText,
+      iconButton("\u270E", i18n("Edit schemes"), () => showSchemeEditor(again)),
     ),
-    button("✕", remove, { title: i18n("Remove team"), "aria-label": i18n("Remove %1", p.name) }),
+    el(
+      "fieldset",
+      {},
+      el("legend", {}, i18n("Weapons")),
+      srLabel(weaponsSelect),
+      weaponsText,
+      iconButton("\u270E", i18n("Edit weapons"), () => showWeaponEditor(again)),
+    ),
+  ]
+}
+
+const stepNames = [i18n("Teams"), i18n("Map"), i18n("Rules")]
+
+interface WizardScreen {
+  step: number
+  body: readonly HTMLElement[]
+  status?: HTMLElement
+  actions: readonly HTMLElement[]
+}
+
+// New game screens: title, step indicator, content, action bar pinned to the bottom
+export function showWizard({ step, body, status, actions }: WizardScreen): void {
+  show(
+    el(
+      "section",
+      { class: "menu wide wizard", "aria-label": i18n("New game") },
+      el("h1", {}, i18n("New game")),
+      el(
+        "ol",
+        { class: "steps" },
+        ...stepNames.map((n, i) => el("li", i === step ? { "aria-current": "step" } : {}, n)),
+      ),
+      ...body,
+      status,
+      actionBar(...actions),
+    ),
   )
 }
 
-type SetupPrefsEntry = (typeof state.prefs.playing)[number]
-
-function addTeamSelect(redraw: () => void): HTMLElement | null {
-  const playing = new Set(state.prefs.playing.map((p) => p.name))
-  const free = state.teams.filter((t) => !playing.has(t.name)).map((t) => t.name)
-  if (free.length === 0 || playing.size >= MAX_TEAMS) return null
-  return select(i18n("Add team"), ["", ...free], "", (name) => {
-    const used = new Set(state.prefs.playing.map((p) => p.color))
-    const color = Math.max(
-      0,
-      teamColors.findIndex((_, i) => !used.has(i)),
-    )
-    state.prefs.playing.push({ name, color, hogCount: 4 })
-    redraw()
+const wizardBack = (back: () => void): HTMLButtonElement =>
+  backButton(() => {
+    void savePrefs()
+    back()
   })
+
+// step 2 of a custom game: map and theme; the map decides the hog limit
+export function showMapStep(back: () => void, next: () => void): void {
+  const status = el("p", { class: "status", role: "status" })
+  const nextButton = iconButton(
+    "\u2192",
+    i18n("Next"),
+    () => {
+      void savePrefs()
+      next()
+    },
+    { class: "primary" },
+  )
+  const update = (): void => {
+    status.textContent = startProblem(playingTeams())
+    nextButton.disabled = status.textContent !== ""
+  }
+  const panel = mapPanel(update)
+  update()
+  showWizard({ step: 1, body: [panel], status, actions: [wizardBack(back), nextButton] })
 }
 
-export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => void): void {
-  const again = (): void => showSetup(onBack, onStart)
-  // drop entries of deleted teams
-  const names = new Set(state.teams.map((t) => t.name))
-  state.prefs.playing = state.prefs.playing.filter((p) => names.has(p.name))
-
-  const status = el("p", { class: "status", role: "status" })
+// step 3 of a custom game: scheme and weapon set
+export function showRulesStep(back: () => void, onStart: (setup: GameSetup) => void): void {
+  const again = (): void => showRulesStep(back, onStart)
   const start = button(
     i18n("Start"),
     () => {
@@ -284,35 +338,9 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
     },
     { class: "primary" },
   )
-  const update = (): void => {
-    status.textContent = startProblem(playingTeams())
-    start.disabled = status.textContent !== ""
-  }
-  const teams = el(
-    "fieldset",
-    {},
-    el("legend", {}, i18n("Teams")),
-    ...state.prefs.playing.map((p) => teamRow(p, update, again)),
-    addTeamSelect(again),
-    button(i18n("Edit teams"), () => showTeamEditor(again)),
-  )
-  update()
-  show(
-    el(
-      "section",
-      { class: "menu wide", "aria-label": i18n("Local game") },
-      el("h1", {}, i18n("Local game")),
-      el("div", { class: "columns" }, mapPanel(update), el("div", {}, rulesPanel(again), teams)),
-      status,
-      el(
-        "div",
-        { class: "row" },
-        button(i18n("Back"), () => {
-          void savePrefs()
-          onBack()
-        }),
-        start,
-      ),
-    ),
-  )
+  showWizard({
+    step: 2,
+    body: [el("div", { class: "columns" }, ...rulesPanel(again))],
+    actions: [wizardBack(back), start],
+  })
 }

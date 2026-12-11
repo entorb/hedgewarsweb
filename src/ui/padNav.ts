@@ -83,7 +83,7 @@ function press(root: HTMLElement, input: PadInput): void {
     if (active instanceof HTMLElement && root.contains(active)) active.click()
   } else if (input === "backjump") {
     focusables(root)
-      .find((b) => BACK.has(b.textContent ?? ""))
+      .find((b) => BACK.has(b.getAttribute("aria-label") ?? b.textContent ?? ""))
       ?.click()
   }
 }

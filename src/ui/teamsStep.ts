@@ -1,0 +1,234 @@
+// New game, step 1 (QTfrontend teamselect.cpp): playing teams, who controls them, hog counts.
+// Then a random game (Qt StartQuick: random map and theme) or the custom map and rules steps.
+
+import type { GameSetup } from "../data/gameConfig.ts"
+import { i18n } from "../data/i18n.ts"
+import { teamColors } from "../data/presets.ts"
+import { uniqueName } from "../data/rules.ts"
+import { HEDGEHOGS_PER_TEAM, newTeam } from "../data/teams.ts"
+import { cssColor, viewColor } from "../render/teamColor.ts"
+import { backButton, button, el, iconButton, select } from "./dom.ts"
+import { quietFocus } from "./menuAudio.ts"
+import {
+  buildSetup,
+  playingTeams,
+  randomizeQuickMap,
+  showMapStep,
+  showRulesStep,
+  showWizard,
+  startProblem,
+} from "./setup.ts"
+import { itemGrid } from "./setupChoosers.ts"
+import { randomSeed, savePrefs, saveTeams, state } from "./state.ts"
+import { difficultyNames, randomizeNewTeam, showTeamEditor } from "./teamEditor.ts"
+
+const MAX_TEAMS = 8 // cMaxTeams
+const hex = (c: number): string => cssColor(viewColor(c))
+type Entry = (typeof state.prefs.playing)[number]
+
+const freeTeams = (): string[] => {
+  const playing = new Set(state.prefs.playing.map((p) => p.name))
+  return state.teams.filter((t) => !playing.has(t.name)).map((t) => t.name)
+}
+
+// range + live value: number fields are fiddly on touch screens; left/right works on gamepads
+function slider(
+  label: string,
+  value: number,
+  range: readonly [min: number, max: number],
+  set: (v: number) => void,
+): HTMLElement {
+  const out = el("output", {}, String(value))
+  const field = el("input", {
+    type: "range",
+    min: range[0],
+    max: range[1],
+    value,
+    "aria-label": label,
+    oninput: (e) => {
+      const v = Number((e.target as HTMLInputElement).value)
+      out.textContent = String(v)
+      set(v)
+    },
+  })
+  return el("div", { class: "slider" }, el("span", { class: "slider-label" }, label), field, out)
+}
+
+// a stored team nobody plays yet, else a new randomized bot team (renamed once its name is rolled)
+function addTeam(redraw: () => void): void {
+  const used = new Set(state.prefs.playing.map((p) => p.color))
+  const color = Math.max(
+    0,
+    teamColors.findIndex((_, i) => !used.has(i)),
+  )
+  let name = freeTeams()[0]
+  if (!name) {
+    const team = newTeam(
+      uniqueName(
+        i18n("Team"),
+        state.teams.map((t) => t.name),
+      ),
+      5, // weakest bot, shown as Level 1
+    )
+    state.teams.push(team)
+    name = team.name
+    void randomizeNewTeam(team).then(redraw)
+  }
+  state.prefs.playing.push({ name, color, hogCount: 4 })
+}
+
+// only colors no other team plays; a pick closes the popup
+const picker: { open: Entry | null } = { open: null }
+function colorGrid(p: Entry, redraw: () => void): HTMLElement {
+  const used = new Set(state.prefs.playing.filter((q) => q !== p).map((q) => q.color))
+  const items = teamColors.flatMap((c, i) =>
+    used.has(i)
+      ? []
+      : [
+          {
+            value: String(i),
+            title: "",
+            content: el("span", { class: "icon", style: `background: ${hex(c)}` }),
+          },
+        ],
+  )
+  return itemGrid(
+    items,
+    String(p.color),
+    (v) => {
+      p.color = Number(v)
+      picker.open = null
+      redraw()
+    },
+    "item-grid color-grid",
+  )
+}
+
+function teamRow(p: Entry, redraw: () => void): HTMLElement {
+  const team = state.teams.find((t) => t.name === p.name)
+  const swatch = button(
+    "",
+    () => {
+      picker.open = picker.open === p ? null : p
+      redraw()
+    },
+    {
+      class: "swatch",
+      title: i18n("Team color"),
+      "aria-label": i18n("%1 color", p.name),
+      "aria-expanded": String(picker.open === p),
+      style: `background: ${hex(teamColors[p.color] ?? 0)}`,
+    },
+  )
+  return el(
+    "div",
+    { class: "team-row" },
+    el("div", { class: "color-pick" }, swatch, picker.open === p && colorGrid(p, redraw)),
+    select(i18n("Team"), [p.name, ...freeTeams()], p.name, (v) => {
+      p.name = v
+      redraw()
+    }),
+    select(i18n("Player"), difficultyNames, String(team?.difficulty ?? 0), (v) => {
+      if (!team) return
+      team.difficulty = Number(v)
+      void saveTeams()
+    }),
+    slider(i18n("Hogs"), p.hogCount, [1, HEDGEHOGS_PER_TEAM], (v) => {
+      p.hogCount = v
+    }),
+  )
+}
+
+function teamCount(redraw: () => void): HTMLElement {
+  const { playing } = state.prefs
+  return slider(i18n("Number of teams"), playing.length, [2, MAX_TEAMS], (n) => {
+    while (playing.length > n) playing.pop()
+    while (playing.length < n) addTeam(redraw)
+    redraw()
+  })
+}
+
+const choice = (icon: string, title: string, hint: string, onClick: () => void) =>
+  el(
+    "button",
+    { type: "button", class: "primary choice", onclick: onClick },
+    el("strong", {}, `${icon} ${title}`),
+    el("small", {}, hint),
+  )
+
+// rebuilds a part of the screen and keeps the focus on the control at the same position
+function refocusing(root: HTMLElement, build: () => Node[]): () => void {
+  return () => {
+    const controls = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>("button, select")]
+    const at = controls().indexOf(document.activeElement as HTMLElement)
+    root.replaceChildren(...build())
+    if (at >= 0) quietFocus(controls()[Math.min(at, controls().length - 1)])
+  }
+}
+
+export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => void): void {
+  const again = (): void => showSetup(onBack, onStart)
+  const custom = (): void => showMapStep(again, () => showRulesStep(custom, onStart))
+  // drop entries of deleted teams
+  const names = new Set(state.teams.map((t) => t.name))
+  state.prefs.playing = state.prefs.playing.filter((p) => names.has(p.name))
+
+  const status = el("p", { class: "status", role: "status" })
+  const random = choice(
+    "\u{1F3B2}",
+    i18n("Random game"),
+    i18n("Random map and background, last rules"),
+    () => {
+      const setup = buildSetup()
+      if (!setup) return
+      void savePrefs()
+      randomizeQuickMap(setup.map)
+      setup.map.seed = randomSeed()
+      onStart(setup)
+    },
+  )
+  const customButton = choice(
+    "\u2699",
+    i18n("Custom game"),
+    i18n("Choose map, rules and weapons"),
+    () => {
+      void savePrefs()
+      custom()
+    },
+  )
+  const rows = el("div", { class: "team-rows" })
+  const redraw = refocusing(rows, () => {
+    status.textContent = startProblem(playingTeams(), 0)
+    random.disabled = status.textContent !== ""
+    customButton.disabled = random.disabled
+    return state.prefs.playing.map((p) => teamRow(p, redraw))
+  })
+  // the count slider stays out of `rows`: a redraw would drop it mid-drag
+  const teams = el(
+    "fieldset",
+    {},
+    el("legend", {}, i18n("Teams")),
+    teamCount(redraw),
+    el(
+      "div",
+      { class: "team-head", "aria-hidden": "true" },
+      el("i", { class: "icon", style: 'background-image: url("data/Graphics/Hedgehog.png")' }),
+    ),
+    rows,
+    iconButton("\u270E", i18n("Edit teams"), () => showTeamEditor(again)),
+  )
+  redraw()
+  showWizard({
+    step: 0,
+    body: [teams],
+    status,
+    actions: [
+      backButton(() => {
+        void savePrefs()
+        onBack()
+      }),
+      random,
+      customButton,
+    ],
+  })
+}

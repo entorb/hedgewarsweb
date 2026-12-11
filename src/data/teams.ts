@@ -107,16 +107,21 @@ export function createNamegen(
 
   const loadTypes = async (): Promise<NameType[]> => parseTypes(await lines("Names/types.ini"))
 
+  // n different picks; a short list starts over once used up
+  const distinct = (list: readonly string[], n: number): string[] => {
+    let pool: string[] = []
+    return Array.from({ length: n }, () => {
+      if (pool.length === 0) pool = [...list]
+      return pool.splice(rand(pool.length), 1)[0] as string
+    })
+  }
+
+  // namegen.cpp: 50% themed hats, 40% one hat for all, 10% random; the web port always gives
+  // every hog a different hat (themed half the time)
   const randomHats = (types: { hats: string[] }[], kind: number) => {
-    const r = rand(10) // 50% themed hats, 40% same hat for all, 10% random hat each
-    const hats: string[] = []
-    for (let i = 0; i < HEDGEHOGS_PER_TEAM; i++) {
-      const themed = types[kind]?.hats ?? []
-      if (r <= 4) hats.push(pick(themed.length > 0 ? themed : data.hats))
-      else if (r <= 8 && i > 0) hats.push(hats[0] as string)
-      else hats.push(pick(data.hats))
-    }
-    return { hats, themed: r <= 4 }
+    const themed = types[kind]?.hats ?? []
+    const useThemed = rand(2) === 0 && themed.length > 0
+    return { hats: distinct(useThemed ? themed : data.hats, HEDGEHOGS_PER_TEAM), themed: useThemed }
   }
 
   // namegen.cpp teamRandomEverything
@@ -143,11 +148,11 @@ export function createNamegen(
     randomHogName(team, i, dict)
   }
 
-  // namegen.cpp teamRandomHats: 50% one hat for all, else a random hat each
+  // namegen.cpp teamRandomHats gives 50% one hat for all; the web port rolls a different hat each
   const randomTeamHats = (team: Team): void => {
-    const same = rand(2) === 0
+    const hats = distinct(data.hats, team.hogs.length)
     team.hogs.forEach((h, i) => {
-      h.hat = same && i > 0 ? (team.hogs[0] as Hog).hat : pick(data.hats)
+      h.hat = hats[i] as string
     })
   }
 

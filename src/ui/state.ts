@@ -36,7 +36,6 @@ export interface SetupPrefs {
   map: MapSettings
   scheme: string
   weapons: string
-  bindWeapons?: boolean
   playing: { name: string; color: number; hogCount: number }[]
 }
 

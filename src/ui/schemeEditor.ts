@@ -2,7 +2,7 @@
 import { i18n } from "../data/i18n.ts"
 import { defaultSchemes, type Scheme } from "../data/presets.ts"
 import { uniqueName } from "../data/rules.ts"
-import { button, checkbox, el, input, select, show } from "./dom.ts"
+import { actionBar, backButton, button, checkbox, el, input, select, show } from "./dom.ts"
 import { savePrefs, saveSchemes, state } from "./state.ts"
 
 type BoolKey = { [K in keyof Scheme]: Scheme[K] extends boolean ? K : never }[keyof Scheme]
@@ -250,7 +250,7 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
           ),
         ),
       ),
-      button(i18n("Back"), back),
+      actionBar(backButton(back)),
     ),
   )
 }

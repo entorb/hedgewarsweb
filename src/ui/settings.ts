@@ -5,7 +5,7 @@ import { defaultBinds } from "../input/actions.ts"
 import { applyFps } from "../render/fps.ts"
 import { applyDampen, applyVolume } from "../render/sound.ts"
 import { bindsEditor } from "./bindsEditor.ts"
-import { button, checkbox, el, input, select, show } from "./dom.ts"
+import { actionBar, backButton, button, checkbox, el, input, select, show } from "./dom.ts"
 import { applyMenuVolume, startMenuMusic, stopMenuMusic } from "./menuAudio.ts"
 import { applyUiScale, type Settings, saveSettings, state } from "./state.ts"
 
@@ -157,7 +157,7 @@ export function showSettings(onBack: () => void): void {
         optionsFieldset(),
         controlsFieldset(),
       ),
-      button(i18n("Back"), onBack),
+      actionBar(backButton(onBack)),
     ),
   )
 }

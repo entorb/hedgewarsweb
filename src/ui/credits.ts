@@ -2,7 +2,7 @@
 
 import { credits } from "../data/credits.ts"
 import { i18n } from "../data/i18n.ts"
-import { button, el, show } from "./dom.ts"
+import { actionBar, backButton, el, show } from "./dom.ts"
 
 function creditList(): HTMLElement {
   const list = el("div", { class: "credits" })
@@ -32,7 +32,7 @@ export function showCredits(onBack: () => void): void {
         ),
       ),
       creditList(),
-      button(i18n("Back"), onBack),
+      actionBar(backButton(onBack)),
     ),
   )
 }
