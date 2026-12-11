@@ -22,11 +22,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-export const button = (
-  label: string,
-  onClick: () => void,
-  props: Props = {},
-): HTMLButtonElement =>
+export const button = (label: string, onClick: () => void, props: Props = {}): HTMLButtonElement =>
   el("button", { type: "button", onclick: onClick, ...props }, label)
 
 // Icon-only button; the label stays for screen readers, tooltip and gamepad Back lookup
@@ -77,11 +73,7 @@ export function input(
   return el("label", {}, el("span", {}, label), field)
 }
 
-export function checkbox(
-  label: string,
-  checked: boolean,
-  onChange: (v: boolean) => void,
-) {
+export function checkbox(label: string, checked: boolean, onChange: (v: boolean) => void) {
   const box = el("input", {
     type: "checkbox",
     checked,
@@ -93,11 +85,7 @@ export function checkbox(
 // main menu and pause menu: feedback goes to the project's GitHub issues
 export const reportButton = (): HTMLButtonElement =>
   button(i18n("Bug / Idea"), () =>
-    globalThis.open(
-      "https://github.com/entorb/hedgewarsweb/issues",
-      "_blank",
-      "noopener",
-    ),
+    globalThis.open("https://github.com/entorb/hedgewarsweb/issues", "_blank", "noopener"),
   )
 
 // Bottom bar of a screen, Back first (left); sticky so it stays reachable on small screens
@@ -125,8 +113,7 @@ export function show(screen: HTMLElement): void {
   quietFocus(
     at >= 0
       ? list[Math.min(at, list.length - 1)]
-      : (screen.querySelector<HTMLElement>(".primary:not(:disabled)") ??
-          list[0]),
+      : (screen.querySelector<HTMLElement>(".primary:not(:disabled)") ?? list[0]),
   )
 }
 

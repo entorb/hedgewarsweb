@@ -10,10 +10,12 @@ import { TAmmoType, TScreenFade, TSprite } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
 import { effectiveBinds, keysFor } from "../../input/binds.ts"
 import { keyLabel } from "../../input/controls.ts"
+import { isControlsOpen } from "../../ui/controlsOverlay.ts"
+import { openRules } from "../../ui/rulesNotice.ts"
 import { saveSettings, state } from "../../ui/state.ts"
 import { isTouchDevice } from "../../ui/touchControls.ts"
 import { AmmoMenu, preloadAmmoMenu } from "../ammoMenu.ts"
-import { goalsMission } from "../goals.ts"
+import { goalsMission, type Mission } from "../goals.ts"
 import { HudExtras } from "../hudExtras.ts"
 import { hudSize } from "../hudSize.ts"
 import { MissionPanel, preloadMissionIcons } from "../missionPanel.ts"
@@ -88,6 +90,7 @@ export class Hud extends Scene {
   private bannerUntil = 0
   missionPanel!: MissionPanel // Game holds its key, Lua ShowMission will call show()
   private lastAmmo: { hog: unknown; ammo: number } | null = null
+  private rulesPending: Mission | null = null // opens once the first-game controls overlay is closed
   private readonly hint = hintTexts(isTouchDevice())
 
   constructor() {
@@ -141,7 +144,12 @@ export class Hud extends Scene {
     this.missionPanel = new MissionPanel(this)
     this.lastAmmo = null
     const goals = goalsMission()
-    if (goals) this.missionPanel.show(goals)
+    // the mission key still shows the panel; the start notice is a modal dialog
+    if (goals) {
+      this.missionPanel.show(goals)
+      this.missionPanel.hide()
+    }
+    this.rulesPending = goals
     const off = onEngineEvent((e) => {
       if (e.type !== "caption") return
       this.caption.setText(e.text)
@@ -162,6 +170,10 @@ export class Hud extends Scene {
     // UIDisplay = uiNone hides the whole HUD (hide-bars key with precise + switch)
     this.scene.setVisible(viewState.ui !== "none")
     this.missionPanel.update(delta, vars.ReadyTimeLeft > 0)
+    if (this.rulesPending && !isControlsOpen()) {
+      openRules(this.rulesPending)
+      this.rulesPending = null
+    }
     this.announceWeapon()
     this.drawCinematic(delta)
     this.drawFade(delta)
