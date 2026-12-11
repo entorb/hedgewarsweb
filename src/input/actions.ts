@@ -49,6 +49,7 @@ export const defaultBinds: Binds = {
   ArrowDown: "down",
   ShiftLeft: "precise",
   ShiftRight: "ammoMenu", // web addition: binds.cpp has ammomenu on the right mouse button only
+  KeyE: "ammoMenu", // web addition: for keyboards/browsers where Right Shift does not arrive
   Enter: "jump",
   Backspace: "backjump",
   Space: "attack",
@@ -113,14 +114,16 @@ export function attachKeyboard(
   const bound = new Set<string>() // keys whose default (F5 reload, Tab focus) is suppressed
   const handler = (e: Event): void => {
     const k = e as KeyboardEvent
+    // some setups report the right Shift with the left one's code
+    const code = k.key === "Shift" && k.location === 2 ? "ShiftRight" : k.code
     if (!k.repeat) {
       const down = k.type === "keydown"
-      if (down) pressed.add(k.code)
-      else pressed.delete(k.code)
-      if (onKey(k.code, down) === true) bound.add(k.code)
-      else bound.delete(k.code)
+      if (down) pressed.add(code)
+      else pressed.delete(code)
+      if (onKey(code, down) === true) bound.add(code)
+      else bound.delete(code)
     }
-    if (bound.has(k.code)) k.preventDefault()
+    if (bound.has(code)) k.preventDefault()
   }
   const releaseAll = (): void => {
     for (const code of pressed) {

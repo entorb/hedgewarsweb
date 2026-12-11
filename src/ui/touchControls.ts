@@ -83,7 +83,7 @@ export function mountHudButtons(root: HTMLElement, emit: ActionListener): () => 
       "button",
       { type: "button", class: "touch-a hud-weapons", onclick: tap("ammoMenu") },
       "Weapons",
-      el("small", {}, "Right Shift / right-click"),
+      el("small", {}, "E / Right Shift / right-click"),
     ),
     helpButton(),
   )
