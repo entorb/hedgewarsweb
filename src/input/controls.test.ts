@@ -24,7 +24,7 @@ describe("controls", () => {
     const rows = controlTabs().flatMap((t) => t.rows)
     expect(rows.find((r) => r.label === "Weapon slot")?.keys).toBe("F1–F10")
     expect(rows.find((r) => r.label === "Walk")?.keys).toBe("← / →")
-    expect(rows.find((r) => r.label === "Weapon menu")?.keys).toBe("Right Shift")
+    expect(rows.find((r) => r.label === "Weapon menu")?.keys).toBe("Right Shift / E")
   })
 
   it("prints rebound keys", () => {

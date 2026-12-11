@@ -48,6 +48,16 @@ describe("createActionInput", () => {
     expect(defaultBinds.Digit6).toBeUndefined()
   })
 
+  it("reads the right Shift by its location", () => {
+    const target = new EventTarget()
+    const seen: string[] = []
+    attachKeyboard(target, (code, down) => seen.push(`${code}:${down}`))
+    const shift = { code: "ShiftLeft", key: "Shift", location: 2 }
+    target.dispatchEvent(Object.assign(new Event("keydown"), shift))
+    target.dispatchEvent(Object.assign(new Event("keyup"), shift))
+    expect(seen).toEqual(["ShiftRight:true", "ShiftRight:false"])
+  })
+
   it("keyboard source skips auto-repeat and detaches", () => {
     const target = new EventTarget()
     const seen: string[] = []
