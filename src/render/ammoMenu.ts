@@ -182,9 +182,13 @@ export class AmmoMenu {
     this.label.setText(`${ammoName(e.AmmoType)}${count}`)
     // uWorld.pas ShowAmmoMenu: left of the menu, kept 40 px above the screen bottom
     this.tooltip.setText(tooltipText(e.AmmoType)).setVisible(true)
+    // web addition: clamped into the HUD when the menu leaves no room on its left (narrow screens)
     this.tooltip.setPosition(
-      this.baseX - this.tooltip.displayWidth - 6,
-      Math.min(this.root.y + 1, hudSize(this.scene).height - this.tooltip.displayHeight - 40),
+      Math.max(0, this.baseX - this.tooltip.displayWidth - 6),
+      Math.max(
+        0,
+        Math.min(this.root.y + 1, hudSize(this.scene).height - this.tooltip.displayHeight - 40),
+      ),
     )
   }
 
