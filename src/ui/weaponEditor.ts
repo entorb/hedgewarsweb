@@ -1,5 +1,7 @@
 // Weapon set editor (QTfrontend weapons.h): per weapon quantity, probability, delay and crate count.
 
+import { i18n } from "../data/i18n.ts"
+import { tr } from "../data/locale.ts"
 import { defaultWeaponSets } from "../data/presets.ts"
 import { AMMO_FIELDS, ammoDigit, setAmmoDigit, uniqueName, type WeaponSet } from "../data/rules.ts"
 import { AmmozInit } from "../engine/ammoz.ts"
@@ -7,10 +9,10 @@ import { TAmmoStrId } from "../engine/types.ts"
 import { button, el, input, show } from "./dom.ts"
 import { savePrefs, saveWeaponSets, state } from "./state.ts"
 
-// shortcut: English names from the TAmmoStrId enum ("sidClusterBomb" → "Cluster Bomb"), as ammos.ts ammoName
-// but without the engine state that is only set up inside a game
+// as ammos.ts ammoName, but without the engine state that is only set up inside a game
 const weaponName = (type: number): string =>
-  TAmmoStrId[AmmozInit[type]?.NameId ?? 0]?.slice(3).replace(/([a-z])([A-Z])/gu, "$1 $2") ?? ""
+  tr(0, AmmozInit[type]?.NameId ?? 0) ||
+  (TAmmoStrId[AmmozInit[type]?.NameId ?? 0]?.slice(3).replace(/([a-z])([A-Z])/gu, "$1 $2") ?? "")
 
 function weaponRow(set: WeaponSet, index: number): HTMLElement {
   return el(
@@ -28,8 +30,8 @@ function weaponRow(set: WeaponSet, index: number): HTMLElement {
         min: 0,
         max: 9,
         value: ammoDigit(set.ammo, f, index),
-        title: field,
-        "aria-label": `${weaponName(index + 1)} ${field}`,
+        title: i18n(field),
+        "aria-label": `${weaponName(index + 1)} ${i18n(field)}`,
         oninput: (e) => {
           const v = (e.target as HTMLInputElement).valueAsNumber
           if (!Number.isNaN(v)) set.ammo = setAmmoDigit(set.ammo, f, index, v)
@@ -56,10 +58,10 @@ export function showWeaponEditor(onBack: () => void, selected = 0): void {
     // the game needs a weapon set: keep at least one; built-in presets stay
     if (state.weaponSets.length <= 1) return
     if (presetOf()) {
-      globalThis.alert(`Cannot delete default weapon set '${set.name}'!`)
+      globalThis.alert(i18n("Cannot delete default weapon set '%1'!", set.name))
       return
     }
-    if (!globalThis.confirm(`Delete weapon set '${set.name}'?`)) return
+    if (!globalThis.confirm(i18n("Delete weapon set '%1'?", set.name))) return
     state.weaponSets.splice(selected, 1)
     if (!state.weaponSets.some((w) => w.name === state.prefs.weapons)) {
       state.prefs.weapons = state.weaponSets[0]?.name ?? ""
@@ -74,27 +76,27 @@ export function showWeaponEditor(onBack: () => void, selected = 0): void {
     Object.assign(set, structuredClone(preset))
     open(selected)
   }
-  const resetBtn = button("Reset to default", reset, { disabled: !presetOf() })
+  const resetBtn = button(i18n("Reset to default"), reset, { disabled: !presetOf() })
   const count = set.ammo.length / 4
   show(
     el(
       "section",
-      { class: "menu wide", "aria-label": "Edit weapon sets" },
-      el("h1", {}, "Weapon sets"),
+      { class: "menu wide", "aria-label": i18n("Edit weapon sets") },
+      el("h1", {}, i18n("Weapon sets")),
       el(
         "div",
         { class: "row" },
         el(
           "select",
           {
-            "aria-label": "Weapon set",
+            "aria-label": i18n("Weapon set"),
             onchange: (e) => open(Number((e.target as HTMLSelectElement).value)),
           },
           ...state.weaponSets.map((w, i) =>
             el("option", { value: i, selected: i === selected }, w.name),
           ),
         ),
-        button("New", () => {
+        button(i18n("New"), () => {
           // Qt newWeaponsName: empty ammo store (all zero)
           const name = uniqueName(
             "New",
@@ -103,7 +105,7 @@ export function showWeaponEditor(onBack: () => void, selected = 0): void {
           state.weaponSets.push({ name, ammo: "0".repeat(set.ammo.length) })
           open(state.weaponSets.length - 1)
         }),
-        button("Copy", () => {
+        button(i18n("Copy"), () => {
           const name = uniqueName(
             set.name,
             state.weaponSets.map((w) => w.name),
@@ -111,22 +113,22 @@ export function showWeaponEditor(onBack: () => void, selected = 0): void {
           state.weaponSets.push({ ...set, name })
           open(state.weaponSets.length - 1)
         }),
-        button("Delete", remove, { disabled: state.weaponSets.length <= 1 }),
+        button(i18n("Delete"), remove, { disabled: state.weaponSets.length <= 1 }),
         resetBtn,
       ),
-      input("Name", set.name, rename, { maxlength: 40 }),
+      input(i18n("Name"), set.name, rename, { maxlength: 40 }),
       el(
         "div",
         { class: "row weapon head" },
-        el("span", { class: "grow" }, "Quantity 9 = unlimited"),
-        ...AMMO_FIELDS.map((f) => el("span", {}, f.slice(0, 5))),
+        el("span", { class: "grow" }, i18n("Quantity 9 = unlimited")),
+        ...AMMO_FIELDS.map((f) => el("span", {}, i18n(f).slice(0, 5))),
       ),
       el(
         "div",
         { class: "weapons" },
         ...Array.from({ length: count }, (_, i) => weaponRow(set, i)),
       ),
-      button("Back", () => {
+      button(i18n("Back"), () => {
         void saveWeaponSets()
         void savePrefs() // renames/deletes change prefs.weapons
         onBack()

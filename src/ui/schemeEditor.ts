@@ -1,4 +1,5 @@
 // Scheme editor (QTfrontend/ui/page/pageeditscheme + gameSchemeModel.cpp): flags and numeric rules.
+import { i18n } from "../data/i18n.ts"
 import { defaultSchemes, type Scheme } from "../data/presets.ts"
 import { uniqueName } from "../data/rules.ts"
 import { button, checkbox, el, input, select, show } from "./dom.ts"
@@ -130,16 +131,16 @@ const numbers: readonly (readonly [NumKey, string, number, number, string])[] = 
 ]
 
 // help texts: Qt pagescheme.cpp whatsThis
-const worldEdges = ["Normal", "Wrap", "Bounce", "Sea"].map((t, i) => [String(i), t] as const)
+const worldEdges = ["Normal", "Wrap", "Bounce", "Sea"].map((t, i) => [String(i), i18n(t)] as const)
 
 function numberField(scheme: Scheme, [key, label, min, max, help]: (typeof numbers)[number]) {
   return input(
-    label,
+    i18n(label),
     String(scheme[key]),
     (v) => {
       scheme[key] = Math.min(max, Math.max(min, Math.trunc(Number(v)) || 0))
     },
-    { type: "number", min, max, title: help },
+    { type: "number", min, max, title: i18n(help) },
   )
 }
 
@@ -173,10 +174,10 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
     // the game needs a scheme: keep at least one; built-in presets stay (Qt: default schemes)
     if (state.schemes.length <= 1) return
     if (presetOf()) {
-      globalThis.alert(`Cannot delete default scheme '${scheme.name}'!`)
+      globalThis.alert(i18n("Cannot delete default scheme '%1'!", scheme.name))
       return
     }
-    if (!globalThis.confirm(`Delete scheme '${scheme.name}'?`)) return
+    if (!globalThis.confirm(i18n("Delete scheme '%1'?", scheme.name))) return
     state.schemes.splice(selected, 1)
     if (!state.schemes.some((s) => s.name === state.prefs.scheme)) {
       state.prefs.scheme = state.schemes[0]?.name ?? ""
@@ -191,65 +192,65 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
     Object.assign(scheme, structuredClone(preset))
     open(selected)
   }
-  const resetBtn = button("Reset to default", reset, { disabled: !presetOf() })
+  const resetBtn = button(i18n("Reset to default"), reset, { disabled: !presetOf() })
   show(
     el(
       "section",
-      { class: "menu wide", "aria-label": "Edit schemes" },
-      el("h1", {}, "Schemes"),
+      { class: "menu wide", "aria-label": i18n("Edit schemes") },
+      el("h1", {}, i18n("Schemes")),
       el(
         "div",
         { class: "row" },
         select(
-          "Scheme",
+          i18n("Scheme"),
           state.schemes.map((s, i) => [String(i), s.name] as const),
           String(selected),
           (v) => open(Number(v)),
         ),
-        button("New", () => {
+        button(i18n("New"), () => {
           // Qt GameSchemeModel::insertRows(-1): the default scheme values under the name "New"
           const base = defaultSchemes[0] ?? scheme
           state.schemes.push(newScheme({ ...base, name: "New" }))
           open(state.schemes.length - 1)
         }),
-        button("Copy", () => {
+        button(i18n("Copy"), () => {
           state.schemes.push(newScheme(scheme))
           open(state.schemes.length - 1)
         }),
-        button("Delete", remove, { disabled: state.schemes.length <= 1 }),
+        button(i18n("Delete"), remove, { disabled: state.schemes.length <= 1 }),
         resetBtn,
       ),
-      input("Name", scheme.name, rename, { maxlength: 40 }),
+      input(i18n("Name"), scheme.name, rename, { maxlength: 40 }),
       el(
         "div",
         { class: "columns" },
         el(
           "fieldset",
           {},
-          el("legend", {}, "Rules"),
+          el("legend", {}, i18n("Rules")),
           ...flags.map(([k, label, help]) =>
             Object.assign(
-              checkbox(label, scheme[k], (v) => {
+              checkbox(i18n(label), scheme[k], (v) => {
                 scheme[k] = v
               }),
-              { title: help },
+              { title: i18n(help) },
             ),
           ),
         ),
         el(
           "fieldset",
           {},
-          el("legend", {}, "Values"),
+          el("legend", {}, i18n("Values")),
           ...numbers.map((n) => numberField(scheme, n)),
           Object.assign(
-            select("World edge", worldEdges, String(scheme.worldedge), (v) => {
+            select(i18n("World edge"), worldEdges, String(scheme.worldedge), (v) => {
               scheme.worldedge = Number(v)
             }),
-            { title: "Affects the left and right boundaries of the map" },
+            { title: i18n("Affects the left and right boundaries of the map") },
           ),
         ),
       ),
-      button("Back", back),
+      button(i18n("Back"), back),
     ),
   )
 }

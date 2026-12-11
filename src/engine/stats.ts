@@ -1,5 +1,6 @@
 // Port of uStats.pas (game statistics, TurnReaction taunts).
 
+import { i18n } from "../data/i18n.ts"
 import { cMaxHHIndex } from "./consts.ts"
 import { GetEventString, TEventId } from "./eventStrings.ts"
 import { AddVoice, emit, visualRandom } from "./events.ts"
@@ -382,9 +383,10 @@ function hogAwards(awards: string[]): void {
       }
     }
   }
-  if (msdhh) awards.push(`The best shot award was won by ${hogLabel(msdhh)} with ${msd} pts.`)
+  if (msdhh)
+    awards.push(i18n("The best shot award was won by %1 with %2 pts.", hogLabel(msdhh), msd))
   if (mskcnt === 1 && mskhh)
-    awards.push(`The best killer is ${hogLabel(mskhh)} with ${msk} kills in a turn.`)
+    awards.push(i18n("The best killer is %1 with %2 kills in a turn.", hogLabel(mskhh), msk))
 }
 
 // uStats.pas:452 team with the strictly highest value (first one wins ties)
@@ -401,12 +403,14 @@ function teamAwards(awards: string[]): void {
   const tk = maxTeam("TeamKills")
   const ts = maxTeam("TurnSkips")
   const td = maxTeam("TeamDamage")
-  if (tk.v > 1) awards.push(`${tk.name} killed ${tk.v} of their own hedgehogs.`)
-  if (ts.v > 2) awards.push(`${ts.name} was scared and skipped turn ${ts.v} times.`)
+  if (tk.v > 1) awards.push(i18n("%1 killed %2 of their own hedgehogs.", tk.name, tk.v))
+  if (ts.v > 2) awards.push(i18n("%1 was scared and skipped turn %2 times.", ts.name, ts.v))
   if (td.v > 30)
-    awards.push(`${td.name} thought it's good to shoot their own hedgehogs for ${td.v} pts.`)
+    awards.push(
+      i18n("%1 thought it's good to shoot their own hedgehogs for %2 pts.", td.name, td.v),
+    )
   if (vars.KilledHHs > 0)
-    awards.push(`A total of ${vars.KilledHHs} hedgehog(s) were killed during this round.`)
+    awards.push(i18n("A total of %1 hedgehog(s) were killed during this round.", vars.KilledHHs))
 }
 
 const rankOf = (rank: number, t: TTeam): TeamRank => ({

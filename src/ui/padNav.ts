@@ -1,5 +1,6 @@
 // Gamepad navigation for DOM menus (web addition): d-pad/stick moves focus, A clicks, B = Back.
 // Runs only while a `.menu` is in #ui; in game the pad goes through Game.update (gamepad.ts).
+import { i18n } from "../data/i18n.ts"
 import { firstPad, heldInputs, type PadInput, padEdges } from "../input/gamepad.ts"
 
 export type Dir = "left" | "right" | "up" | "down"
@@ -34,7 +35,7 @@ export function pickNext(centers: readonly Box[], from: number, dir: Dir): numbe
   return best
 }
 
-const BACK = new Set(["Back", "Close", "Resume", "Back to menu"])
+const BACK = new Set(["Back", "Close", "Resume", "Back to menu"].map((label) => i18n(label)))
 const FOCUSABLE = "button:not(:disabled), select:not(:disabled), input:not(:disabled)"
 
 const menuRoot = (): HTMLElement | undefined =>

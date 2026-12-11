@@ -1,4 +1,5 @@
 // Port of uGearsHandlersMess.pas: RC plane (steered with left/right, drops air bombs with attack).
+import { i18n } from "../../../data/i18n.ts"
 import {
   EXPLAutoSound,
   gfInfAttack,
@@ -92,7 +93,7 @@ function planeBomb(Gear: TGear, HHGear: TGear): void {
     )
     Gear.Health--
   }
-  emit({ type: "caption", text: `Remaining: ${Gear.Health}` })
+  emit({ type: "caption", text: i18n("Remaining: %1", Gear.Health) })
 }
 
 // uGearsHandlersMess.pas:4370 crash: explosion, 32 flames

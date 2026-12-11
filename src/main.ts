@@ -1,10 +1,13 @@
 import { AUTO, Game, Scale } from "phaser"
+import { lang } from "./data/i18n.ts"
 import { attachFps } from "./render/fps.ts"
 import { Boot } from "./render/scenes/Boot.ts"
 import { Game as GameScene } from "./render/scenes/Game.ts"
 import { Hud } from "./render/scenes/Hud.ts"
 import { attachDampen } from "./render/sound.ts"
 import { attachPadNav } from "./ui/padNav.ts"
+
+document.documentElement.lang = lang
 
 const game = new Game({
   type: AUTO,

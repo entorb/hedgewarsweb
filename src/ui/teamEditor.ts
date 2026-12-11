@@ -1,6 +1,8 @@
 // Team editor (QTfrontend/ui/page/pageeditteam.cpp): name, bot level, grave, fort, flag, voice,
 // hog names and hats, random generators from namegen.cpp.
+
 import data from "virtual:hw-data"
+import { i18n } from "../data/i18n.ts"
 import { uniqueName } from "../data/rules.ts"
 import { createNamegen, newTeam, type Team } from "../data/teams.ts"
 import { effectiveBinds } from "../input/binds.ts"
@@ -17,8 +19,8 @@ const namegen = createNamegen(data, async (path) => {
 })
 
 export const difficultyNames: readonly (readonly [string, string])[] = [
-  ["0", "Human"],
-  ...[1, 2, 3, 4, 5].map((l) => [String(l), `Computer (Level ${6 - l})`] as const),
+  ["0", i18n("Human")],
+  ...[1, 2, 3, 4, 5].map((l) => [String(l), i18n("Computer (Level %1)", 6 - l)] as const),
 ]
 
 // First 32×32 frame of a sprite strip (hats, graves, fort icons)
@@ -54,7 +56,11 @@ function renameTeam(team: Team, wanted: string, redraw: () => void): void {
   // Qt renames to "name (2)" and tells the user
   if (name !== wanted) {
     globalThis.alert(
-      `The team name '${wanted}' is already taken, so your team has been renamed to '${name}'.`,
+      i18n(
+        "The team name '%1' is already taken, so your team has been renamed to '%2'.",
+        wanted,
+        name,
+      ),
     )
   }
   // the setup screen refers to playing teams by name
@@ -72,20 +78,14 @@ function picker({ label, options, value, set, preview, roll }: PickerProps): HTM
     img.replaceWith(next)
     img = next
   })
-  return el(
-    "div",
-    { class: "row" },
-    sel,
-    img,
-    roll && dice(`Randomize ${label.toLowerCase()}`, roll),
-  )
+  return el("div", { class: "row" }, sel, img, roll && dice(i18n("Randomize %1", label), roll))
 }
 
 // Qt hatprompt.cpp: grid of all hats behind the current one
 function hatPicker(hog: { hat: string }): HTMLElement {
   let cur = icon(`Graphics/Hats/${hog.hat}.png`)
   const name = el("span", {}, hog.hat)
-  const summary = el("summary", {}, "Hat ", cur, name)
+  const summary = el("summary", {}, i18n("Hat "), cur, name)
   const items = data.hats.map((h) => ({
     value: h,
     title: h,
@@ -120,14 +120,14 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
     el(
       "div",
       { class: "row" },
-      input("Name", team.name, (v) => renameTeam(team, v.trim(), redraw), { maxlength: 40 }),
-      dice("Randomize team name", () => void namegen.randomTeamName(team).then(redraw)),
+      input(i18n("Name"), team.name, (v) => renameTeam(team, v.trim(), redraw), { maxlength: 40 }),
+      dice(i18n("Randomize team name"), () => void namegen.randomTeamName(team).then(redraw)),
     ),
-    select("Player", difficultyNames, String(team.difficulty), (v) => {
+    select(i18n("Player"), difficultyNames, String(team.difficulty), (v) => {
       team.difficulty = Number(v)
     }),
     picker({
-      label: "Grave",
+      label: i18n("Grave"),
       roll: rollTo("grave", data.graves),
       options: data.graves,
       value: team.grave,
@@ -137,7 +137,7 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
       preview: (v) => icon(`Graphics/Graves/${v}.png`),
     }),
     picker({
-      label: "Fort",
+      label: i18n("Fort"),
       roll: rollTo("fort", data.forts),
       options: data.forts,
       value: team.fort,
@@ -147,7 +147,7 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
       preview: (v) => icon(`Forts/${v}-icon.png`),
     }),
     picker({
-      label: "Flag",
+      label: i18n("Flag"),
       roll: rollTo("flag", data.flags),
       options: data.flags,
       value: team.flag,
@@ -159,14 +159,14 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
     el(
       "div",
       { class: "row" },
-      select("Voice", data.voices, team.voice, (v) => {
+      select(i18n("Voice"), data.voices, team.voice, (v) => {
         team.voice = v
       }),
       button("\u25B6", () => playVoice(team.voice), {
-        title: "Play a random example of this voice",
-        "aria-label": "Play voice",
+        title: i18n("Play a random example of this voice"),
+        "aria-label": i18n("Play voice"),
       }),
-      dice("Randomize voice", rollTo("voice", data.voices)),
+      dice(i18n("Randomize voice"), rollTo("voice", data.voices)),
     ),
   )
 }
@@ -180,7 +180,7 @@ function hogFields(team: Team, redraw: () => void): HTMLElement {
         "div",
         { class: "row" },
         input(
-          `Hog ${i + 1}`,
+          i18n("Hog %1", i + 1),
           hog.name,
           (v) => {
             hog.name = v.trim() || hog.name
@@ -188,7 +188,7 @@ function hogFields(team: Team, redraw: () => void): HTMLElement {
           { maxlength: 40 },
         ),
         dice(
-          `Randomize name of hog ${i + 1}`,
+          i18n("Randomize name of hog %1", i + 1),
           () => void namegen.randomHogNameAt(team, i).then(redraw),
         ),
         hatPicker(hog),
@@ -202,7 +202,7 @@ function teamKeys(team: Team): HTMLElement {
   return el(
     "details",
     {},
-    el("summary", {}, "Keys of this team"),
+    el("summary", {}, i18n("Keys of this team")),
     bindsEditor(
       () => effectiveBinds(team.binds, state.settings.binds),
       (b) => {
@@ -249,7 +249,8 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
   }
   const remove = (): void => {
     // the game needs two teams: keep at least that many
-    if (state.teams.length <= 2 || !globalThis.confirm(`Delete team '${team?.name}'?`)) return
+    if (state.teams.length <= 2 || !globalThis.confirm(i18n("Delete team '%1'?", team?.name ?? "")))
+      return
     state.teams.splice(selected, 1)
     state.prefs.playing = state.prefs.playing.filter((p) => p.name !== team?.name)
     showTeamEditor(onBack, 0)
@@ -257,33 +258,33 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
   show(
     el(
       "section",
-      { class: "menu wide", "aria-label": "Edit teams" },
-      el("h1", {}, "Teams"),
+      { class: "menu wide", "aria-label": i18n("Edit teams") },
+      el("h1", {}, i18n("Teams")),
       el(
         "div",
         { class: "row" },
         select(
-          "Team",
+          i18n("Team"),
           state.teams.map((t, i) => [String(i), t.name] as const),
           String(selected),
           (v) => showTeamEditor(onBack, Number(v)),
         ),
-        button("New", add),
-        button("Delete", remove, { disabled: state.teams.length <= 2 }),
+        button(i18n("New"), add),
+        button(i18n("Delete"), remove, { disabled: state.teams.length <= 2 }),
       ),
       team && el("div", { class: "columns" }, teamFields(team, redraw), hogFields(team, redraw)),
       team && teamKeys(team),
       el(
         "div",
         { class: "row" },
-        button("Random hats", () => {
+        button(i18n("Random hats"), () => {
           if (!team) return
           namegen.randomTeamHats(team)
           redraw()
         }),
-        button("Random names", randomize(namegen.randomHogNames)),
-        button("Random team", randomize(namegen.randomEverything)),
-        button("Back", back),
+        button(i18n("Random names"), randomize(namegen.randomHogNames)),
+        button(i18n("Random team"), randomize(namegen.randomEverything)),
+        button(i18n("Back"), back),
       ),
     ),
   )
