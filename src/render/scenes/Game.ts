@@ -36,6 +36,7 @@ import {
 } from "../../ui/controlsOverlay.ts"
 import { clearUi } from "../../ui/dom.ts"
 import { closePause, isPauseOpen, openPause } from "../../ui/pauseMenu.ts"
+import { closeRules, isRulesOpen } from "../../ui/rulesNotice.ts"
 import { saveSettings, state } from "../../ui/state.ts"
 import { type HealthSample, showStats } from "../../ui/stats.ts"
 import { isTouchDevice, mountHudButtons, mountTouchControls } from "../../ui/touchControls.ts"
@@ -493,7 +494,7 @@ export class Game extends Scene {
     this.pollPad = createGamepad({
       emit,
       pause: () => {
-        if (!(isPauseOpen() || isControlsOpen())) pause()
+        if (!(isPauseOpen() || isControlsOpen() || isRulesOpen())) pause()
       },
       curSlot: () => {
         const a = vars.CurrentHedgehog?.CurAmmoType
@@ -506,12 +507,18 @@ export class Game extends Scene {
         return true
       },
     })
-    this.cleanup.push(attachControlsKey(), attachKeyboard(window, onKey), closeControls, closePause)
+    this.cleanup.push(
+      attachControlsKey(),
+      attachKeyboard(window, onKey),
+      closeControls,
+      closePause,
+      closeRules,
+    )
     const ui = document.getElementById("ui")
     if (ui) {
       // HUD buttons stay inert (presses only, releases pass) while pause/controls are open
       const hudEmit: typeof emit = (a, down) => {
-        if (!(down && (isPauseOpen() || isControlsOpen()))) emit(a, down)
+        if (!(down && (isPauseOpen() || isControlsOpen() || isRulesOpen()))) emit(a, down)
       }
       const mount = isTouchDevice()
         ? mountTouchControls(ui, hudEmit, pause)
@@ -536,8 +543,8 @@ export class Game extends Scene {
       this.endGame()
       return
     }
-    // local pause (pause menu or controls overlay): engine and visual gears stand still
-    const paused = isPauseOpen() || isControlsOpen()
+    // local pause (pause menu, controls overlay, rules notice): engine and visual gears stand still
+    const paused = isPauseOpen() || isControlsOpen() || isRulesOpen()
     // padNav may close the overlay earlier in this frame: the closing press must not reach the hog
     this.pollPad?.(paused || this.wasPaused)
     this.wasPaused = paused

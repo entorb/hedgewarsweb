@@ -798,3 +798,15 @@ fieldset > .icon-btn {
   padding-top: 2px;
   font-size: 12px;
 }
+
+.rules-notice {
+  background: rgb(19 18 79);
+}
+
+.rules-notice ul {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 18px;
+  line-height: 1.5;
+  text-align: left;
+}
