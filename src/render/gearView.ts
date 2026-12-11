@@ -6,6 +6,8 @@ import { GetCurAmmoEntry } from "../engine/ammos.ts"
 import {
   cMaxAngle,
   cPowerDivisor,
+  gmLeft,
+  gmRight,
   gstAnimation,
   gstAttacking,
   gstChooseTarget,
@@ -40,6 +42,7 @@ import {
 import { createHogLayers, drawHogLayers, type HogLayers, preloadHogSprites } from "./hogView.ts"
 import { LaserSight } from "./laserSight.ts"
 import { RopeNodes } from "./ropeNodes.ts"
+import { ShotMemory } from "./shotMemory.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 import { SpritesData } from "./sprites.ts"
 import { preloadSwitcher, SwitcherView } from "./switcherView.ts"
@@ -251,6 +254,8 @@ export class GearView {
   private readonly switcher: SwitcherView
   private readonly placing: GameObjects.Sprite
   private readonly power: GameObjects.Sprite[]
+  private readonly shots = new ShotMemory()
+  private readonly lastShot: GameObjects.Arc
   private readonly rope: GameObjects.Graphics
   private readonly hook: GameObjects.Sprite
   private readonly nodes: RopeNodes
@@ -266,6 +271,11 @@ export class GearView {
     this.rope = scene.add.graphics().setDepth(4)
     this.nodes = new RopeNodes(scene)
     this.hook = addFlightSprite(scene, TSprite.sprRopeHook).setVisible(false)
+    this.lastShot = scene.add
+      .circle(0, 0, 4)
+      .setStrokeStyle(2, 0xff_ff_ff)
+      .setDepth(6)
+      .setVisible(false)
     this.power = Array.from({ length: POWER_SEGMENTS }, () =>
       scene.add.sprite(0, 0, spriteKey(TSprite.sprPower)).setDepth(6).setVisible(false),
     )
@@ -619,7 +629,8 @@ export class GearView {
       g != null &&
       (g.State & gstHHDriven) !== 0 &&
       vars.CurAmmoGear === null &&
-      (g.State & gstMoving) === 0
+      (g.State & gstMoving) === 0 &&
+      (g.Message & (gmLeft | gmRight)) === 0 // web addition: hidden while walking
     this.crosshair.setVisible(show).setScale(0.75)
     this.laser.update(g, show)
     if (!(show && g)) return
@@ -663,10 +674,17 @@ export class GearView {
     const g = vars.CurrentHedgehog?.Gear
     const n = g && vars.AttackBar === 2 ? Math.trunc((g.Power * 24) / cPowerDivisor) : -1
     for (const [i, seg] of this.power.entries()) seg.setVisible(i <= n)
+    const last = this.shots.update(vars.CurrentTeam, n)
+    this.lastShot.setVisible(n >= 0 && last !== undefined)
     if (!g || n < 0) return
     const a = (g.Angle * Math.PI) / cMaxAngle
     const tdx = (g.dX.isNegative ? -1 : 1) * Math.sin(a)
     const tdy = -Math.cos(a)
+    // web addition: ring at the strength of the team's previous shot
+    if (last !== undefined) {
+      const r = 24 + last * 2
+      this.lastShot.setPosition(hwRound(g.X) + tdx * r, hwRound(g.Y) + tdy * r)
+    }
     for (let i = 0; i <= n; i++)
       (this.power[i] as GameObjects.Sprite)
         .setPosition(
