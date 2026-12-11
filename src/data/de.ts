@@ -11,8 +11,7 @@ export const de: Readonly<Record<string, string>> = {
   Next: "Weiter",
   "Number of teams": "Anzahl Teams",
   "Random game": "Zufallsspiel",
-  "Random map and background, last rules":
-    "Zufällige Karte und Hintergrund, letzte Regeln",
+  "Random map and background, last rules": "Zufällige Karte und Hintergrund, letzte Regeln",
   "Custom game": "Eigenes Spiel",
   "Choose map, rules and weapons": "Karte, Regeln und Waffen wählen",
   "Classic rules, good for everyone.": "Klassische Regeln, gut für alle.",
@@ -22,20 +21,16 @@ export const de: Readonly<Record<string, string>> = {
     "Seilschlacht auf festem Land, Waffen füllen sich jeden Zug auf.",
   "Health and weapons reset every turn, attack as often as you like.":
     "Leben und Waffen werden jeden Zug zurückgesetzt, beliebig viele Angriffe.",
-  "200 mines, half health and no crates.":
-    "200 Minen, halbes Leben und keine Kisten.",
-  "The map is full of explosive barrels.":
-    "Die Karte ist voller explosiver Fässer.",
+  "200 mines, half health and no crates.": "200 Minen, halbes Leben und keine Kisten.",
+  "The map is full of explosive barrels.": "Die Karte ist voller explosiver Fässer.",
   "A closed arena with lots of mines and barrels.":
     "Eine geschlossene Arena mit vielen Minen und Fässern.",
-  "No time limit, every hog has its own weapons.":
-    "Kein Zeitlimit, jeder Igel hat eigene Waffen.",
+  "No time limit, every hog has its own weapons.": "Kein Zeitlimit, jeder Igel hat eigene Waffen.",
   "Hogs cannot walk: get around with portals.":
     "Igel können nicht laufen: Bewegung nur mit Portalen.",
   "Each team has a king: if it dies, the team is out.":
     "Jedes Team hat einen König: Stirbt er, scheidet das Team aus.",
-  "Fast turns, weapons reset every turn.":
-    "Schnelle Züge, Waffen werden jeden Zug zurückgesetzt.",
+  "Fast turns, weapons reset every turn.": "Schnelle Züge, Waffen werden jeden Zug zurückgesetzt.",
   "Unlimited attacks, every hog has its own weapons.":
     "Unbegrenzte Angriffe, jeder Igel hat eigene Waffen.",
   "Place your hogs yourself, every hog has its own weapons.":
@@ -49,8 +44,7 @@ export const de: Readonly<Record<string, string>> = {
   "Balanced standard arsenal.": "Ausgewogenes Standardarsenal.",
   "Plenty of everything, including the wildest weapons.":
     "Von allem reichlich, auch die verrücktesten Waffen.",
-  "Fewer, precise weapons for competitive games.":
-    "Weniger, präzise Waffen für Wettkämpfe.",
+  "Fewer, precise weapons for competitive games.": "Weniger, präzise Waffen für Wettkämpfe.",
   "Every weapon exactly once.": "Jede Waffe genau einmal.",
   "No turn limit": "Kein Zeitlimit",
   "%1 s turns": "%1 s pro Zug",
@@ -71,8 +65,7 @@ export const de: Readonly<Record<string, string>> = {
   Options: "Optionen",
   "Menu music": "Menümusik",
   "Menu click sounds": "Menü-Klickgeräusche",
-  "Dampen audio when losing focus":
-    "Leiser, wenn das Fenster den Fokus verliert",
+  "Dampen audio when losing focus": "Leiser, wenn das Fenster den Fokus verliert",
   "Default zoom": "Standard-Zoom",
   "FPS limit": "FPS-Begrenzung",
   "Show FPS": "FPS anzeigen",
@@ -85,8 +78,7 @@ export const de: Readonly<Record<string, string>> = {
   Volume: "Lautstärke",
   Sound: "Geräusche",
   Music: "Musik",
-  "Half resolution land (less memory)":
-    "Landschaft in halber Auflösung (weniger Speicher)",
+  "Half resolution land (less memory)": "Landschaft in halber Auflösung (weniger Speicher)",
   "UI scale": "Oberflächengröße",
   "Colorblind-safe team colors": "Teamfarben für Farbfehlsichtige",
   "Toggle fullscreen": "Vollbild umschalten",
@@ -129,8 +121,7 @@ export const de: Readonly<Record<string, string>> = {
   "Put target": "Ziel setzen",
   "Reset zoom": "Zoom zurücksetzen",
   "Find hedgehog / auto camera": "Igel suchen / Kamera-Automatik",
-  "Hide team bars (+ Precise + Switch: all)":
-    "Teambalken ausblenden (+ Genau + Wechseln: alles)",
+  "Hide team bars (+ Precise + Switch: all)": "Teambalken ausblenden (+ Genau + Wechseln: alles)",
   "Hog tags (+ Precise: cycle, + Switch: transparent)":
     "Igelschilder (+ Genau: durchschalten, + Wechseln: transparent)",
   Mute: "Stumm",
@@ -183,10 +174,8 @@ export const de: Readonly<Record<string, string>> = {
   Cavern: "Höhle",
   Wacky: "Verrückt",
   "Add at least two teams.": "Mindestens zwei Teams hinzufügen.",
-  "All teams share one color (clan).":
-    "Alle Teams haben dieselbe Farbe (Clan).",
-  "Too many hedgehogs for this map (%1/%2).":
-    "Zu viele Igel für diese Karte (%1/%2).",
+  "All teams share one color (clan).": "Alle Teams haben dieselbe Farbe (Clan).",
+  "Too many hedgehogs for this map (%1/%2).": "Zu viele Igel für diese Karte (%1/%2).",
   "Random map": "Zufallskarte",
   "Random maze": "Zufallslabyrinth",
   "Random perlin": "Zufällige Perlin-Karte",
@@ -208,6 +197,15 @@ export const de: Readonly<Record<string, string>> = {
   "Edit weapons": "Waffen bearbeiten",
   "Team color": "Teamfarbe",
   "%1 color": "Farbe von %1",
+  Red: "Rot",
+  Blue: "Blau",
+  Turquoise: "Türkis",
+  Purple: "Lila",
+  Pink: "Rosa",
+  Green: "Grün",
+  Orange: "Orange",
+  Brown: "Braun",
+  Yellow: "Gelb",
   Hogs: "Igel",
   "Edit teams": "Teams bearbeiten",
   Teams: "Teams",
@@ -225,8 +223,7 @@ export const de: Readonly<Record<string, string>> = {
   Fort: "Festung",
   Flag: "Flagge",
   Voice: "Stimme",
-  "Play a random example of this voice":
-    "Zufälliges Beispiel dieser Stimme abspielen",
+  "Play a random example of this voice": "Zufälliges Beispiel dieser Stimme abspielen",
   "Play voice": "Stimme abspielen",
   "Randomize voice": "Zufällige Stimme",
   "Hog %1": "Igel %1",
@@ -240,8 +237,7 @@ export const de: Readonly<Record<string, string>> = {
   "Random names": "Zufällige Namen",
   "Random team": "Zufälliges Team",
   "Switch hedgehog before turn ends": "Igel zu Zugbeginn wechseln",
-  "Select a hedgehog at the beginning of a turn":
-    "Zu Beginn eines Zuges einen Igel auswählen",
+  "Select a hedgehog at the beginning of a turn": "Zu Beginn eines Zuges einen Igel auswählen",
   "Divide teams (two sides)": "Teams trennen (zwei Seiten)",
   "Each clan starts in its own part of the terrain.":
     "Jeder Clan startet in seinem eigenen Teil des Geländes.",
@@ -249,18 +245,15 @@ export const de: Readonly<Record<string, string>> = {
   "Land can not be destroyed by most weapons.":
     "Das Gelände kann von den meisten Waffen nicht zerstört werden.",
   "Add border": "Rand hinzufügen",
-  "Add an indestructible border around the terrain":
-    "Unzerstörbaren Rand um das Gelände legen",
+  "Add an indestructible border around the terrain": "Unzerstörbaren Rand um das Gelände legen",
   "Add bottom border": "Unteren Rand hinzufügen",
-  "Add an indestructible border along the bottom":
-    "Unzerstörbaren Rand an der Unterseite anlegen",
+  "Add an indestructible border along the bottom": "Unzerstörbaren Rand an der Unterseite anlegen",
   "Low gravity": "Geringe Schwerkraft",
   "Lower gravity": "Schwächere Schwerkraft",
   "Laser sight": "Laservisier",
   "Assisted aiming with laser sight": "Zielhilfe durch Laservisier",
   "Invulnerable hedgehogs": "Unverwundbare Igel",
-  "All hogs have a personal forcefield":
-    "Alle Igel haben ein persönliches Kraftfeld",
+  "All hogs have a personal forcefield": "Alle Igel haben ein persönliches Kraftfeld",
   "Vampiric attacks": "Vampirangriffe",
   "Gain 80% of the damage you do back in health":
     "Du erhältst 80% des verursachten Schadens als Lebenspunkte",
@@ -299,19 +292,15 @@ export const de: Readonly<Record<string, string>> = {
   "AI survival mode": "KI-Überlebensmodus",
   "AI respawns on death.": "Die KI erscheint nach dem Tod erneut.",
   "Disable girders": "Keine Stahlträger",
-  "Disable girders when generating random maps.":
-    "Keine Stahlträger in Zufallskarten.",
+  "Disable girders when generating random maps.": "Keine Stahlträger in Zufallskarten.",
   "Disable land objects": "Keine Landschaftsobjekte",
-  "Disable land objects when generating random maps.":
-    "Keine Landschaftsobjekte in Zufallskarten.",
+  "Disable land objects when generating random maps.": "Keine Landschaftsobjekte in Zufallskarten.",
   "No wind": "Kein Wind",
-  "You will not have to worry about wind anymore.":
-    "Um den Wind musst du dich nicht mehr kümmern.",
+  "You will not have to worry about wind anymore.": "Um den Wind musst du dich nicht mehr kümmern.",
   "More wind": "Mehr Wind",
   "Wind will affect almost everything.": "Der Wind wirkt auf fast alles.",
   "Damage modifier %": "Schadensfaktor %",
-  "Overall damage and knockback in percent":
-    "Gesamter Schaden und Rückstoß in Prozent",
+  "Overall damage and knockback in percent": "Gesamter Schaden und Rückstoß in Prozent",
   "Turn time (s)": "Zugzeit (s)",
   "Turn time in seconds": "Zugzeit in Sekunden",
   "Initial health": "Start-Lebenspunkte",
@@ -357,8 +346,7 @@ export const de: Readonly<Record<string, string>> = {
   Wrap: "Umlaufend",
   Bounce: "Abprallen",
   Sea: "Meer",
-  "Cannot delete default scheme '%1'!":
-    "Das Standardprofil „%1“ kann nicht gelöscht werden!",
+  "Cannot delete default scheme '%1'!": "Das Standardprofil „%1“ kann nicht gelöscht werden!",
   "Delete scheme '%1'?": "Spielprofil „%1“ löschen?",
   "Reset to default": "Auf Standard zurücksetzen",
   Schemes: "Spielprofile",
@@ -380,8 +368,8 @@ export const de: Readonly<Record<string, string>> = {
   Crate: "Kiste",
   "Ammo button: weapons": "Waffen-Knopf: Waffen",
   "Hold Fire: power": "Feuer halten: Stärke",
-  "E / Right Shift / right-click: weapons":
-    "E / rechte Umschalttaste / Rechtsklick: Waffen",
+  "%1: weapons": "%1: Waffen",
+  "right-click": "Rechtsklick",
   "Hold Space: power": "Leertaste halten: Stärke",
   "ready %1": "bereit %1",
   "Next: %1": "Als Nächstes: %1",
@@ -404,8 +392,7 @@ export const de: Readonly<Record<string, string>> = {
   "The best killer is %1 with %2 kills in a turn.":
     "Bester Killer ist %1 mit %2 Abschüssen in einem Zug.",
   "%1 killed %2 of their own hedgehogs.": "%1 hat %2 eigene Igel erledigt.",
-  "%1 was scared and skipped turn %2 times.":
-    "%1 hatte Angst und hat %2-mal ausgesetzt.",
+  "%1 was scared and skipped turn %2 times.": "%1 hatte Angst und hat %2-mal ausgesetzt.",
   "%1 thought it's good to shoot their own hedgehogs for %2 pts.":
     "%1 hielt es für eine gute Idee, die eigenen Igel mit %2 Punkten zu treffen.",
   "A total of %1 hedgehog(s) were killed during this round.":

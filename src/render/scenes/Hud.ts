@@ -8,6 +8,8 @@ import type { TTeam } from "../../engine/gears/gear.ts"
 import { teamsState } from "../../engine/teams.ts"
 import { TAmmoType, TScreenFade, TSprite } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
+import { effectiveBinds, keysFor } from "../../input/binds.ts"
+import { keyLabel } from "../../input/controls.ts"
 import { saveSettings, state } from "../../ui/state.ts"
 import { isTouchDevice } from "../../ui/touchControls.ts"
 import { AmmoMenu, preloadAmmoMenu } from "../ammoMenu.ts"
@@ -36,8 +38,15 @@ export function curAmmoProps(): number {
 // web addition: one-time captions at the first human turn (persisted in settings.hintsShown)
 const hintTexts = (touch: boolean) =>
   touch
-    ? { weapons: i18n("Ammo button: weapons"), power: i18n("Hold Fire: power") }
-    : { weapons: i18n("E / Right Shift / right-click: weapons"), power: i18n("Hold Space: power") }
+    ? { weapons: () => i18n("Ammo button: weapons"), power: i18n("Hold Fire: power") }
+    : { weapons: keyWeaponsHint, power: i18n("Hold Space: power") }
+
+// the current team's weapon menu keys (team binds, else global, else defaults) plus right-click
+function keyWeaponsHint(): string {
+  const team = state.teams.find((t) => t.name === vars.CurrentTeam?.TeamName)
+  const keys = keysFor(effectiveBinds(team?.binds, state.settings.binds), "ammoMenu").map(keyLabel)
+  return i18n("%1: weapons", [...keys, i18n("right-click")].join(" / "))
+}
 const cTeamHealthWidth = 128 // uConsts.pas
 const BAR_H = 16 // Clan HealthTex height
 const BAR_EASE = 0.1 // shortcut: exponential ease instead of the linear cSorterWorkTime sorter animation
@@ -252,7 +261,7 @@ export class Hud extends Scene {
 
   private showHints(): void {
     if (!humanTurn() || this.time.now < this.captionUntil) return
-    this.hintOnce(this.hint.weapons)
+    this.hintOnce(this.hint.weapons())
     if (curAmmoProps() & ammoprop_Power) this.hintOnce(this.hint.power)
   }
 

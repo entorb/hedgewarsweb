@@ -24,6 +24,18 @@ import { difficultyNames, randomizeNewTeam, showTeamEditor } from "./teamEditor.
 
 const MAX_TEAMS = 8 // cMaxTeams
 const hex = (c: number): string => cssColor(viewColor(c))
+// accessible names per teamColors index; shortcut: names the standard palette, also in colorblind mode
+const colorNames = [
+  "Red",
+  "Blue",
+  "Turquoise",
+  "Purple",
+  "Pink",
+  "Green",
+  "Orange",
+  "Brown",
+  "Yellow",
+].map((n) => i18n(n))
 type Entry = (typeof state.prefs.playing)[number]
 
 const freeTeams = (): string[] => {
@@ -87,7 +99,7 @@ function colorGrid(p: Entry, redraw: () => void): HTMLElement {
       : [
           {
             value: String(i),
-            title: "",
+            title: colorNames[i] ?? "",
             content: el("span", { class: "icon", style: `background: ${hex(c)}` }),
           },
         ],
