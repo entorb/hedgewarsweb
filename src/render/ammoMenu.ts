@@ -31,7 +31,7 @@ const AIR_SLOT = 5 // air strikes, piano, air mine (F6)
 // comic look
 const INK = 0x1a_1a_1a
 const PAPER = 0xff_f3_d0
-const FONT = "'Chalkboard SE', 'Comic Neue', 'Comic Sans MS', cursive"
+const FONT = "'Chalkboard SE', 'Comic Neue', 'Comic Sans MS', 'DejaVu Sans', cursive"
 // melee = hits only adjacent (contact): punch, whip, bat, hammer, kamikaze, seduction; tools pick hammer and
 // blow torch dig/hit adjacent only. Knife is thrown: ranged.
 const MELEE = new Set<TAmmoType>([
