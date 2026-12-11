@@ -37,10 +37,23 @@ export function startMenuMusic(): void {
   play(music)
 }
 
+let quiet = false
+
+// focus moved by code (screen redraw), not by the user: no step sound
+export function quietFocus(target: HTMLElement | undefined): void {
+  quiet = true
+  try {
+    target?.focus()
+  } finally {
+    quiet = false
+  }
+}
+
 // one listener for all menu widgets: focus plays the step sound
 export function attachMenuSounds(): void {
   document.addEventListener("focusin", (e) => {
     const t = e.target as HTMLElement
+    if (quiet) return
     if (!(state.settings.menuSounds && state.settings.sound && t.closest?.(".menu"))) return
     if (!t.matches("button, input, select, textarea")) return
     const a = new Audio("data/Sounds/steps.ogg")

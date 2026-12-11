@@ -1,3 +1,5 @@
+import { i18n } from "../data/i18n.ts"
+import { quietFocus } from "./menuAudio.ts"
 import { state } from "./state.ts"
 
 // Tiny DOM builder for the HTML overlay screens (no innerHTML: team names are user input).
@@ -20,8 +22,29 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-export const button = (label: string, onClick: () => void, props: Props = {}): HTMLButtonElement =>
+export const button = (
+  label: string,
+  onClick: () => void,
+  props: Props = {},
+): HTMLButtonElement =>
   el("button", { type: "button", onclick: onClick, ...props }, label)
+
+// Icon-only button; the label stays for screen readers, tooltip and gamepad Back lookup
+export const iconButton = (
+  icon: string,
+  label: string,
+  onClick: () => void,
+  props: Props = {},
+): HTMLButtonElement =>
+  button(icon, onClick, {
+    title: label,
+    "aria-label": label,
+    ...props,
+    class: `icon-btn ${props.class ?? ""}`.trim(),
+  })
+
+export const backButton = (onClick: () => void): HTMLButtonElement =>
+  iconButton("\u2190", i18n("Back"), onClick)
 
 export function select(
   label: string,
@@ -54,7 +77,11 @@ export function input(
   return el("label", {}, el("span", {}, label), field)
 }
 
-export function checkbox(label: string, checked: boolean, onChange: (v: boolean) => void) {
+export function checkbox(
+  label: string,
+  checked: boolean,
+  onChange: (v: boolean) => void,
+) {
   const box = el("input", {
     type: "checkbox",
     checked,
@@ -63,12 +90,44 @@ export function checkbox(label: string, checked: boolean, onChange: (v: boolean)
   return el("label", { class: "check" }, box, el("span", {}, label))
 }
 
-// Replaces the overlay content with one screen; focuses its first control (keyboard/gamepad nav).
+// main menu and pause menu: feedback goes to the project's GitHub issues
+export const reportButton = (): HTMLButtonElement =>
+  button(i18n("Bug / Idea"), () =>
+    globalThis.open(
+      "https://github.com/entorb/hedgewarsweb/issues",
+      "_blank",
+      "noopener",
+    ),
+  )
+
+// Bottom bar of a screen, Back first (left); sticky so it stays reachable on small screens
+export const actionBar = (...buttons: HTMLElement[]): HTMLDivElement =>
+  el("div", { class: "actions" }, ...buttons)
+
+const controls = (root: Element): HTMLElement[] => [
+  ...root.querySelectorAll<HTMLElement>("button, select, input"),
+]
+
+// Replaces the overlay content with one screen. A redraw of the same screen keeps the focus on
+// the control at the same position, else the main action or first control gets it
+// (keyboard/gamepad nav); silently, so a click does not play the focus sound twice.
 export function show(screen: HTMLElement): void {
   const ui = document.getElementById("ui")
   if (!ui) return
+  const old = ui.querySelector(".menu")
+  const label = screen.getAttribute("aria-label")
+  const at =
+    old && label && old.getAttribute("aria-label") === label
+      ? controls(old).indexOf(document.activeElement as HTMLElement)
+      : -1
   ui.replaceChildren(screen)
-  screen.querySelector<HTMLElement>("button, select, input")?.focus()
+  const list = controls(screen)
+  quietFocus(
+    at >= 0
+      ? list[Math.min(at, list.length - 1)]
+      : (screen.querySelector<HTMLElement>(".primary:not(:disabled)") ??
+          list[0]),
+  )
 }
 
 export function clearUi(): void {

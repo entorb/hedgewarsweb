@@ -2,13 +2,14 @@
 // hog names and hats, random generators from namegen.cpp.
 
 import data from "virtual:hw-data"
-import { i18n } from "../data/i18n.ts"
+import { i18n, lang } from "../data/i18n.ts"
 import { uniqueName } from "../data/rules.ts"
+import { randomTeamName } from "../data/teamNames.ts"
 import { createNamegen, newTeam, type Team } from "../data/teams.ts"
 import { effectiveBinds } from "../input/binds.ts"
 import { bindsEditor } from "./bindsEditor.ts"
-import { button, el, input, select, show } from "./dom.ts"
-import { itemGrid } from "./setupChoosers.ts"
+import { actionBar, backButton, button, el, input, select, show } from "./dom.ts"
+import { dice, imageChooser } from "./setupChoosers.ts"
 import { saveTeams, state } from "./state.ts"
 
 const DATA = "data"
@@ -18,27 +19,29 @@ const namegen = createNamegen(data, async (path) => {
   return res.ok ? res.text() : ""
 })
 
+// setup "Number of teams" raised past the stored teams: roll looks and name like Qt's dice
+export async function randomizeNewTeam(team: Team): Promise<void> {
+  const copy = structuredClone(team)
+  await namegen.randomEverything(copy)
+  Object.assign(team, { ...copy, name: team.name, difficulty: team.difficulty })
+  const name = uniqueName(
+    randomTeamName(lang),
+    state.teams.filter((t) => t !== team).map((t) => t.name),
+  )
+  for (const p of state.prefs.playing) if (p.name === team.name) p.name = name
+  team.name = name
+  void saveTeams()
+}
+
 export const difficultyNames: readonly (readonly [string, string])[] = [
   ["0", i18n("Human")],
-  ...[1, 2, 3, 4, 5].map((l) => [String(l), i18n("Computer (Level %1)", 6 - l)] as const),
+  // engine 5 (weakest) .. 1 (strongest), listed as Level 1 .. 5
+  ...[5, 4, 3, 2, 1].map((l) => [String(l), i18n("Computer (Level %1)", 6 - l)] as const),
 ]
 
 // First 32×32 frame of a sprite strip (hats, graves, fort icons)
 const icon = (path: string): HTMLElement =>
   el("i", { class: "icon", style: `background-image: url("${DATA}/${encodeURI(path)}")` })
-
-interface PickerProps {
-  label: string
-  options: readonly string[]
-  value: string
-  set: (v: string) => void
-  preview: (v: string) => HTMLElement
-  roll?: () => void
-}
-
-// Qt dice button: re-roll one item (pageeditteam.cpp btnRandom*)
-const dice = (title: string, roll: () => void): HTMLButtonElement =>
-  button("\u{1F3B2}", roll, { title, "aria-label": title })
 
 // pageeditteam.cpp testSound: one of five voice lines, missing files are ignored
 const testLines = ["Illgetyou", "Incoming", "Stupid", "Coward", "Firstblood"]
@@ -69,44 +72,25 @@ function renameTeam(team: Team, wanted: string, redraw: () => void): void {
   redraw() // the input shows the resolved name
 }
 
-// Select with a preview image that follows the choice
-function picker({ label, options, value, set, preview, roll }: PickerProps): HTMLElement {
-  let img = preview(value)
-  const sel = select(label, options, value, (v) => {
-    set(v)
-    const next = preview(v)
-    img.replaceWith(next)
-    img = next
-  })
-  return el("div", { class: "row" }, sel, img, roll && dice(i18n("Randomize %1", label), roll))
-}
-
 // Qt hatprompt.cpp: grid of all hats behind the current one
-function hatPicker(hog: { hat: string }): HTMLElement {
-  let cur = icon(`Graphics/Hats/${hog.hat}.png`)
-  const name = el("span", {}, hog.hat)
-  const summary = el("summary", {}, i18n("Hat "), cur, name)
-  const items = data.hats.map((h) => ({
-    value: h,
-    title: h,
-    content: icon(`Graphics/Hats/${h}.png`),
-  }))
-  return el(
-    "details",
-    { class: "hat-chooser" },
-    summary,
-    itemGrid(items, hog.hat, (v) => {
+const hatPicker = (hog: { hat: string }): HTMLElement =>
+  imageChooser({
+    label: i18n("Hat"),
+    options: data.hats,
+    value: hog.hat,
+    set: (v) => {
       hog.hat = v
-      const next = icon(`Graphics/Hats/${v}.png`)
-      cur.replaceWith(next)
-      cur = next
-      name.textContent = v
-    }),
-  )
-}
+    },
+    preview: (v) => icon(`Graphics/Hats/${v}.png`),
+  })
 
 const flagImg = (f: string): HTMLElement =>
-  el("img", { class: "flag", alt: "", src: `${DATA}/Graphics/Flags/${encodeURI(f)}.png` })
+  el("img", {
+    class: "flag",
+    alt: "",
+    loading: "lazy",
+    src: `${DATA}/Graphics/Flags/${encodeURI(f)}.png`,
+  })
 
 function teamFields(team: Team, redraw: () => void): HTMLElement {
   const rollTo =
@@ -121,12 +105,15 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
       "div",
       { class: "row" },
       input(i18n("Name"), team.name, (v) => renameTeam(team, v.trim(), redraw), { maxlength: 40 }),
-      dice(i18n("Randomize team name"), () => void namegen.randomTeamName(team).then(redraw)),
+      dice(i18n("Randomize team name"), () => {
+        const others = state.teams.filter((t) => t !== team).map((t) => t.name)
+        renameTeam(team, uniqueName(randomTeamName(lang), others), redraw)
+      }),
     ),
     select(i18n("Player"), difficultyNames, String(team.difficulty), (v) => {
       team.difficulty = Number(v)
     }),
-    picker({
+    imageChooser({
       label: i18n("Grave"),
       roll: rollTo("grave", data.graves),
       options: data.graves,
@@ -136,7 +123,7 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
       },
       preview: (v) => icon(`Graphics/Graves/${v}.png`),
     }),
-    picker({
+    imageChooser({
       label: i18n("Fort"),
       roll: rollTo("fort", data.forts),
       options: data.forts,
@@ -146,7 +133,7 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
       },
       preview: (v) => icon(`Forts/${v}-icon.png`),
     }),
-    picker({
+    imageChooser({
       label: i18n("Flag"),
       roll: rollTo("flag", data.flags),
       options: data.flags,
@@ -276,7 +263,7 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
       team && teamKeys(team),
       el(
         "div",
-        { class: "row" },
+        { class: "row wrap" },
         button(i18n("Random hats"), () => {
           if (!team) return
           namegen.randomTeamHats(team)
@@ -284,8 +271,8 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
         }),
         button(i18n("Random names"), randomize(namegen.randomHogNames)),
         button(i18n("Random team"), randomize(namegen.randomEverything)),
-        button(i18n("Back"), back),
       ),
+      actionBar(backButton(back)),
     ),
   )
 }

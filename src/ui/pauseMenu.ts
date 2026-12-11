@@ -4,7 +4,7 @@
 import { i18n } from "../data/i18n.ts"
 import { applyVolume } from "../render/sound.ts"
 import { closeControls, isControlsOpen, openControls } from "./controlsOverlay.ts"
-import { button, el, input } from "./dom.ts"
+import { button, el, input, reportButton } from "./dom.ts"
 import { toggleFullscreen } from "./settings.ts"
 import { saveSettings, state } from "./state.ts"
 
@@ -36,6 +36,7 @@ export function openPause(onQuit: () => void): void {
       { type: "range", min: 0, max: 100 },
     ),
     button(i18n("Fullscreen"), toggleFullscreen, { disabled: !document.fullscreenEnabled }),
+    reportButton(),
     button(i18n("Quit to menu"), () => {
       closePause()
       closeControls()

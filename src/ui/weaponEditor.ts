@@ -6,7 +6,7 @@ import { defaultWeaponSets } from "../data/presets.ts"
 import { AMMO_FIELDS, ammoDigit, setAmmoDigit, uniqueName, type WeaponSet } from "../data/rules.ts"
 import { AmmozInit } from "../engine/ammoz.ts"
 import { TAmmoStrId } from "../engine/types.ts"
-import { button, el, input, show } from "./dom.ts"
+import { actionBar, backButton, button, el, input, show } from "./dom.ts"
 import { savePrefs, saveWeaponSets, state } from "./state.ts"
 
 // as ammos.ts ammoName, but without the engine state that is only set up inside a game
@@ -128,11 +128,13 @@ export function showWeaponEditor(onBack: () => void, selected = 0): void {
         { class: "weapons" },
         ...Array.from({ length: count }, (_, i) => weaponRow(set, i)),
       ),
-      button(i18n("Back"), () => {
-        void saveWeaponSets()
-        void savePrefs() // renames/deletes change prefs.weapons
-        onBack()
-      }),
+      actionBar(
+        backButton(() => {
+          void saveWeaponSets()
+          void savePrefs() // renames/deletes change prefs.weapons
+          onBack()
+        }),
+      ),
     ),
   )
 }
