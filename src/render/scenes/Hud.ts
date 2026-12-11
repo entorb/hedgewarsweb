@@ -10,6 +10,7 @@ import { saveSettings, state } from "../../ui/state.ts"
 import { isTouchDevice } from "../../ui/touchControls.ts"
 import { AmmoMenu, ammoLabel, preloadAmmoMenu } from "../ammoMenu.ts"
 import { goalsMission } from "../goals.ts"
+import { HudExtras } from "../hudExtras.ts"
 import { hudSize } from "../hudSize.ts"
 import { MissionPanel, preloadMissionIcons } from "../missionPanel.ts"
 import { queueSprite, spriteKey } from "../spriteStore.ts"
@@ -34,7 +35,7 @@ export function curAmmoProps(): number {
 const hintTexts = (touch: boolean) =>
   touch
     ? { weapons: "Ammo button: weapons", power: "Hold Fire: power" }
-    : { weapons: "Right Shift / right-click: weapons", power: "Hold Space: power" }
+    : { weapons: "E / Right Shift / right-click: weapons", power: "Hold Space: power" }
 const cTeamHealthWidth = 128 // uConsts.pas
 const BAR_H = 16 // Clan HealthTex height
 const BAR_EASE = 0.1 // shortcut: exponential ease instead of the linear cSorterWorkTime sorter animation
@@ -64,6 +65,7 @@ export class Hud extends Scene {
   private windLast = 0
   ammoMenu!: AmmoMenu // Game routes keys to it while open
   private utilityIcons!: UtilityIcons
+  private extras!: HudExtras
   private bars!: GameObjects.Graphics
   private cinema!: GameObjects.Graphics
   private cinematicSteps = 0
@@ -93,7 +95,7 @@ export class Hud extends Scene {
     const style = { fontFamily: "sans-serif", color: "#fff", stroke: "#000", strokeThickness: 4 }
     this.timer = this.add.text(8, 8, "", { ...style, fontSize: "16px" })
     this.caption = this.add
-      .text(hudSize(this).width / 2, 40, "", { ...style, fontSize: "22px" })
+      .text(hudSize(this).width / 2, 72, "", { ...style, fontSize: "22px" }) // below the weapon chip
       .setOrigin(0.5, 0)
     this.banner = this.add
       .text(hudSize(this).width / 2, hudSize(this).height / 3, "", {
@@ -124,6 +126,7 @@ export class Hud extends Scene {
     })
     this.ammoMenu = new AmmoMenu(this)
     this.utilityIcons = new UtilityIcons(this)
+    this.extras = new HudExtras(this)
     this.missionPanel = new MissionPanel(this)
     this.lastAmmo = null
     const goals = goalsMission()
@@ -161,6 +164,7 @@ export class Hud extends Scene {
     this.drawTeams()
     this.ammoMenu.update()
     this.utilityIcons.update()
+    this.extras.update(humanTurn())
   }
 
   // one-line message at the top (volume, camera, weapon)
