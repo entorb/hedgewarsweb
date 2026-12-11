@@ -29,13 +29,15 @@ function storedLang(): string {
 // no document (tests, worker): English, whatever the machine's locale is
 export const lang = detectLang(storedLang(), globalThis.document ? navigator.languages : [])
 
-export function setLang(value: string): void {
+// false when storage is blocked: a reload would lose the choice
+export function setLang(value: string): boolean {
   try {
     globalThis.localStorage.setItem(KEY, value)
   } catch {
-    return // storage blocked: a reload would lose the choice
+    return false
   }
   globalThis.location.reload()
+  return true
 }
 
 // "%1", "%2" … are replaced by args; unknown keys stay English

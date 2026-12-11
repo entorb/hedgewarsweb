@@ -70,9 +70,6 @@ const cellY = (row: number): number => BORDER + row * CELL
 export const menuScale = (screenHeight: number, touch: boolean): number =>
   Math.min(2.5, Math.max(touch ? 1.5 : 1, screenHeight / 540))
 
-// locale names are indexed by NameId, not by TAmmoType
-export const ammoLabel = (a: TAmmoType): string => tr(0, vars.Ammoz[a]?.NameId ?? 0) || ammoName(a)
-
 const AM_ANIM_MS = 200 // uWorld.pas AMAnimDuration
 
 export const preloadAmmoMenu = (scene: Scene): void => {
@@ -112,7 +109,7 @@ function tooltipText(a: TAmmoType): string {
   const id = vars.Ammoz[a]?.NameId ?? 0
   const extra = skipTurns(a) >= 0 ? `\n\n${tr(1, TMsgStrId.sidNotYetAvailable)}` : ""
   const body = [tr(3, id), "", ...tr(4, id).split("|")].join("\n")
-  return `${ammoLabel(a)}\n${body}${extra}`
+  return `${ammoName(a)}\n${body}${extra}`
 }
 
 export class AmmoMenu {
@@ -182,7 +179,7 @@ export class AmmoMenu {
     ] as const)
       this.frame.lineStyle(width, color).strokeRoundedRect(cellX(c.col), cellY(c.row), MAT, MAT, 7)
     const count = e.Count < AMMO_INFINITE ? `  ${e.Count}` : ""
-    this.label.setText(`${ammoLabel(e.AmmoType)}${count}`)
+    this.label.setText(`${ammoName(e.AmmoType)}${count}`)
     // uWorld.pas ShowAmmoMenu: left of the menu, kept 40 px above the screen bottom
     this.tooltip.setText(tooltipText(e.AmmoType)).setVisible(true)
     this.tooltip.setPosition(
