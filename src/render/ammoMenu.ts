@@ -53,8 +53,7 @@ const cellTint = (a: TAmmoType): number => {
 
 // uInputHandler.pas CheckDefaultSlotKeys: F1..F10 still select slots 1..10 for the current team
 function usesDefaultSlotKeys(): boolean {
-  const team = state.teams.find((t) => t.name === vars.CurrentTeam?.TeamName)
-  const binds = effectiveBinds(team?.binds, state.settings.binds)
+  const binds = effectiveBinds(state.settings.binds)
   return Array.from({ length: 10 }, (_, i) => binds[`F${i + 1}`] === `slot${i + 1}`).every(Boolean)
 }
 

@@ -11,11 +11,9 @@ describe("binds", () => {
     expect(defaultBinds.Space).toBe("attack")
   })
 
-  it("team overrides global overrides default", () => {
+  it("global overrides default", () => {
     const g = { KeyA: "left" } as const
-    const t = { KeyB: "left" } as const
-    expect(effectiveBinds(t, g)).toBe(t)
-    expect(effectiveBinds(undefined, g)).toBe(g)
+    expect(effectiveBinds(g)).toBe(g)
     expect(effectiveBinds()).toBe(defaultBinds)
   })
 })

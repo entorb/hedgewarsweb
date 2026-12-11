@@ -32,7 +32,7 @@ export type Action =
   | `slot${Digit}`
   | `timer${1 | 2 | 3 | 4 | 5}`
 
-// KeyboardEvent.code → action. Stored per team later (Team.Binds).
+// KeyboardEvent.code → action, one global map (no per-team keys).
 export type Binds = Readonly<Record<string, Action>>
 
 const fKeys = Object.fromEntries(

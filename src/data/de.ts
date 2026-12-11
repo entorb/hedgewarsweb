@@ -228,7 +228,6 @@ export const de: Readonly<Record<string, string>> = {
   "Randomize voice": "Zufällige Stimme",
   "Hog %1": "Igel %1",
   "Randomize name of hog %1": "Zufälliger Name für Igel %1",
-  "Keys of this team": "Tasten dieses Teams",
   "Delete team '%1'?": "Team „%1“ löschen?",
   Team: "Team",
   New: "Neu",

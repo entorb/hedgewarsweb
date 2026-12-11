@@ -6,8 +6,6 @@ import { i18n, lang } from "../data/i18n.ts"
 import { uniqueName } from "../data/rules.ts"
 import { randomTeamName } from "../data/teamNames.ts"
 import { createNamegen, newTeam, type Team } from "../data/teams.ts"
-import { effectiveBinds } from "../input/binds.ts"
-import { bindsEditor } from "./bindsEditor.ts"
 import { actionBar, backButton, button, el, input, select, show } from "./dom.ts"
 import { dice, imageChooser } from "./setupChoosers.ts"
 import { saveTeams, state } from "./state.ts"
@@ -184,21 +182,6 @@ function hogFields(team: Team, redraw: () => void): HTMLElement {
   )
 }
 
-// Qt pageeditteam: keys of this team; unset follows the global keys from the settings
-function teamKeys(team: Team): HTMLElement {
-  return el(
-    "details",
-    {},
-    el("summary", {}, i18n("Keys of this team")),
-    bindsEditor(
-      () => effectiveBinds(team.binds, state.settings.binds),
-      (b) => {
-        team.binds = b // NOSONAR
-      },
-    ),
-  )
-}
-
 // bumped whenever the editor is (re)drawn: pending randomizations of a replaced editor are dropped
 let editorGen = 0
 
@@ -260,7 +243,6 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
         button(i18n("Delete"), remove, { disabled: state.teams.length <= 2 }),
       ),
       team && el("div", { class: "columns" }, teamFields(team, redraw), hogFields(team, redraw)),
-      team && teamKeys(team),
       el(
         "div",
         { class: "row wrap" },

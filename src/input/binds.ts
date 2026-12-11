@@ -1,5 +1,5 @@
 // Key rebinding (QTfrontend binds.cpp / pageoptions.cpp / pageeditteam.cpp): one key per action,
-// a global map in settings and an optional override per team (Team.binds).
+// one global map in settings (no per-team keys).
 import { type Action, type Binds, defaultBinds } from "./actions.ts"
 
 // Gives `code` to `action`: the action's old keys go, the key's old action ends up unbound.
@@ -13,6 +13,4 @@ export function rebind(binds: Binds, action: Action, code: string): Binds {
 export const keysFor = (binds: Binds, action: Action): string[] =>
   Object.keys(binds).filter((k) => binds[k] === action)
 
-// precedence: team override, then the global map, then the defaults
-export const effectiveBinds = (team?: Binds, global?: Binds): Binds =>
-  team ?? global ?? defaultBinds
+export const effectiveBinds = (global?: Binds): Binds => global ?? defaultBinds
