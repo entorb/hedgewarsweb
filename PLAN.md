@@ -17,7 +17,7 @@ Port of Hedgewars 1.0.3 (`original/`) to a TypeScript/Phaser 4 PWA. Design, deci
 | 9 Optional | postponed ("Postponed": replay oracle with v3, drawn maps = A6) |
 | 10 Display, controls, menus | done (10a–10l; DONE.md §10) |
 | 11 Lua + content (A1–A5) | todo |
-| 12 Localization EN + DE (A7) | todo |
+| 12 Localization EN + DE (A7) | done (menu strings hand-written in `data/de.ts`); Lua `de.lua` after 11 |
 
 Item ids (A1…, C4…) below; refs are `unit.Routine:line` in `original/hedgewars/` or Qt files in `original/QTfrontend/`. Size: S < 1 session, M = 1, L = 2–4, XL = more. Per item: validate against the ref first (false positive → verdict in `scripts/parity_verdicts.tsv`). Gap audit method: DONE.md §12.
 
@@ -34,15 +34,6 @@ Item ids (A1…, C4…) below; refs are `unit.Routine:line` in `original/hedgewa
 - 11a spike decides the VM, 5.1 shims (`unpack`, `table.getn`, `%d`, float `tostring`), `script.ts` hook bus. Then API in bulk (11b–11c, Opus), styles (11d), training/missions/mission maps (11e), campaigns (11f).
 - `ScriptReader` feeds file bytes into RNG (`AddRandomness`): load scripts through it from the start (determinism, replays need identical ticks).
 - Lua VM (2026-12-10, context7, unverified in code): neither candidate is Lua 5.1. fengari = Lua 5.3 in pure JS, synchronous, patchable; wasmoon = Lua 5.4 in WASM, async `createEngine`, `.wasm` defaults to unpkg (must be self-hosted for offline PWA). Scripts (98 files) use `unpack` (24 files), `table.getn` (7), `%d` (39): shims needed in either; 5.3+ prints `5/1` as `5.0` (captions). Recommendation: fengari (sync tick calls, Node tests without async init, number-to-string patchable); risk: unmaintained since ~2020.
-
-## Phase 12 – Localization (EN + DE)
-
-| Id | Missing | Refs | Size |
-|---|---|---|---|
-| A7 | Localization: only `en.txt` shipped, no language choice. Scope EN + DE only (`de.txt`, `de.lua`, `hedgewars_de.ts`), no CJK font | `ui/page/pageoptions.cpp:658`, `vite.config.ts:11` | L |
-
-- Engine `Data/Locale/<lang>.txt` (uLocale.pas), menu from `hedgewars_de.ts` (Qt XML, build-time convert), script `<lang>.lua` (after 11). Language setting persisted. `vite.config.ts:11` keeps only `en`/`de`.
-- Fixes the [12] `GetEventString` counts leftover for the loaded locale.
 
 ## Postponed / not planned
 
@@ -63,12 +54,11 @@ Probably not worth porting (decide, then record as N/A in `scripts/parity_verdic
 
 ## Leftovers (open; tag = phase that takes it, or the session it came from)
 
-- [12] Event strings: `GetEventString` uses 1.0.3 en.txt variant counts (`COUNTS`); the original uses the loaded locale's counts (players with different locales desync). Reset-to-default only for built-in names (deleted built-ins not restorable).
+- [12] Reset-to-default only for built-in names (deleted built-ins not restorable). Not translated: credits entries, scheme/weapon set/theme/map/hat names. Script `de.lua` follows Lua (11).
 - [9] Not browser-checked: splash/droplets, crate spawn portal (use a real crate spawn, hand-made gears never step in the harness), kamikaze pose, Valkyries music/cinematic bars, teleport/tardis anim, feather/egg/note sprites, land gun fuel text, piano pause, jetpack underwater contour, birdy animation, SD sky/flake variants (force `vars.SuddenDeathDmg`; drowning barrel frame missing).
 - [9] Skipped visuals: weSea water walls, no-place warning texture, censored kamikaze sprite, sorter linear bar (unclear, not in Qt), crate spawn vgtDust sparkles, explosion Tint, AddBounceEffectForGear sprite, RC plane PlayTaunt, mobile rumble, creeper (disabled in 1.0.3).
 - [C4] Chat UI for `hogsay` (AddChatString log skipped, WrapText = greedy space wrap).
 - [9] Perf: untraced 16.5 ms engine tick + 127 ms longtasks in the all-weapons AI match.
-- [12] Locale ammo names/captions (enum-derived English now).
 - [11] Mission maps (11e).
 - [9] mgDrawn, `rqLowRes`, multi-frame water sprites, `cRopeLayers` > 1, `Reserved/` hats.
 - [10] Menus: delete confirm/alert are native dialogs (no pad nav); colliding team rename keeps the typed name in the input until redraw; built-in scheme/set protection by name only (renamed built-in = deletable). No pad rebinding UI; Settings no longer shows pad glyphs (overlay only).

@@ -9,6 +9,8 @@
 
 ## Drawing
 
+- Weapon names: `ammoName(a)` (`engine/ammos.ts`). Locale ammo sections are indexed by `Ammoz[a].NameId`, never by `TAmmoType`.
+- Wheel and edge-scroll mouse use window listeners, not Phaser input (Phaser reads wheel deltas first, which hides Firefox line mode, and loses the mouse outside the canvas).
 - Pascal frames run down the first column: `spriteStore.ts` `frameIndex`.
 - `DrawSpriteRotated` (no `F`) stretches the whole texture over 2·Width × 2·Height (projectiles, hand sprites): use frame `"__BASE"` + `setDisplaySize` (`gearView.ts` `flightSprites`, `hogView.ts` `Hand.framed`). Only `…RotatedF`/`PivotedF` take a frame.
 - Hedgehog.png: 8×8 sheet of 32 px frames, frame = `Pos*8 + Step`. Hog sprite center (x+1, y-3), hat (x+1, y-8).
@@ -29,9 +31,9 @@
 
 Setup:
 
-- Dev server (port 5174 if 5173 taken: `--url`): `node scripts/smoke_game.mjs --size 960x540 --click "Local game" --wait 1500 --at 680,645` (Start button needs `--at`). Prints page errors, screenshot `tmp/smoke.png`. UI acceptance: `scripts/sr_accept.mjs`.
+- Dev server (port 5174 if 5173 taken: `--url`): `node scripts/smoke_game.mjs --size 960x540 --click "New game" --click "Random game"`. Prints page errors, screenshot `tmp/smoke.png`. UI acceptance: `scripts/sr_accept.mjs`.
 - Text assertions before screenshots (a screenshot stays in context). Pipe Playwright output `| cut -c1-200 | head -8`.
-- Custom script: `playwright-core`, launch args from `smoke_game.mjs`. Start a game via "Quick game", or "Local game" → Start; `?seed=` alone does not leave the menu. Map select values: `gen:N`, `map:<Name>`.
+- Custom script: `playwright-core`, launch args from `smoke_game.mjs`. Start a game via "New game" → "Random game" (choice buttons: match names with a regex, the hint is part of the name), or "Custom game" → "Next" → "Start"; `?seed=` alone does not leave the menu. Map select values: `gen:N`, `map:<Name>`.
 - First game auto-opens Controls (game paused, `GameTicks` 0): click "Close" first. Early turns are often bots: wait for `vars.CurrentHedgehog?.BotLevel === 0`. Captions expire during ready time: collect while polling.
 
 State access:
