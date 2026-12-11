@@ -189,7 +189,7 @@ function chTimerU(): void {
 
 // uCommandHandlers.pas:36 chGenCmd 'R': end the Get Ready phase (no IPC to send)
 function chGenCmd(s: string): void {
-  if (s[0] === "R" && vars.ReadyTimeLeft > 0) vars.ReadyTimeLeft = 0
+  if (s.startsWith("R") && vars.ReadyTimeLeft > 0) vars.ReadyTimeLeft = 0
 }
 
 // uCommandHandlers.pas:456

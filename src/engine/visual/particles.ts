@@ -18,7 +18,8 @@ import {
 } from "./visualGears.ts"
 
 const cDrownSpeedf = 0.06
-const K = 0.000_003_865_470_5 // uVisualGearsList.pas flake/bubble dX scale // NOSONAR
+// uVisualGearsList.pas flake/bubble dX scale
+const K = 0.000_003_865_470_5 // NOSONAR
 const randMargin = 50
 
 // uVariables.pas initScreenSpaceVars: cMinZoomLevel (3.5) * cScreenWidth beyond the land
