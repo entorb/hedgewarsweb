@@ -26,7 +26,12 @@ const AMSlotSize = 32 // uConsts.pas AMSlotSize = 33 with the 1 px grid line bel
 const TINT_UTILITY = 0x00_72_b2
 const TINT_MELEE = 0xe6_9f_00
 const TINT_RANGED = 0xcc_79_a7
-const TINT_ALPHA = 0.9
+const TINT_STRATEGIC = 0x00_9e_73
+const AIR_SLOT = 5 // air strikes, piano, air mine (F6)
+// comic look
+const INK = 0x1a_1a_1a
+const PAPER = 0xff_f3_d0
+const FONT = "'Chalkboard SE', 'Comic Neue', 'Comic Sans MS', cursive"
 // melee = hits only adjacent (contact): punch, whip, bat, hammer, kamikaze, seduction; tools pick hammer and
 // blow torch dig/hit adjacent only. Knife is thrown: ranged.
 const MELEE = new Set<TAmmoType>([
@@ -41,6 +46,7 @@ const MELEE = new Set<TAmmoType>([
 ])
 
 const cellTint = (a: TAmmoType): number => {
+  if (vars.Ammoz[a]?.Slot === AIR_SLOT) return TINT_STRATEGIC
   if (((vars.Ammoz[a]?.Ammo.Propz ?? 0) & ammoprop_Utility) !== 0) return TINT_UTILITY
   return MELEE.has(a) ? TINT_MELEE : TINT_RANGED
 }
@@ -52,8 +58,20 @@ function usesDefaultSlotKeys(): boolean {
   return Array.from({ length: 10 }, (_, i) => binds[`F${i + 1}`] === `slot${i + 1}`).every(Boolean)
 }
 
-const CELL = AMSlotSize + 1
-const BORDER = 2
+const MAT_PAD = 3 // category color around the icon
+const MAT = AMSlotSize + MAT_PAD * 2
+const CELL = MAT + 2
+const BORDER = 8
+
+const cellX = (col: number): number => BORDER + (col + 1) * CELL // + slot number column
+const cellY = (row: number): number => BORDER + row * CELL
+
+// web addition: the menu grows with the screen
+export const menuScale = (screenHeight: number, touch: boolean): number =>
+  Math.min(2.5, Math.max(touch ? 1.5 : 1, screenHeight / 540))
+
+// locale names are indexed by NameId, not by TAmmoType
+export const ammoLabel = (a: TAmmoType): string => tr(0, vars.Ammoz[a]?.NameId ?? 0) || ammoName(a)
 
 const AM_ANIM_MS = 200 // uWorld.pas AMAnimDuration
 
@@ -90,13 +108,11 @@ export function stepHighlight(rowLens: readonly number[], cur: Cell, dx: number,
 }
 
 // uStore.pas RenderWeaponTooltip: name, caption, description, availability note
-const TOUCH_SCALE = 1.5
-
 function tooltipText(a: TAmmoType): string {
   const id = vars.Ammoz[a]?.NameId ?? 0
   const extra = skipTurns(a) >= 0 ? `\n\n${tr(1, TMsgStrId.sidNotYetAvailable)}` : ""
   const body = [tr(3, id), "", ...tr(4, id).split("|")].join("\n")
-  return `${tr(0, id) || ammoName(a)}\n${body}${extra}`
+  return `${ammoLabel(a)}\n${body}${extra}`
 }
 
 export class AmmoMenu {
@@ -116,20 +132,20 @@ export class AmmoMenu {
 
   constructor(private readonly scene: Scene) {
     this.root = scene.add.container(0, 0).setVisible(false).setDepth(20)
-    this.root.setScale(isTouchDevice() ? TOUCH_SCALE : 1) // bigger cells for fingers
     this.label = scene.add.text(0, 0, "", {
-      fontFamily: "sans-serif",
-      fontSize: "13px",
-      color: "#fff",
+      fontFamily: FONT,
+      fontSize: "15px",
+      fontStyle: "bold",
+      color: "#1a1a1a",
     })
     this.frame = scene.add.graphics()
     this.tooltip = scene.add
       .text(0, 0, "", {
-        fontFamily: "sans-serif",
-        fontSize: "13px",
-        color: "#fff",
-        backgroundColor: "#000000d0",
-        padding: { x: 8, y: 6 },
+        fontFamily: FONT,
+        fontSize: "14px",
+        color: "#1a1a1a",
+        backgroundColor: "#fff3d0",
+        padding: { x: 10, y: 8 },
         wordWrap: { width: 320 },
       })
       .setDepth(20)
@@ -160,16 +176,18 @@ export class AmmoMenu {
       this.tooltip.setVisible(false)
       return
     }
-    this.frame
-      .lineStyle(2, 0xff_ff_ff)
-      .strokeRect(BORDER + (c.col + 1) * CELL, BORDER + c.row * CELL, AMSlotSize, AMSlotSize)
+    for (const [width, color] of [
+      [6, INK],
+      [2, 0xff_ff_ff],
+    ] as const)
+      this.frame.lineStyle(width, color).strokeRoundedRect(cellX(c.col), cellY(c.row), MAT, MAT, 7)
     const count = e.Count < AMMO_INFINITE ? `  ${e.Count}` : ""
-    this.label.setText(`${ammoName(e.AmmoType)}${count}`)
+    this.label.setText(`${ammoLabel(e.AmmoType)}${count}`)
     // uWorld.pas ShowAmmoMenu: left of the menu, kept 40 px above the screen bottom
     this.tooltip.setText(tooltipText(e.AmmoType)).setVisible(true)
     this.tooltip.setPosition(
-      this.baseX - this.tooltip.width - 3,
-      Math.min(this.root.y + 1, hudSize(this.scene).height - this.tooltip.height - 40),
+      this.baseX - this.tooltip.displayWidth - 6,
+      Math.min(this.root.y + 1, hudSize(this.scene).height - this.tooltip.displayHeight - 40),
     )
   }
 
@@ -222,28 +240,33 @@ export class AmmoMenu {
     this.root.removeAll(true)
     const slots = visibleSlots(ammo)
     this.cells = slots.map((slot) => (ammo[slot] ?? []).filter(shownEntry))
-    const w = BORDER * 2 + (cMaxSlotAmmoIndex + 2) * CELL - 1 // + slot number column
-    const h = BORDER * 2 + (slots.length + 1) * CELL - 1
+    const w = cellX(cMaxSlotAmmoIndex + 1) + BORDER
+    const h = cellY(slots.length + 1) + BORDER
     const bg = this.scene.add.graphics()
-    bg.fillStyle(0xa0_a0_a0).fillRect(0, 0, w, h)
-    bg.fillStyle(0x00_00_00).fillRect(BORDER, BORDER, w - BORDER * 2, h - BORDER * 2)
+    bg.fillStyle(INK, 0.4).fillRoundedRect(7, 7, w, h, 14) // drop shadow
+    bg.fillStyle(PAPER).fillRoundedRect(0, 0, w, h, 14)
+    bg.lineStyle(4, INK).strokeRoundedRect(0, 0, w, h, 14)
     this.root.add(bg)
     const fKeys = usesDefaultSlotKeys()
     for (const [row, entries] of this.cells.entries()) {
       this.addSlotNumber(row, `${fKeys ? "F" : ""}${(slots[row] ?? 0) + 1}`)
-      for (const [col, e] of entries.entries()) this.addCell(e, { row, col })
+      for (const [col, e] of entries.entries()) this.addCell(bg, e, { row, col })
     }
-    this.label.setPosition(BORDER + 4, h - BORDER - CELL + 8).setText("")
+    this.label.setPosition(BORDER + 4, cellY(slots.length) + 8).setText("")
     this.root.add([this.label, this.frame])
     // web addition: shrink to fit small (portrait) viewports
     const hud = hudSize(this.scene)
-    this.root.setScale(
-      Math.min(
-        isTouchDevice() ? TOUCH_SCALE : 1,
-        (hud.width - AMSlotSize) / w,
-        (hud.height - AMSlotSize) / h,
-      ),
+    const scale = Math.min(
+      menuScale(this.scene.scale.height, isTouchDevice()),
+      (hud.width - AMSlotSize) / w,
+      (hud.height - AMSlotSize) / h,
     )
+    this.root.setScale(scale)
+    this.tooltip.setScale(scale)
+    // render text at its on-screen size, else the scaling blurs it
+    const resolution = Math.ceil(scale * state.settings.uiScale)
+    for (const o of [...this.root.list, this.tooltip])
+      if (o.type === "Text") (o as GameObjects.Text).setResolution(resolution)
     this.builtWidth = hud.width
     this.builtHeight = hud.height
     // uWorld.pas: bottom right corner of the screen, one slot size off the edges
@@ -268,19 +291,25 @@ export class AmmoMenu {
   // uWorld.pas USE_AM_NUMCOLUMN: "F1".. when the slot keys are the defaults, else "1"..
   private addSlotNumber(row: number, text: string): void {
     const t = this.scene.add
-      .text(BORDER + AMSlotSize / 2, BORDER + row * CELL + AMSlotSize / 2, text, {
-        fontFamily: "sans-serif",
-        fontSize: "14px",
+      .text(BORDER + MAT / 2, cellY(row) + MAT / 2, text, {
+        fontFamily: FONT,
+        fontSize: "16px",
+        fontStyle: "bold",
         color: "#fff",
+        stroke: "#1a1a1a",
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
     this.root.add(t)
   }
 
-  private addCell(e: TAmmo, c: Cell): void {
-    const x = BORDER + (c.col + 1) * CELL
-    const y = BORDER + c.row * CELL
+  private addCell(mats: GameObjects.Graphics, e: TAmmo, c: Cell): void {
     const a = e.AmmoType
+    // icons are opaque: the category color shows as a mat around them
+    mats.fillStyle(cellTint(a)).fillRoundedRect(cellX(c.col), cellY(c.row), MAT, MAT, 7)
+    mats.lineStyle(1.5, INK).strokeRoundedRect(cellX(c.col), cellY(c.row), MAT, MAT, 7)
+    const x = cellX(c.col) + MAT_PAD
+    const y = cellY(c.row) + MAT_PAD
     const st = skipTurns(a)
     const spr = st >= 0 ? TSprite.sprAMAmmosBW : TSprite.sprAMAmmos
     const icon = this.scene.add
@@ -289,9 +318,7 @@ export class AmmoMenu {
       .setInteractive()
     icon.on("pointerover", () => this.setHighlight(c))
     icon.on("pointerdown", () => this.select(a))
-    // icons are opaque: a fill under them stays invisible, so frame the cell instead
-    const frame = this.scene.add.rectangle(x + 1, y + 1, AMSlotSize - 2, AMSlotSize - 2)
-    this.root.add([icon, frame.setOrigin(0).setStrokeStyle(2, cellTint(a), TINT_ALPHA)])
+    this.root.add(icon)
     if (st >= 0 && st < 100) {
       const turns = this.scene.add
         .sprite(x + AMSlotSize - 16, y + AMSlotSize + 1 - 16, spriteKey(TSprite.sprTurnsLeft))

@@ -1,6 +1,4 @@
 import { type GameObjects, Scene } from "phaser"
-import { tr } from "../../data/locale.ts"
-import { ammoName } from "../../engine/ammos.ts"
 import { ammoprop_Power, sfMax } from "../../engine/consts.ts"
 import { onEngineEvent } from "../../engine/events.ts"
 import { hwFloat2Float } from "../../engine/fixed.ts"
@@ -10,7 +8,7 @@ import { TAmmoType, TScreenFade, TSprite } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
 import { saveSettings, state } from "../../ui/state.ts"
 import { isTouchDevice } from "../../ui/touchControls.ts"
-import { AmmoMenu, preloadAmmoMenu } from "../ammoMenu.ts"
+import { AmmoMenu, ammoLabel, preloadAmmoMenu } from "../ammoMenu.ts"
 import { goalsMission } from "../goals.ts"
 import { hudSize } from "../hudSize.ts"
 import { MissionPanel, preloadMissionIcons } from "../missionPanel.ts"
@@ -178,7 +176,7 @@ export class Hud extends Scene {
     const prev = this.lastAmmo
     this.lastAmmo = { hog, ammo }
     if (prev?.hog === hog && prev.ammo !== ammo && humanTurn() && ammo !== TAmmoType.amNothing)
-      this.say(tr(0, ammo) || ammoName(ammo))
+      this.say(ammoLabel(ammo))
   }
 
   // uWorld.pas:1428 cinematic bars for bot/remote turns (autoCameraOn assumed). Pascal's HUD hide
