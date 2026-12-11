@@ -58,5 +58,7 @@ export const setEventStrings = (variants: string[][]): void => {
 export function GetEventString(e: TEventId, name = ""): string {
   const i = GetRandom(COUNTS[e] ?? 1)
   // function replacer: `$&`-style patterns in a player name stay literal
-  return (state.variants[e]?.[i] ?? EN[e] ?? "").replace("%1", () => name)
+  // other locales have other counts: wrap around, the RNG call stays language-independent
+  const loaded = state.variants[e]
+  return (loaded?.[i % loaded.length] ?? EN[e] ?? "").replace("%1", () => name)
 }

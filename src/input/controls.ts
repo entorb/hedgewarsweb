@@ -1,4 +1,5 @@
 // Controls reference for a bind map: controls overlay (rebinding lives in ui/bindsEditor.ts).
+import { i18n } from "../data/i18n.ts"
 import { type Action, type Binds, defaultBinds } from "./actions.ts"
 import { keysFor } from "./binds.ts"
 
@@ -26,7 +27,7 @@ const named: Readonly<Record<string, string>> = {
 
 // KeyboardEvent.code → what is printed on the key (US layout)
 export function keyLabel(code: string): string {
-  if (named[code]) return named[code]
+  if (named[code]) return i18n(named[code])
   if (code.startsWith("Digit") || code.startsWith("Key"))
     return code.slice(code.startsWith("Key") ? 3 : 5)
   return code
@@ -101,11 +102,11 @@ const tabs: readonly (readonly [string, readonly RowDef[]])[] = [
 
 export const controlTabs = (binds: Binds = defaultBinds): ControlTab[] =>
   tabs.map(([name, rows]) => ({
-    name,
+    name: i18n(name),
     rows: rows.map(([label, a, pad]) => ({
-      label,
-      keys: typeof a === "string" ? a : keysText(binds, a),
-      pad: pad ?? "",
+      label: i18n(label),
+      keys: typeof a === "string" ? i18n(a) : keysText(binds, a),
+      pad: i18n(pad ?? ""),
     })),
   }))
 

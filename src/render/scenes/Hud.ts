@@ -1,4 +1,5 @@
 import { type GameObjects, Scene } from "phaser"
+import { i18n } from "../../data/i18n.ts"
 import { ammoprop_Power, sfMax } from "../../engine/consts.ts"
 import { onEngineEvent } from "../../engine/events.ts"
 import { hwFloat2Float } from "../../engine/fixed.ts"
@@ -34,8 +35,8 @@ export function curAmmoProps(): number {
 // web addition: one-time captions at the first human turn (persisted in settings.hintsShown)
 const hintTexts = (touch: boolean) =>
   touch
-    ? { weapons: "Ammo button: weapons", power: "Hold Fire: power" }
-    : { weapons: "E / Right Shift / right-click: weapons", power: "Hold Space: power" }
+    ? { weapons: i18n("Ammo button: weapons"), power: i18n("Hold Fire: power") }
+    : { weapons: i18n("E / Right Shift / right-click: weapons"), power: i18n("Hold Space: power") }
 const cTeamHealthWidth = 128 // uConsts.pas
 const BAR_H = 16 // Clan HealthTex height
 const BAR_EASE = 0.1 // shortcut: exponential ease instead of the linear cSorterWorkTime sorter animation
@@ -155,7 +156,8 @@ export class Hud extends Scene {
     this.drawCinematic(delta)
     this.drawFade(delta)
     const team = vars.CurrentTeam?.TeamName ?? ""
-    const ready = vars.ReadyTimeLeft > 0 ? ` ready ${Math.ceil(vars.ReadyTimeLeft / 1000)}` : ""
+    const ready =
+      vars.ReadyTimeLeft > 0 ? ` ${i18n("ready %1", Math.ceil(vars.ReadyTimeLeft / 1000))}` : ""
     this.timer.setText(`${team}  ${Math.ceil(vars.TurnTimeLeft / 1000)}s${ready}`)
     if (this.time.now > this.captionUntil) this.caption.setText("")
     this.showBanner()
@@ -239,7 +241,7 @@ export class Hud extends Scene {
     if (t !== this.bannerTeam) {
       this.bannerTeam = t
       if (t && humanTurn()) {
-        this.banner.setText(`Next: ${t.TeamName}`).setColor(cssColor(teamColor(t)))
+        this.banner.setText(i18n("Next: %1", t.TeamName)).setColor(cssColor(teamColor(t)))
         this.bannerUntil = this.time.now + BANNER_MS
       }
     }

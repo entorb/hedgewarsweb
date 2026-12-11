@@ -1,4 +1,5 @@
 // Key rebinding list (pageoptions.cpp / pageeditteam.cpp "Binds"): click a key, press the new one.
+import { i18n } from "../data/i18n.ts"
 import { type Action, type Binds, defaultBinds } from "../input/actions.ts"
 import { keysFor, rebind } from "../input/binds.ts"
 import { keyLabel } from "../input/controls.ts"
@@ -34,9 +35,9 @@ const names: Record<string, string> = {
 }
 
 const label = (a: Action): string => {
-  if (a.startsWith("slot")) return `Weapon slot ${a.slice(4)}`
-  if (a.startsWith("timer")) return `Timer ${a.slice(5)} s`
-  return names[a] ?? a
+  if (a.startsWith("slot")) return i18n("Weapon slot %1", a.slice(4))
+  if (a.startsWith("timer")) return i18n("Timer %1 s", a.slice(5))
+  return i18n(names[a] ?? a)
 }
 
 // Next key press (capture phase, nothing else sees it) becomes the bind; Escape cancels.
@@ -63,7 +64,7 @@ export function bindsEditor(get: () => Binds, set: (b: Binds | undefined) => voi
     box.replaceChildren(
       ...actions.map((a) => {
         const btn = button(keysFor(binds, a).map(keyLabel).join(" / ") || "–", () => {
-          btn.textContent = "Press a key…"
+          btn.textContent = i18n("Press a key…")
           captureKey((code) => {
             if (code) set(rebind(get(), a, code))
             draw()
@@ -74,7 +75,7 @@ export function bindsEditor(get: () => Binds, set: (b: Binds | undefined) => voi
     )
   }
   draw()
-  const reset = button("Reset keys", () => {
+  const reset = button(i18n("Reset keys"), () => {
     set(undefined)
     draw()
   })

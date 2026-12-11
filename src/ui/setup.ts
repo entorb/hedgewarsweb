@@ -1,7 +1,9 @@
 // Local game setup (QTfrontend/ui/page/pagemultiplayer.cpp + gamecfgwidget + teamselect):
 // map with live preview, scheme, weapon set, playing teams with color and hog count.
+
 import data from "virtual:hw-data"
 import type { GameSetup, MapSettings, PlayingTeam } from "../data/gameConfig.ts"
+import { i18n } from "../data/i18n.ts"
 import { teamColors } from "../data/presets.ts"
 import { HEDGEHOGS_PER_TEAM } from "../data/teams.ts"
 import { landState } from "../engine/land/land.ts"
@@ -17,7 +19,7 @@ import { showWeaponEditor } from "./weaponEditor.ts"
 
 const MAX_TEAMS = 8 // cMaxTeams
 const templateFilters = ["All", "Small", "Medium", "Large", "Cavern", "Wacky"].map(
-  (t, i) => [String(i), t] as const,
+  (t, i) => [String(i), i18n(t)] as const,
 )
 const hex = (c: number): string => cssColor(viewColor(c))
 
@@ -40,21 +42,21 @@ export function buildSetup(): GameSetup | undefined {
 
 // Why the game cannot start yet, or "" when it can
 export function startProblem(teams: readonly PlayingTeam[]): string {
-  if (teams.length < 2) return "Add at least two teams."
-  if (new Set(teams.map((t) => t.color)).size < 2) return "All teams share one color (clan)."
+  if (teams.length < 2) return i18n("Add at least two teams.")
+  if (new Set(teams.map((t) => t.color)).size < 2) return i18n("All teams share one color (clan).")
   const hogs = teams.reduce((n, t) => n + t.hogCount, 0)
   if (landState.MaxHedgehogs > 0 && hogs > landState.MaxHedgehogs) {
-    return `Too many hedgehogs for this map (${hogs}/${landState.MaxHedgehogs}).`
+    return i18n("Too many hedgehogs for this map (%1/%2).", hogs, landState.MaxHedgehogs)
   }
   return ""
 }
 
 // mapContainer.cpp: generated map kinds, then the static maps
 const mapKinds: readonly (readonly [string, string])[] = [
-  ["gen:0", "Random map"],
-  ["gen:1", "Random maze"],
-  ["gen:2", "Random perlin"],
-  ["gen:4", "Forts"],
+  ["gen:0", i18n("Random map")],
+  ["gen:1", i18n("Random maze")],
+  ["gen:2", i18n("Random perlin")],
+  ["gen:4", i18n("Forts")],
   ...data.maps.map((m) => [`map:${m.name}`, m.name.replaceAll("_", " ")] as const),
 ]
 // mapContainer.cpp:284 maze styles, also used by perlin (cTemplateFilter via e$maze_size)
@@ -65,7 +67,7 @@ const mazeStyles = [
   "Small islands",
   "Medium islands",
   "Large islands",
-].map((t, i) => [String(i), t] as const)
+].map((t, i) => [String(i), i18n(t)] as const)
 
 const mapKind = (map: MapSettings): string => (map.map ? `map:${map.map}` : `gen:${map.mapgen}`)
 
@@ -112,7 +114,7 @@ function drawStaticPreview(canvas: HTMLCanvasElement, name: string): void {
 function mapOptions(map: MapSettings, refresh: () => void): HTMLElement[] {
   if (map.map) return []
   const features = input(
-    "Features",
+    i18n("Features"),
     String(map.featureSize),
     (v) => {
       map.featureSize = Number(v)
@@ -121,14 +123,14 @@ function mapOptions(map: MapSettings, refresh: () => void): HTMLElement[] {
     { type: "range", min: 1, max: 25 },
   )
   if (map.mapgen === TMapGen.mgMaze || map.mapgen === TMapGen.mgPerlin) {
-    const style = select("Style", mazeStyles, String(map.mazeSize), (v) => {
+    const style = select(i18n("Style"), mazeStyles, String(map.mazeSize), (v) => {
       map.mazeSize = Number(v)
       refresh()
     })
     return [style, features]
   }
   if (map.mapgen === TMapGen.mgForts) return [features]
-  const filter = select("Map type", templateFilters, String(map.templateFilter), (v) => {
+  const filter = select(i18n("Map type"), templateFilters, String(map.templateFilter), (v) => {
     map.templateFilter = Number(v)
     refresh()
   })
@@ -154,7 +156,7 @@ function mapPanel(onChange: () => void): HTMLElement {
       }),
     )
   }
-  const seed = input("Seed", map.seed, (v) => {
+  const seed = input(i18n("Seed"), map.seed, (v) => {
     map.seed = v
     refresh()
   })
@@ -169,7 +171,7 @@ function mapPanel(onChange: () => void): HTMLElement {
     rebuild()
     refresh()
   }
-  const kind = select("Map", mapKinds, mapKind(map), pickKind)
+  const kind = select(i18n("Map"), mapKinds, mapKind(map), pickKind)
   const chooser = mapChooser(map.map, (name) => {
     const sel = kind.querySelector("select")
     if (sel) sel.value = `map:${name}`
@@ -181,9 +183,9 @@ function mapPanel(onChange: () => void): HTMLElement {
   return el(
     "fieldset",
     {},
-    el("legend", {}, "Map"),
+    el("legend", {}, i18n("Map")),
     canvas,
-    button("New map", newSeed),
+    button(i18n("New map"), newSeed),
     kind,
     chooser,
     options,
@@ -196,18 +198,18 @@ function rulesPanel(again: () => void): HTMLElement {
   return el(
     "fieldset",
     {},
-    el("legend", {}, "Rules"),
+    el("legend", {}, i18n("Rules")),
     ...rulesSelects(again),
-    button("Edit schemes", () => showSchemeEditor(again)),
+    button(i18n("Edit schemes"), () => showSchemeEditor(again)),
     select(
-      "Weapons",
+      i18n("Weapons"),
       state.weaponSets.map((w) => w.name),
       state.prefs.weapons,
       (v) => {
         state.prefs.weapons = v
       },
     ),
-    button("Edit weapons", () => showWeaponEditor(again)),
+    button(i18n("Edit weapons"), () => showWeaponEditor(again)),
   )
 }
 
@@ -221,8 +223,8 @@ function teamRow(p: SetupPrefsEntry, update: () => void, rebuild: () => void): H
     },
     {
       class: "swatch",
-      title: "Team color (same color = same clan)",
-      "aria-label": `${p.name} color`,
+      title: i18n("Team color (same color = same clan)"),
+      "aria-label": i18n("%1 color", p.name),
     },
   )
   swatch.style.background = hex(teamColors[p.color] ?? 0)
@@ -236,7 +238,7 @@ function teamRow(p: SetupPrefsEntry, update: () => void, rebuild: () => void): H
     swatch,
     el("span", { class: "grow" }, p.name),
     input(
-      "Hogs",
+      i18n("Hogs"),
       String(p.hogCount),
       (v) => {
         p.hogCount = Math.min(HEDGEHOGS_PER_TEAM, Math.max(1, Number(v) || 1))
@@ -244,7 +246,7 @@ function teamRow(p: SetupPrefsEntry, update: () => void, rebuild: () => void): H
       },
       { type: "number", min: 1, max: HEDGEHOGS_PER_TEAM, class: "hogcount" },
     ),
-    button("✕", remove, { title: "Remove team", "aria-label": `Remove ${p.name}` }),
+    button("✕", remove, { title: i18n("Remove team"), "aria-label": i18n("Remove %1", p.name) }),
   )
 }
 
@@ -254,7 +256,7 @@ function addTeamSelect(redraw: () => void): HTMLElement | null {
   const playing = new Set(state.prefs.playing.map((p) => p.name))
   const free = state.teams.filter((t) => !playing.has(t.name)).map((t) => t.name)
   if (free.length === 0 || playing.size >= MAX_TEAMS) return null
-  return select("Add team", ["", ...free], "", (name) => {
+  return select(i18n("Add team"), ["", ...free], "", (name) => {
     const used = new Set(state.prefs.playing.map((p) => p.color))
     const color = Math.max(
       0,
@@ -273,7 +275,7 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
 
   const status = el("p", { class: "status", role: "status" })
   const start = button(
-    "Start",
+    i18n("Start"),
     () => {
       const setup = buildSetup()
       if (!setup) return
@@ -289,23 +291,23 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
   const teams = el(
     "fieldset",
     {},
-    el("legend", {}, "Teams"),
+    el("legend", {}, i18n("Teams")),
     ...state.prefs.playing.map((p) => teamRow(p, update, again)),
     addTeamSelect(again),
-    button("Edit teams", () => showTeamEditor(again)),
+    button(i18n("Edit teams"), () => showTeamEditor(again)),
   )
   update()
   show(
     el(
       "section",
-      { class: "menu wide", "aria-label": "Local game" },
-      el("h1", {}, "Local game"),
+      { class: "menu wide", "aria-label": i18n("Local game") },
+      el("h1", {}, i18n("Local game")),
       el("div", { class: "columns" }, mapPanel(update), el("div", {}, rulesPanel(again), teams)),
       status,
       el(
         "div",
         { class: "row" },
-        button("Back", () => {
+        button(i18n("Back"), () => {
           void savePrefs()
           onBack()
         }),

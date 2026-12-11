@@ -1,5 +1,6 @@
 // Controls overlay (web addition): fixed keys from controls.ts in tabs, opened by "?",
 // the HUD "?" button and once at the first game. Game keys are blocked while it is open.
+import { i18n } from "../data/i18n.ts"
 import { defaultBinds } from "../input/actions.ts"
 import { type ControlTab, controlTabs } from "../input/controls.ts"
 import { el } from "./dom.ts"
@@ -12,7 +13,7 @@ export const controlRows = (tab: ControlTab): HTMLElement[] =>
       { class: "row" },
       el("span", { class: "grow" }, r.label),
       el("kbd", {}, r.keys),
-      ...(r.pad ? [el("kbd", { class: "pad", title: "Gamepad" }, r.pad)] : []),
+      ...(r.pad ? [el("kbd", { class: "pad", title: i18n("Gamepad") }, r.pad)] : []),
     ),
   )
 
@@ -76,11 +77,16 @@ export function openControls(): void {
   }
   const box = el(
     "section",
-    { class: "menu controls", role: "dialog", "aria-modal": "true", "aria-label": "Controls" },
-    el("h1", {}, "Controls"),
+    {
+      class: "menu controls",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-label": i18n("Controls"),
+    },
+    el("h1", {}, i18n("Controls")),
     el("div", { class: "row", role: "tablist" }, ...tabs),
     panel,
-    el("button", { type: "button", onclick: closeControls }, "Close"),
+    el("button", { type: "button", onclick: closeControls }, i18n("Close")),
   )
   const onKey = (e: KeyboardEvent): void => {
     e.stopImmediatePropagation()
@@ -119,6 +125,6 @@ export function attachControlsKey(): () => void {
 export const helpButton = (): HTMLButtonElement =>
   el(
     "button",
-    { type: "button", class: "touch-h", "aria-label": "Controls (?)", onclick: openControls },
+    { type: "button", class: "touch-h", "aria-label": i18n("Controls (?)"), onclick: openControls },
     "?",
   )

@@ -1,4 +1,5 @@
 import { Scene } from "phaser"
+import { lang } from "../../data/i18n.ts"
 import { parseEventStrings, parseLocale, setLocale } from "../../data/locale.ts"
 import { setEventStrings } from "../../engine/eventStrings.ts"
 import { showMainMenu } from "../../ui/menu.ts"
@@ -16,7 +17,7 @@ export class Boot extends Scene {
   preload(): void {
     this.load.image("sky", `${THEME}/Sky.png`)
     this.load.image("horizont", `${THEME}/horizont.png`)
-    this.load.text("locale", "data/Locale/en.txt")
+    this.load.text("locale", `data/Locale/${lang}.txt`)
   }
 
   create(): void {

@@ -2,6 +2,7 @@
 // mines, barrels, graves, flames. Reads engine state each frame, never writes it.
 
 import type { GameObjects, Scene } from "phaser"
+import { i18n } from "../data/i18n.ts"
 import { GetCurAmmoEntry } from "../engine/ammos.ts"
 import {
   cMaxAngle,
@@ -227,14 +228,14 @@ function drawIceGun(g: TGear, s: Shown): void {
   s.gfx
     ?.lineStyle(4, (i << 16) | (i << 8) | 0xff, 0x40 / 255)
     .lineBetween(hx, hy, aimed ? g.Target.X : hwRound(g.X), aimed ? g.Target.Y : hwRound(g.Y))
-  s.tag?.setText(`Fuel: ${g.Damage}`).setPosition(hx, hy - 40)
+  s.tag?.setText(i18n("Fuel: %1", g.Damage)).setPosition(hx, hy - 40)
 }
 
 // uGearsRender.pas:346 land gun: only "Fuel: n" above the hog (sprite stays hidden)
 function drawLandGun(g: TGear, s: Shown): void {
   s.sprite.setVisible(false)
   const hg = g.Hedgehog?.Gear
-  if (hg) s.tag?.setText(`Fuel: ${g.Damage}`).setPosition(hwRound(hg.X), hwRound(hg.Y) - 40)
+  if (hg) s.tag?.setText(i18n("Fuel: %1", g.Damage)).setPosition(hwRound(hg.X), hwRound(hg.Y) - 40)
 }
 
 function airMineFrame(g: TGear, t: number): number {

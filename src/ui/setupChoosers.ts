@@ -1,6 +1,8 @@
 // Setup choosers (QTfrontend themeprompt.cpp, gamecfgwidget.cpp bindEntries): theme grid with
 // icons plus random button, and the scheme-to-weapon-set lock.
+
 import data from "virtual:hw-data"
+import { i18n } from "../data/i18n.ts"
 import { button, checkbox, el, select } from "./dom.ts"
 import { state } from "./state.ts"
 
@@ -28,13 +30,13 @@ export function themeChooser(current: string, onPick: (theme: string) => void): 
           onPick(t)
           mark()
         },
-        { class: "theme-btn", title: t, "aria-label": `Theme ${t}`, "data-value": t },
+        { class: "theme-btn", title: t, "aria-label": i18n("Theme %1", t), "data-value": t },
       )
       b.append(el("img", { src: themeIcon(t), alt: "", width: 24, height: 24 }))
       return b
     }),
   )
-  const random = button("Random theme", () => {
+  const random = button(i18n("Random theme"), () => {
     selected = data.themes[Math.floor(Math.random() * data.themes.length)] ?? selected
     onPick(selected)
     mark()
@@ -101,7 +103,7 @@ export function mapChooser(
   return el(
     "details",
     { class: "map-chooser" },
-    el("summary", {}, "Choose static map"),
+    el("summary", {}, i18n("Choose static map")),
     itemGrid(items, current ?? "", onPick),
   )
 }
@@ -121,7 +123,7 @@ export function rulesSelects(again: () => void): HTMLElement[] {
   }
   return [
     select(
-      "Scheme",
+      i18n("Scheme"),
       state.schemes.map((s) => s.name),
       state.prefs.scheme,
       (v) => {
@@ -129,7 +131,7 @@ export function rulesSelects(again: () => void): HTMLElement[] {
         apply(v)
       },
     ),
-    checkbox("Lock weapon set to scheme", state.prefs.bindWeapons !== false, (v) => {
+    checkbox(i18n("Lock weapon set to scheme"), state.prefs.bindWeapons !== false, (v) => {
       state.prefs.bindWeapons = v
       if (v) apply(state.prefs.scheme)
     }),

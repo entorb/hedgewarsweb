@@ -1,5 +1,7 @@
 // Credits (QTfrontend/ui/page/pageabout.cpp, contents from res/credits.csv)
+
 import { credits } from "../data/credits.ts"
+import { i18n } from "../data/i18n.ts"
 import { button, el, show } from "./dom.ts"
 
 function creditList(): HTMLElement {
@@ -16,17 +18,21 @@ export function showCredits(onBack: () => void): void {
   show(
     el(
       "section",
-      { class: "menu wide", "aria-label": "Credits" },
-      el("h1", {}, "Credits"),
+      { class: "menu wide", "aria-label": i18n("Credits") },
+      el("h1", {}, i18n("Credits")),
       el(
         "p",
         {},
-        "Hedgewars Web is an unofficial web port, not made by the original Hedgewars team. It is based on their great work at ",
+        i18n(
+          "Hedgewars Web is an unofficial web port, not made by the original Hedgewars team. It is based on their great work at ",
+        ),
         el("a", { href: "https://hedgewars.org", target: "_blank", rel: "noopener" }, "Hedgewars"),
-        ". Original authors and contributors are listed below. GPLv2, graphics and sounds under their own licenses.",
+        i18n(
+          ". Original authors and contributors are listed below. GPLv2, graphics and sounds under their own licenses.",
+        ),
       ),
       creditList(),
-      button("Back", onBack),
+      button(i18n("Back"), onBack),
     ),
   )
 }

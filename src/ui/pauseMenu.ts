@@ -1,6 +1,7 @@
 // Pause menu (web addition): Escape while the weapon menu is closed. Local pause only:
 // Game.update stops ticking while it is open. Game keys are blocked like in controlsOverlay.
 
+import { i18n } from "../data/i18n.ts"
 import { applyVolume } from "../render/sound.ts"
 import { closeControls, isControlsOpen, openControls } from "./controlsOverlay.ts"
 import { button, el, input } from "./dom.ts"
@@ -17,15 +18,15 @@ export function openPause(onQuit: () => void): void {
   const ui = document.getElementById("ui")
   if (close || !ui) return
   globalThis.dispatchEvent(new Event("blur"))
-  const resume = button("Resume", closePause, { class: "primary" })
+  const resume = button(i18n("Resume"), closePause, { class: "primary" })
   const box = el(
     "section",
-    { class: "menu", role: "dialog", "aria-modal": "true", "aria-label": "Paused" },
-    el("h1", {}, "Paused"),
+    { class: "menu", role: "dialog", "aria-modal": "true", "aria-label": i18n("Paused") },
+    el("h1", {}, i18n("Paused")),
     resume,
-    button("Controls", openControls),
+    button(i18n("Controls"), openControls),
     input(
-      "Volume",
+      i18n("Volume"),
       String(state.settings.volume),
       (v) => {
         state.settings.volume = Number(v)
@@ -34,8 +35,8 @@ export function openPause(onQuit: () => void): void {
       },
       { type: "range", min: 0, max: 100 },
     ),
-    button("Fullscreen", toggleFullscreen, { disabled: !document.fullscreenEnabled }),
-    button("Quit to menu", () => {
+    button(i18n("Fullscreen"), toggleFullscreen, { disabled: !document.fullscreenEnabled }),
+    button(i18n("Quit to menu"), () => {
       closePause()
       closeControls()
       onQuit()

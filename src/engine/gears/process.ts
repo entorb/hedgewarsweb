@@ -1,5 +1,6 @@
 // Port of uGears.pas: ProcessGears (gear loop + end-of-turn state machine), AddMiscGears,
 // AssignHHCoords, health machine, sudden death, handler table.
+import { i18n } from "../../data/i18n.ts"
 import { FreeActionsList } from "../ai/ai.ts"
 import { OnUsedAmmo, ResetWeapons } from "../ammos.ts"
 import { AddCI, TestCollisionXwithGear, TestCollisionYwithGear } from "../collisions.ts"
@@ -424,7 +425,7 @@ function suddenDeathWarn(pre: number): boolean {
   if (!(i > 0 && (i <= 3 || i === 7 || i % 50 === 0 || (i <= 25 && i % 5 === 0)))) return false
   emit({
     type: "caption",
-    text: i === 1 ? "Sudden Death next round!" : `${i} rounds until Sudden Death`,
+    text: i === 1 ? i18n("Sudden Death next round!") : i18n("%1 rounds until Sudden Death", i),
   })
   processState.delay = delaySDWarning
   processState.step++
@@ -1015,7 +1016,7 @@ export function StartSuddenDeath(): void {
     tardis.SkipTurns = 9999
     tardis.Probability = 0
   }
-  emit({ type: "caption", text: "Sudden Death!" })
+  emit({ type: "caption", text: i18n("Sudden Death!") })
   PlaySound(TSound.sndSuddenDeath)
 }
 

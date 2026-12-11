@@ -1,5 +1,6 @@
 // Port of uTeams.pas: teams/clans, turn switching, win check, team health.
 
+import { i18n } from "../data/i18n.ts"
 import {
   AddAmmoStore,
   ApplyAmmoChanges,
@@ -107,7 +108,7 @@ function announceResult(clan: TClan | null): string {
   if (clan !== null) return announceWinner(clan)
   emit({ type: "caption", text: GetEventString(TEventId.eidRoundDraw) })
   PlaySound(TSound.sndStupid, (vars.PreviousTeam ?? vars.TeamsArray[0])?.voicepack)
-  return "Round draw"
+  return i18n("Round draw")
 }
 
 // uTeams.pas:107 win caption, winner state, camera
@@ -115,7 +116,9 @@ function announceWinner(clan: TClan): string {
   const teams = clan.Teams.slice(0, clan.TeamsNumber) as TTeam[]
   const single = teams.length === 1
   const allWin = !single && (teams.length === cMaxTeams || teams.length === vars.TeamsCount)
-  const text = allWin ? "Everyone wins!" : `${teams.map((t) => t.TeamName).join(", ")} wins!`
+  const text = allWin
+    ? i18n("Everyone wins!")
+    : i18n("%1 wins!", teams.map((t) => t.TeamName).join(", "))
   // single team: random eidRoundWin caption (synced RNG), result text stays sidWinner
   emit({
     type: "caption",
@@ -389,7 +392,7 @@ function announceReady(cur: THedgehog, team: TTeam): void {
   if (vars.TurnTimeLeft > 0 && cur.BotLevel === 0) {
     PlaySound(team.ExtDriven ? TSound.sndHmm : TSound.sndYesSir, team.voicepack)
     if (vars.cHedgehogTurnTime < 1_000_000) vars.ReadyTimeLeft = vars.cReadyDelay
-    emit({ type: "caption", text: `Get ready ${team.TeamName}!` })
+    emit({ type: "caption", text: i18n("Get ready %1!", team.TeamName) })
   } else {
     if (vars.TurnTimeLeft > 0) PlaySound(TSound.sndHmm, team.voicepack)
     vars.ReadyTimeLeft = 0

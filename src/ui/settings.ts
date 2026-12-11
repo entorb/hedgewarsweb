@@ -1,5 +1,6 @@
 // Settings (QTfrontend/ui/page/pageoptions.cpp subset): audio, quality, fullscreen, controls.
 
+import { i18n } from "../data/i18n.ts"
 import { defaultBinds } from "../input/actions.ts"
 import { applyFps } from "../render/fps.ts"
 import { applyDampen, applyVolume } from "../render/sound.ts"
@@ -17,7 +18,7 @@ function controlsFieldset(): HTMLElement {
   return el(
     "fieldset",
     {},
-    el("legend", {}, "Controls"),
+    el("legend", {}, i18n("Controls")),
     bindsEditor(
       () => s.binds ?? defaultBinds,
       (b) => {
@@ -29,7 +30,7 @@ function controlsFieldset(): HTMLElement {
 }
 
 const fpsChoices = [
-  ["0", "Unlimited"],
+  ["0", i18n("Unlimited")],
   ["30", "30"],
   ["60", "60"],
   ["120", "120"],
@@ -49,25 +50,25 @@ function optionsFieldset(): HTMLElement {
   return el(
     "fieldset",
     {},
-    el("legend", {}, "Options"),
-    flag("Menu music", "menuMusic", () => (s.menuMusic ? startMenuMusic() : stopMenuMusic())),
-    flag("Menu click sounds", "menuSounds"),
-    flag("Dampen audio when losing focus", "dampen", applyDampen),
-    input("Default zoom", String(s.zoom), (v) => set("zoom")(Number(v)), {
+    el("legend", {}, i18n("Options")),
+    flag(i18n("Menu music"), "menuMusic", () => (s.menuMusic ? startMenuMusic() : stopMenuMusic())),
+    flag(i18n("Menu click sounds"), "menuSounds"),
+    flag(i18n("Dampen audio when losing focus"), "dampen", applyDampen),
+    input(i18n("Default zoom"), String(s.zoom), (v) => set("zoom")(Number(v)), {
       type: "range",
       min: 0.5,
       max: 2,
       step: 0.1,
     }),
-    select("FPS limit", fpsChoices, String(s.fpsLimit), (v) =>
+    select(i18n("FPS limit"), fpsChoices, String(s.fpsLimit), (v) =>
       set("fpsLimit", applyFps)(Number(v)),
     ),
-    flag("Show FPS", "showFps", applyFps),
-    flag("Hog tags: name", "tagName"),
-    flag("Hog tags: health", "tagHealth"),
-    flag("Hog tags: team name", "tagTeam"),
-    flag("Tooltips", "tooltips"),
-    flag("Alternative damage display", "altDamage"),
+    flag(i18n("Show FPS"), "showFps", applyFps),
+    flag(i18n("Hog tags: name"), "tagName"),
+    flag(i18n("Hog tags: health"), "tagHealth"),
+    flag(i18n("Hog tags: team name"), "tagTeam"),
+    flag(i18n("Tooltips"), "tooltips"),
+    flag(i18n("Alternative damage display"), "altDamage"),
   )
 }
 
@@ -103,17 +104,17 @@ export function showSettings(onBack: () => void): void {
   show(
     el(
       "section",
-      { class: "menu wide", "aria-label": "Settings" },
-      el("h1", {}, "Settings"),
+      { class: "menu wide", "aria-label": i18n("Settings") },
+      el("h1", {}, i18n("Settings")),
       el(
         "div",
         { class: "columns" },
         el(
           "fieldset",
           {},
-          el("legend", {}, "Game"),
+          el("legend", {}, i18n("Game")),
           input(
-            "Volume",
+            i18n("Volume"),
             String(s.volume),
             (v) => {
               s.volume = Number(v)
@@ -123,20 +124,20 @@ export function showSettings(onBack: () => void): void {
             },
             { type: "range", min: 0, max: 100 },
           ),
-          checkbox("Sound", s.sound, (v) => {
+          checkbox(i18n("Sound"), s.sound, (v) => {
             s.sound = v
             changed()
           }),
-          checkbox("Music", s.music, (v) => {
+          checkbox(i18n("Music"), s.music, (v) => {
             s.music = v
             changed()
           }),
-          checkbox("Half resolution land (less memory)", s.halfResLand, (v) => {
+          checkbox(i18n("Half resolution land (less memory)"), s.halfResLand, (v) => {
             s.halfResLand = v
             changed()
           }),
           input(
-            "UI scale",
+            i18n("UI scale"),
             String(s.uiScale),
             (v) => {
               s.uiScale = Number(v)
@@ -145,18 +146,18 @@ export function showSettings(onBack: () => void): void {
             },
             { type: "range", min: 0.75, max: 1.5, step: 0.05 },
           ),
-          checkbox("Colorblind-safe team colors", s.colorblind, (v) => {
+          checkbox(i18n("Colorblind-safe team colors"), s.colorblind, (v) => {
             s.colorblind = v
             changed()
           }),
-          button("Toggle fullscreen", toggleFullscreen, {
+          button(i18n("Toggle fullscreen"), toggleFullscreen, {
             disabled: !document.fullscreenEnabled,
           }),
         ),
         optionsFieldset(),
         controlsFieldset(),
       ),
-      button("Back", onBack),
+      button(i18n("Back"), onBack),
     ),
   )
 }

@@ -1,5 +1,6 @@
 // Touch overlay (DONE.md Phase 6): on-screen buttons emit the same actions as the keyboard.
 // Cursor targeting needs no button: a tap on the world already sends `put x y` (Game.ts).
+import { i18n } from "../data/i18n.ts"
 import type { Action, ActionListener } from "../input/actions.ts"
 import { helpButton } from "./controlsOverlay.ts"
 import { el } from "./dom.ts"
@@ -21,7 +22,7 @@ const pads: readonly Pad[] = [
   ["switch", "Switch hedgehog", "Switch", "s"],
   // shown only for timer weapons (#ui.timerable, set by Game.update)
   ...([1, 2, 3, 4, 5] as const).map(
-    (n): Pad => [`timer${n}`, `Timer ${n} seconds`, `${n}s`, `t${n}`],
+    (n): Pad => [`timer${n}`, i18n("Timer %1 seconds", n), `${n}s`, `t${n}`],
   ),
 ]
 
@@ -40,7 +41,11 @@ export function mountTouchControls(
   }
   const box = el("div", { class: "touch" })
   for (const [action, label, text, area] of pads) {
-    const b = el("button", { type: "button", class: `touch-${area}`, "aria-label": label }, text)
+    const b = el(
+      "button",
+      { type: "button", class: `touch-${area}`, "aria-label": i18n(label) },
+      i18n(text),
+    )
     const pointers = new Set<number>() // several fingers on one button: release with the last
     b.addEventListener("pointerdown", (e) => {
       b.setPointerCapture(e.pointerId)
@@ -59,7 +64,7 @@ export function mountTouchControls(
     helpButton(),
     el(
       "button",
-      { type: "button", class: "touch-p", "aria-label": "Pause", onclick: onPause },
+      { type: "button", class: "touch-p", "aria-label": i18n("Pause"), onclick: onPause },
       "II",
     ),
   )
@@ -82,8 +87,8 @@ export function mountHudButtons(root: HTMLElement, emit: ActionListener): () => 
     el(
       "button",
       { type: "button", class: "touch-a hud-weapons", onclick: tap("ammoMenu") },
-      "Weapons",
-      el("small", {}, "E / Right Shift / right-click"),
+      i18n("Weapons"),
+      el("small", {}, i18n("E / Right Shift / right-click")),
     ),
     helpButton(),
   )

@@ -1,6 +1,7 @@
 // Crates: uGearsUtils.pas SpawnBoxOfSmth/GetAmmo/GetUtility/PlayBoxSpawnTaunt, uGearsHedgehog.pas
 // PickUp/AddPickup, uGearsHandlersMess.pas doStepAddAmmo (ammo type is rolled on pickup).
 
+import { i18n } from "../../data/i18n.ts"
 import { AddAmmo, ammoName } from "../ammos.ts"
 import {
   AMMO_INFINITE,
@@ -156,7 +157,7 @@ export function AddPickup(HH: THedgehog, ammo: TAmmoType, cnt: number, crate: TG
     AddAmmo(HH, ammo, cnt)
   }
   const n = cnt === 0 ? (vars.Ammoz[ammo]?.NumberInCase ?? 0) : cnt
-  let s = "Empty crate"
+  let s = i18n("Empty crate")
   if (ammo !== TAmmoType.amNothing && n !== 0)
     s = `${ammoName(ammo)} (+${n >= AMMO_INFINITE ? "∞" : n})`
   emit({ type: "caption", text: s })

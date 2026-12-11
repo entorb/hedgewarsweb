@@ -1,10 +1,11 @@
 // Main menu and screen flow, plain HTML overlay (DONE.md §3.2, Phase 6).
 
 import type { GameSetup } from "../data/gameConfig.ts"
+import { i18n, LANGUAGES, lang, setLang } from "../data/i18n.ts"
 import { applyFps } from "../render/fps.ts"
 import { applyDampen } from "../render/sound.ts"
 import { showCredits } from "./credits.ts"
-import { button, clearUi, el, show } from "./dom.ts"
+import { button, clearUi, el, select, show } from "./dom.ts"
 import { attachMenuSounds, startMenuMusic, stopMenuMusic } from "./menuAudio.ts"
 import { restoreFullscreen, showSettings, toggleFullscreen } from "./settings.ts"
 import { buildSetup, randomizeQuickMap, showSetup, startProblem } from "./setup.ts"
@@ -14,10 +15,10 @@ import { loadState, randomSeed } from "./state.ts"
 const canClose = (): boolean =>
   globalThis.opener !== null || globalThis.matchMedia("(display-mode: standalone)").matches
 
-// Qt PageMain::randomTip: one <tip> per line in Locale/tips_en.xml; platform-only blocks are skipped
+// Qt PageMain::randomTip: one <tip> per line in Locale/tips_<lang>.xml; platform-only blocks are skipped
 async function randomTip(): Promise<string> {
   try {
-    const res = await fetch("data/Locale/tips_en.xml")
+    const res = await fetch(`data/Locale/tips_${lang}.xml`)
     if (!res.ok) return ""
     const tips: string[] = []
     let platformOnly = false
@@ -36,9 +37,9 @@ async function randomTip(): Promise<string> {
 export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void {
   const start = (setup: GameSetup): void => {
     stopMenuMusic()
-    show(el("p", { class: "menu", role: "status" }, "Generating map…"))
+    show(el("p", { class: "menu", role: "status" }, i18n("Generating map…")))
     onStart(setup).then(clearUi, (e: unknown) => {
-      show(el("p", { class: "menu", role: "alert" }, `Map failed: ${String(e)}`))
+      show(el("p", { class: "menu", role: "alert" }, i18n("Map failed: %1", String(e))))
       setTimeout(menu, 3000)
     })
   }
@@ -48,14 +49,14 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
     const tip = el("small", { class: "tip" }, "")
     void randomTip().then((t) => {
       // tips contain <a> markup: show the text only
-      tip.textContent = t ? `Tip: ${t.replaceAll(/<[^>]*>/gu, "")}` : ""
+      tip.textContent = t ? i18n("Tip: %1", t.replaceAll(/<[^>]*>/gu, "")) : ""
     })
     show(
       el(
         "nav",
-        { class: "menu", "aria-label": "Main menu" },
+        { class: "menu", "aria-label": i18n("Main menu") },
         el("h1", {}, "Hedgewars"),
-        button("Quick game", () => {
+        button(i18n("Quick game"), () => {
           // last teams/rules with a random map type, theme and seed; on a start problem the setup screen explains it
           const setup = buildSetup()
           if (!setup || startProblem(setup.teams)) return setupScreen()
@@ -63,14 +64,17 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
           setup.map.seed = randomSeed()
           start(setup)
         }),
-        button("Local game", setupScreen),
-        button("Settings", () => showSettings(menu)),
-        button("Credits", () => showCredits(menu)),
-        button("Help", () => globalThis.open("https://hedgewars.org/wiki", "_blank", "noopener")),
-        ...(document.fullscreenEnabled ? [button("Fullscreen", toggleFullscreen)] : []),
-        ...(canClose() ? [button("Exit", () => globalThis.close())] : []),
+        button(i18n("Local game"), setupScreen),
+        button(i18n("Settings"), () => showSettings(menu)),
+        button(i18n("Credits"), () => showCredits(menu)),
+        button(i18n("Help"), () =>
+          globalThis.open("https://hedgewars.org/wiki", "_blank", "noopener"),
+        ),
+        ...(document.fullscreenEnabled ? [button(i18n("Fullscreen"), toggleFullscreen)] : []),
+        ...(canClose() ? [button(i18n("Exit"), () => globalThis.close())] : []),
+        select(i18n("Language"), LANGUAGES, lang, setLang),
         tip,
-        el("small", {}, "Unofficial web port · GPLv2"),
+        el("small", {}, i18n("Unofficial web port · GPLv2")),
       ),
     )
   }

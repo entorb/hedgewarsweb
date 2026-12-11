@@ -1,5 +1,7 @@
 // Gear views of the flying weapons (RC plane, jetpack, birdy, egg), see uGearsRender.pas DrawGear.
+
 import type { GameObjects, Scene } from "phaser"
+import { i18n } from "../data/i18n.ts"
 import {
   cGearContourThreshold,
   gmLeft,
@@ -98,7 +100,7 @@ function drawJetpack(
       .setVisible(dry && (g.MsgParam & mask) !== 0)
   }
   s.tag
-    ?.setText(g.Health === JETPACK_FUEL_INFINITE ? "" : `Fuel: ${g.Damage}`)
+    ?.setText(g.Health === JETPACK_FUEL_INFINITE ? "" : i18n("Fuel: %1", g.Damage))
     .setPosition(x, y - 40)
 }
 

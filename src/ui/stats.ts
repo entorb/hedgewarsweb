@@ -1,4 +1,5 @@
 // End-of-game statistics (QTfrontend/ui/page/pagegamestats.cpp): result, ranking, health graph, awards.
+import { i18n } from "../data/i18n.ts"
 import type { GameStats } from "../engine/stats.ts"
 import { button, el, show } from "./dom.ts"
 
@@ -19,7 +20,7 @@ function healthGraph(samples: HealthSample[]): SVGElement | null {
   svg.setAttribute("viewBox", `-2 -2 ${W + 4} ${H + 4}`)
   svg.setAttribute("class", "health-graph")
   svg.setAttribute("role", "img")
-  svg.setAttribute("aria-label", "Team health per turn")
+  svg.setAttribute("aria-label", i18n("Team health per turn"))
   for (const [ti, last] of (samples.at(-1) ?? []).entries()) {
     const pts = samples.map(
       (s, i) => `${xs(i).toFixed(1)},${(H - ((s[ti]?.health ?? 0) / max) * H).toFixed(1)}`,
@@ -48,9 +49,9 @@ export function showStats(o: {
   show(
     el(
       "section",
-      { class: "menu wide", "aria-label": "Game statistics" },
+      { class: "menu wide", "aria-label": i18n("Game statistics") },
       el("h1", {}, stats.result),
-      el("h2", {}, "Ranking"),
+      el("h2", {}, i18n("Ranking")),
       el(
         "ol",
         { class: "ranking" },
@@ -58,16 +59,16 @@ export function showStats(o: {
           el(
             "li",
             { style: `color: ${css(r.color)}` },
-            `${r.rank}. ${r.team} (${r.kills} ${r.kills === 1 ? "kill" : "kills"})`,
+            `${r.rank}. ${r.team} (${i18n(r.kills === 1 ? "%1 kill" : "%1 kills", r.kills)})`,
           ),
         ),
       ),
-      graph && el("h2", {}, "Health"),
+      graph && el("h2", {}, i18n("Health")),
       graph,
-      stats.awards.length > 0 && el("h2", {}, "Details"),
+      stats.awards.length > 0 && el("h2", {}, i18n("Details")),
       ...stats.awards.map((a) => el("p", {}, a)),
-      button("Play again", o.onAgain),
-      button("Back to menu", o.onDone),
+      button(i18n("Play again"), o.onAgain),
+      button(i18n("Back to menu"), o.onDone),
     ),
   )
 }

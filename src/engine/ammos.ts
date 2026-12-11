@@ -1,4 +1,5 @@
 // Port of uAmmos.pas: ammo stores per hog (THHAmmo = [slot][index] of TAmmo), selection, usage.
+import { tr } from "../data/locale.ts"
 import type { TAmmo } from "./ammoz.ts"
 import {
   AMMO_FINITE_MAX,
@@ -45,9 +46,10 @@ const state = {
   InitialAmmoCounts: [] as number[],
 }
 
-// shortcut: English names from the TAmmoStrId enum ("sidClusterBomb" → "Cluster Bomb"), load Locale/*.txt with i18n
+// Locale/<lang>.txt name; without a loaded locale (tests) from the enum ("sidClusterBomb" → "Cluster Bomb")
 export const ammoName = (a: TAmmoType): string =>
-  TAmmoStrId[vars.Ammoz[a]?.NameId ?? 0]?.slice(3).replace(/([a-z])([A-Z])/gu, "$1 $2") ?? ""
+  tr(0, vars.Ammoz[a]?.NameId ?? 0) ||
+  (TAmmoStrId[vars.Ammoz[a]?.NameId ?? 0]?.slice(3).replace(/([a-z])([A-Z])/gu, "$1 $2") ?? "")
 
 // FillChar(TAmmo, 0)
 const emptyAmmo = (): TAmmo => ({
