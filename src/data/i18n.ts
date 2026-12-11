@@ -1,5 +1,5 @@
-// Menu and web-only strings: the English text is the key. Engine strings the original localizes
-// come from Locale/<lang>.txt (locale.ts). Changing the language reloads the page.
+// UI and engine caption strings: the English text is the key, de.ts holds the German text (captions
+// copied once from the original's Locale/de.txt, then edited freely). Changing the language reloads.
 import { de } from "./de.ts"
 
 export const LANGUAGES = [
@@ -40,7 +40,7 @@ export function setLang(value: string): void {
 
 // "%1", "%2" … are replaced by args; unknown keys stay English
 export const translate = (to: Lang, en: string, args: readonly (string | number)[]): string =>
-  ((to === "de" ? de[en] : undefined) ?? en).replace(/%(\d)/gu, (m, n) =>
+  ((to === "de" && Object.hasOwn(de, en) ? de[en] : "") || en).replace(/%(\d)/gu, (m, n) =>
     String(args[Number(n) - 1] ?? m),
   )
 

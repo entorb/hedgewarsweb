@@ -325,17 +325,19 @@ export const de: Readonly<Record<string, string>> = {
   "ready %1": "bereit %1",
   "Next: %1": "Als Nächstes: %1",
   "Fuel: %1": "Treibstoff: %1",
-  "Remaining: %1": "Verbleibend: %1",
-  "%1 remaining": "noch %1",
+  // engine captions: initial copy of the original's Locale/de.txt section 01, edit freely
+  "Remaining: %1": "%1 verbleibend",
+  "%1 remaining": "%1 verbleibend",
+  // the original's "%1 Sprungkraft" takes a word (Minimale …), the port passes a level number
   "Bounciness %1": "Sprungkraft %1",
-  "Empty crate": "Leere Kiste",
+  "Empty crate": "Leer!",
   "Get ready %1!": "Mach dich bereit, %1!",
   "Round draw": "Unentschieden",
   "Everyone wins!": "Alle gewinnen!",
   "%1 wins!": "%1 gewinnt!",
   "Sudden Death!": "Sudden Death!",
-  "Sudden Death next round!": "Sudden Death in der nächsten Runde!",
-  "%1 rounds until Sudden Death": "Noch %1 Runden bis Sudden Death",
+  "Sudden Death next round!": "Letzte Runde bis zum Sudden Death!",
+  "%1 rounds until Sudden Death": "%1 Runden bis zum Sudden Death!",
   "The best shot award was won by %1 with %2 pts.":
     "Der Preis für den besten Schuss geht an %1 mit %2 Punkten.",
   "The best killer is %1 with %2 kills in a turn.":
