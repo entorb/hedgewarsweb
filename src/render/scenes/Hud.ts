@@ -43,10 +43,9 @@ const hintTexts = (touch: boolean) =>
     ? { weapons: () => i18n("Ammo button: weapons"), power: i18n("Hold Fire: power") }
     : { weapons: keyWeaponsHint, power: i18n("Hold Space: power") }
 
-// the current team's weapon menu keys (team binds, else global, else defaults) plus right-click
+// the current team's weapon menu keys (global binds, else defaults) plus right-click
 function keyWeaponsHint(): string {
-  const team = state.teams.find((t) => t.name === vars.CurrentTeam?.TeamName)
-  const keys = keysFor(effectiveBinds(team?.binds, state.settings.binds), "ammoMenu").map(keyLabel)
+  const keys = keysFor(effectiveBinds(state.settings.binds), "ammoMenu").map(keyLabel)
   return i18n("%1: weapons", [...keys, i18n("right-click")].join(" / "))
 }
 const cTeamHealthWidth = 128 // uConsts.pas

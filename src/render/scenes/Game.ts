@@ -475,10 +475,7 @@ export class Game extends Scene {
       const cmd = actionCommand(action, down)
       if (cmd) ParseCommand(cmd, humanTurn())
     }
-    const onAction = createActionInput(() => {
-      const team = state.teams.find((t) => t.name === vars.CurrentTeam?.TeamName)
-      return effectiveBinds(team?.binds, state.settings.binds)
-    }, emit)
+    const onAction = createActionInput(() => effectiveBinds(state.settings.binds), emit)
     // Escape is no bind (nothing in binds.cpp): closes the open weapon menu
     const pause = (): void => openPause(() => this.scene.start("Boot"))
     const onKey = (code: string, down: boolean): boolean => {

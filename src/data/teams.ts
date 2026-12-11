@@ -1,4 +1,3 @@
-import type { Binds } from "../input/actions.ts"
 // Team model (QTfrontend/team.cpp HWTeam) and random names (QTfrontend/util/namegen.cpp HWNamegen).
 
 export const HEDGEHOGS_PER_TEAM = 8 // hwconsts.h
@@ -15,7 +14,6 @@ export interface Team {
   voice: string
   flag: string
   difficulty: number // 0 = human, 1 (strongest) .. 5 (weakest) bot level
-  binds?: Binds | undefined // key map override for this team, unset = global binds
   hogs: Hog[] // always HEDGEHOGS_PER_TEAM, the game uses the first hogCount
 }
 
