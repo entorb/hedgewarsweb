@@ -25,7 +25,9 @@ import {
 } from "../../input/actions.ts"
 import { effectiveBinds } from "../../input/binds.ts"
 import { type CursorKey, cursorDelta, edgeDir, isCursorKey } from "../../input/cursor.ts"
+import { createEdgeMouse } from "../../input/edgeMouse.ts"
 import { createGamepad } from "../../input/gamepad.ts"
+import { createWheel } from "../../input/wheel.ts"
 import {
   attachControlsKey,
   closeControls,
@@ -85,7 +87,7 @@ function debugSetup(seed: string): GameSetup {
 
 const fmtVolume = (v: number): string => tr(1, TMsgStrId.sidVolume).replace("%1", String(v))
 
-const EDGE_PX = 24 // screen-edge scroll band
+const EDGE_PX = 40 // screen-edge scroll band
 const EDGE_HOLD_MS = 200 // a shorter touch in the band is a tap or swipe
 
 export class Game extends Scene {
@@ -102,6 +104,7 @@ export class Game extends Scene {
   private volAcc = 0
   private released: TGear | null = null // follow target the player scrolled away from
   private dragged = false // the pointer press panned or scrolled: its release is no tap
+  private edgeMouse?: ReturnType<typeof createEdgeMouse>
   private setup!: GameSetup
   private gears!: GearView
   private backdrop!: Backdrop
@@ -247,9 +250,31 @@ export class Game extends Scene {
     this.input.on("pointerdown", (p: Input.Pointer) => {
       if (p.middleButtonDown()) this.resetZoom()
     })
-    this.input.on("wheel", (_p: Input.Pointer, _o: unknown, _dx: number, dy: number) => {
-      this.zoomBy(dy > 0 ? 0.9 : 1.1)
-    })
+    this.setupWindowPointer()
+  }
+
+  // wheel and edge-scroll mouse come from window events (see input/wheel.ts, input/edgeMouse.ts)
+  private setupWindowPointer(): void {
+    const wheel = createWheel()
+    const onWheel = (e: WheelEvent): void => {
+      if (e.target !== this.game.canvas) return
+      e.preventDefault() // no browser page zoom or history swipe
+      const move = wheel(e)
+      if ("zoom" in move) {
+        this.zoomBy(move.zoom)
+        return
+      }
+      const cam = this.cameras.main
+      cam.scrollX += move.x / cam.zoom
+      cam.scrollY += move.y / cam.zoom
+      this.release()
+    }
+    // capture: runs before Phaser reads the deltas
+    const opts = { capture: true, passive: false }
+    globalThis.addEventListener("wheel", onWheel, opts)
+    const mouse = createEdgeMouse(globalThis, () => this.scale)
+    this.edgeMouse = mouse
+    this.cleanup.push(mouse.detach, () => globalThis.removeEventListener("wheel", onWheel, opts))
   }
 
   // cursor / put / precise bookkeeping of the view; true = consumed
@@ -388,9 +413,7 @@ export class Game extends Scene {
       this.dragged = true // no tap "put" after scrolling
       return touch
     }
-    // an unmoved mouse sits at 0,0; a held button drags instead
-    const m = this.input.mousePointer
-    return m && m.moveTime > 0 && !m.isDown && this.game.input.isOver ? m : null
+    return this.edgeMouse?.pos() ?? null
   }
 
   private edgeScroll(delta: number): void {
