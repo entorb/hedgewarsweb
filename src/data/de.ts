@@ -56,6 +56,7 @@ export const de: Readonly<Record<string, string>> = {
   Settings: "Einstellungen",
   Credits: "Mitwirkende",
   Help: "Hilfe",
+  Contact: "Kontakt",
   Fullscreen: "Vollbild",
   Exit: "Beenden",
   "Unofficial web port · GPLv2": "Inoffizielle Web-Portierung · GPLv2",
