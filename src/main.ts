@@ -8,6 +8,25 @@ import { Hud } from "./render/scenes/Hud.ts"
 import { attachDampen } from "./render/sound.ts"
 import { attachPadNav } from "./ui/padNav.ts"
 
+// Error reports only from deployed builds: dev never loads the SDK.
+if (import.meta.env.PROD) {
+  import("@sentry/browser")
+    .then(({ init }) =>
+      init({
+        dsn: "https://cbc779f7e4fcdd665e00bd3af9d9778a@o4507139041525760.ingest.de.sentry.io/4512588051054672",
+        // No personal data: v11 defaults collect IP/user info, cookies, headers and bodies
+        dataCollection: {
+          userInfo: false,
+          cookies: false,
+          httpHeaders: { request: false, response: false },
+          httpBodies: [],
+          urlQueryParams: false,
+        },
+      }),
+    )
+    .catch(() => undefined)
+}
+
 document.documentElement.lang = lang
 
 const game = new Game({
