@@ -52,6 +52,9 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
         button(i18n("Help"), () =>
           globalThis.open("https://hedgewars.org/wiki", "_blank", "noopener"),
         ),
+        button(i18n("Contact"), () =>
+          globalThis.open("https://entorb.net/contact.php?origin=hedgewars", "_blank", "noopener"),
+        ),
         reportButton(),
         ...(document.fullscreenEnabled ? [button(i18n("Fullscreen"), toggleFullscreen)] : []),
         ...(canClose() ? [button(i18n("Exit"), () => globalThis.close())] : []),
