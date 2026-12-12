@@ -1,5 +1,6 @@
 import { AUTO, Game, Scale } from "phaser"
 import { lang } from "./data/i18n.ts"
+import { statsFlush } from "./data/webStats.ts"
 import { attachFps } from "./render/fps.ts"
 import { Boot } from "./render/scenes/Boot.ts"
 import { Game as GameScene } from "./render/scenes/Game.ts"
@@ -21,6 +22,7 @@ const game = new Game({
 attachPadNav()
 attachDampen(game.sound)
 attachFps(game)
+void statsFlush()
 
 // Dev-only handle for browser debugging (Playwright `page.evaluate`).
 if (import.meta.env.DEV) {

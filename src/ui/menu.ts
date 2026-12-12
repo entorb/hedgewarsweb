@@ -3,6 +3,7 @@
 import type { GameSetup } from "../data/gameConfig.ts"
 import { i18n, LANGUAGES, lang, setLang } from "../data/i18n.ts"
 import { tips } from "../data/tips.ts"
+import { statsRead, statsWrite } from "../data/webStats.ts"
 import { applyFps } from "../render/fps.ts"
 import { applyDampen } from "../render/sound.ts"
 import { showCredits } from "./credits.ts"
@@ -22,6 +23,7 @@ const randomTip = (): string => tips[Math.floor(Math.random() * tips.length)]?.[
 export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void {
   const start = (setup: GameSetup): void => {
     stopMenuMusic()
+    void statsWrite("hedgewars")
     show(el("p", { class: "menu", role: "status" }, i18n("Generating map…")))
     onStart(setup).then(clearUi, (e: unknown) => {
       show(el("p", { class: "menu", role: "alert" }, i18n("Map failed: %1", String(e))))
@@ -31,6 +33,14 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
   const menu = (): void => {
     startMenuMusic()
     const tip = el("small", { class: "tip" }, i18n("Tip: %1", randomTip()))
+    const battles = el("small", {})
+    void statsRead("hedgewars").then((stats) => {
+      if (stats)
+        battles.textContent = i18n(
+          "Global battles fought: %1",
+          stats.accesscounts.toLocaleString(lang),
+        )
+    })
     show(
       el(
         "nav",
@@ -50,6 +60,7 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
           if (!setLang(v)) menu()
         }),
         tip,
+        battles,
         el("small", {}, i18n("Unofficial web port · GPLv2")),
       ),
     )

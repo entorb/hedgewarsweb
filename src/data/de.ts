@@ -59,6 +59,7 @@ export const de: Readonly<Record<string, string>> = {
   Fullscreen: "Vollbild",
   Exit: "Beenden",
   "Unofficial web port · GPLv2": "Inoffizielle Web-Portierung · GPLv2",
+  "Global battles fought: %1": "Weltweit geschlagene Schlachten: %1",
   Back: "Zurück",
   Controls: "Steuerung",
   Unlimited: "Unbegrenzt",
