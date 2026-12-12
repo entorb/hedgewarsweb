@@ -9,15 +9,18 @@ Proof of concept
 
 ## Status
 
-- Main game migrated
-- prepared for compatibility for Online Multiplayer using original server
-
-Summary of [DONE.md](DONE.md) (port of Hedgewars 1.0.3):
-
+- Main game migrated (see [DONE.md](DONE.md))
+- Local hotseat and humans vs AI, all 1.0.3 weapons, generated and image maps, setup and editors, key binds, touch controls
 - Engine rewritten in TypeScript, no Phaser imports, deterministic; fixed-point math and RNG ported bit-exact for future online play
-- Rendering with Phaser 4, menus as HTML overlays, settings and teams in IndexedDB, installable offline PWA
-- Done: local hotseat and humans vs AI, all 1.0.3 weapons, generated and image maps, setup and editors, key binds, touch controls
-- Open: online play (v3), Lua scripts and missions (postponed), remaining parity gaps listed in [PLAN.md](PLAN.md)
+- UI improved
+- Prepared for compatibility for Online Multiplayer using original server, but not implemented yet
+- Installable offline PWA
+
+Pending
+
+- online play (v3)
+- Lua scripts and missions
+- remaining parity gaps listed in [PLAN.md](PLAN.md)
 
 ## Improvements with respect to the original
 
@@ -31,6 +34,26 @@ Summary of [DONE-IMPROVEMENTS.md](DONE-IMPROVEMENTS.md) (changes beyond 1.0.3):
 - Gamepad: in-game controls and menu navigation
 
 Details per change in [DONE-IMPROVEMENTS.md](DONE-IMPROVEMENTS.md).
+
+## Privacy
+
+All user game data is stored only in the browser on the user's computer (IndexedDB, localStorage as fallback). Nothing is uploaded to a game server; the app also works fully offline once installed.
+
+Sentry is used for error reporting, but configured to not send or store user data: IP address and user info, cookies, HTTP headers and bodies, and URL query parameters are all disabled in the SDK (`src/main.ts`).
+
+The only outbound request besides errors is an anonymous page-view counter on <https://entorb.net> (increments a number, sends nothing about the user).
+
+## Code checks
+
+Per-file and per-feature checks run via `scripts/run_checks.sh`, which calls each `scripts/chk_*.sh`:
+
+- TypeScript type check (`tsc --noEmit`)
+- Biome for formatting and linting
+- Vitest unit and engine-parity tests
+- Knip for dead code, unused exports and dependencies
+- `pnpm audit` for vulnerable dependencies
+- `prek` (pre-commit hooks) for file hygiene, Markdown, YAML, shell scripts and secret scanning
+- [SonarCloud](https://sonarcloud.io/summary/overall?id=entorb_hedgewarsweb) for static code analysis
 
 ## Original source and assets
 
