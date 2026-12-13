@@ -22,12 +22,18 @@ it("fills placeholders and falls back to English", () => {
 })
 
 it("has a German text for every i18n literal", () => {
-  const used = [...sources.matchAll(/i18n\(\s*("(?:[^"\\]|\\.)*")/gu)].map(
-    (m) => JSON.parse(m[1] as string) as string,
-  )
+  // biome writes single quotes when the text holds double quotes
+  const used = [...sources.matchAll(/i18n\(\s*("(?:[^"\\]|\\.)*"|'[^'\\]*')/gu)].map((m) => {
+    const lit = m[1] as string
+    return lit.startsWith("'") ? lit.slice(1, -1) : (JSON.parse(lit) as string)
+  })
   expect(used.filter((k) => !Object.hasOwn(de, k))).toEqual([])
 })
 
 it("has no entry whose English text left the sources", () => {
-  expect(Object.keys(de).filter((k) => !sources.includes(JSON.stringify(k)))).toEqual([])
+  expect(
+    Object.keys(de).filter(
+      (k) => !(sources.includes(JSON.stringify(k)) || sources.includes(`'${k}'`)),
+    ),
+  ).toEqual([])
 })

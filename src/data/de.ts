@@ -55,6 +55,14 @@ export const de: Readonly<Record<string, string>> = {
   "Custom weapon set.": "Eigenes Waffenschema.",
   Settings: "Einstellungen",
   Credits: "Mitwirkende",
+  "Source code": "Quellcode",
+  "Install as app": "Als App installieren",
+  'Chrome menu (3 dots) → "Add to Home screen"':
+    'Chrome-Menü (3 Punkte) → "Zum Startbildschirm hinzufügen"',
+  'Safari share icon → "Add to Home Screen"': 'Safari Teilen-Symbol → "Zum Home-Bildschirm"',
+  'Safari → File → "Add to Dock"': 'Safari → Ablage → "Zum Dock hinzufügen"',
+  "Chrome or Edge → install icon in address bar":
+    "Chrome oder Edge → Installieren-Symbol in der Adressleiste",
   Help: "Hilfe",
   Contact: "Kontakt",
   Fullscreen: "Vollbild",

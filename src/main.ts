@@ -7,6 +7,7 @@ import { Game as GameScene } from "./render/scenes/Game.ts"
 import { Hud } from "./render/scenes/Hud.ts"
 import { attachDampen } from "./render/sound.ts"
 import { attachPadNav } from "./ui/padNav.ts"
+import { captureInstallPrompt } from "./ui/pwa.ts"
 
 // Error reports only from deployed builds: dev never loads the SDK.
 if (import.meta.env.PROD) {
@@ -28,6 +29,7 @@ if (import.meta.env.PROD) {
 }
 
 document.documentElement.lang = lang
+captureInstallPrompt()
 
 const game = new Game({
   type: AUTO,

@@ -8,7 +8,9 @@ import { applyFps } from "../render/fps.ts"
 import { applyDampen } from "../render/sound.ts"
 import { showCredits } from "./credits.ts"
 import { button, clearUi, el, reportButton, select, show } from "./dom.ts"
+import { showInstall } from "./install.ts"
 import { attachMenuSounds, startMenuMusic, stopMenuMusic } from "./menuAudio.ts"
+import { isInstalled } from "./pwa.ts"
 import { restoreFullscreen, showSettings, toggleFullscreen } from "./settings.ts"
 import { loadState } from "./state.ts"
 import { showSetup } from "./teamsStep.ts"
@@ -55,7 +57,11 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
         button(i18n("Contact"), () =>
           globalThis.open("https://entorb.net/contact.php?origin=hedgewars", "_blank", "noopener"),
         ),
+        button(i18n("Source code"), () =>
+          globalThis.open("https://github.com/entorb/hedgewarsweb", "_blank", "noopener"),
+        ),
         reportButton(),
+        ...(isInstalled() ? [] : [button(i18n("Install as app"), () => showInstall(menu))]),
         ...(document.fullscreenEnabled ? [button(i18n("Fullscreen"), toggleFullscreen)] : []),
         ...(canClose() ? [button(i18n("Exit"), () => globalThis.close())] : []),
         // storage blocked: re-render so the select shows the active language again
