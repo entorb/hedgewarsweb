@@ -1,5 +1,6 @@
 // Main menu and screen flow, plain HTML overlay (DONE.md §3.2, Phase 6).
 
+import data from "virtual:hw-data"
 import type { GameSetup } from "../data/gameConfig.ts"
 import { i18n, LANGUAGES, lang, setLang } from "../data/i18n.ts"
 import { tips } from "../data/tips.ts"
@@ -74,7 +75,7 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
       ),
     )
   }
-  void loadState().then(() => {
+  void loadState(data).then(() => {
     restoreFullscreen()
     applyDampen()
     applyFps()

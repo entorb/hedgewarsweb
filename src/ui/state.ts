@@ -4,7 +4,13 @@ import type { MapSettings } from "../data/gameConfig.ts"
 import { defaultSchemes, defaultWeaponSets, type Scheme } from "../data/presets.ts"
 import type { WeaponSet } from "../data/rules.ts"
 import { load, save } from "../data/storage.ts"
-import { sampleTeams, type Team } from "../data/teams.ts"
+import {
+  createNamegen,
+  type NameData,
+  rollableVoices,
+  sampleTeams,
+  type Team,
+} from "../data/teams.ts"
 import { TMapGen } from "../engine/types.ts"
 import type { Binds } from "../input/actions.ts"
 
@@ -85,7 +91,13 @@ export const state = {
   } as SetupPrefs,
 }
 
-export async function loadState(): Promise<void> {
+// text file below data/, "" when missing
+export async function readData(path: string): Promise<string> {
+  const res = await fetch(`data/${path}`)
+  return res.ok ? res.text() : ""
+}
+
+export async function loadState(data: NameData): Promise<void> {
   const [teams, schemes, weaponSets, settings, prefs] = await Promise.all([
     load<Team[]>("teams"),
     load<Scheme[]>("schemes"),
@@ -93,7 +105,19 @@ export async function loadState(): Promise<void> {
     load<Partial<Settings>>("settings"),
     load<Partial<SetupPrefs>>("prefs"),
   ])
-  if (teams && teams.length > 0) state.teams = teams
+  if (teams && teams.length > 0) {
+    state.teams = teams
+  } else {
+    // first start: random hats and hog names, and all but the first team get a random voice
+    const namegen = createNamegen(data, readData)
+    for (const [i, t] of state.teams.entries()) {
+      namegen.randomTeamHats(t)
+      if (i > 0) t.voice = namegen.pick(rollableVoices(data.voices))
+      // an unreachable name list must not keep the menu from opening
+      await namegen.randomHogNames(t).catch(() => undefined) // NOSONAR
+    }
+    void saveTeams()
+  }
   if (schemes && schemes.length > 0) state.schemes = schemes
   if (weaponSets && weaponSets.length > 0) state.weaponSets = weaponSets
   state.settings = { ...state.settings, ...settings }

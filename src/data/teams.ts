@@ -33,7 +33,17 @@ export function newTeam(name: string, difficulty = 0): Team {
   }
 }
 
-export const sampleTeams = (): Team[] => [newTeam("Hedgehogs"), newTeam("Hogs of Steel", 3)]
+// 5 = weakest bot, shown as Level 1
+export const NEW_BOT_DIFFICULTY = 5
+
+export const sampleTeams = (): Team[] => [
+  newTeam("Hedgehogs"),
+  newTeam("Hogs of Steel", NEW_BOT_DIFFICULTY),
+]
+
+// voices rolled for new teams: not the translated copies of Default
+export const rollableVoices = (voices: readonly string[]): string[] =>
+  voices.filter((v) => !v.startsWith("Default_"))
 
 export interface NameData {
   hats: readonly string[]
@@ -129,7 +139,7 @@ export function createNamegen(
     team.grave = pick(data.graves)
     team.fort = pick(data.forts)
     team.flag = pick(data.flags)
-    team.voice = pick(data.voices)
+    team.voice = pick(rollableVoices(data.voices))
     const { hats, themed } = randomHats(types, kind)
     team.hogs.forEach((h, i) => {
       h.hat = hats[i] as string

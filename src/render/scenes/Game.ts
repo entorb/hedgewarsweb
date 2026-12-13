@@ -35,9 +35,9 @@ import {
   openControls,
 } from "../../ui/controlsOverlay.ts"
 import { clearUi } from "../../ui/dom.ts"
-import { closePause, isPauseOpen, openPause } from "../../ui/pauseMenu.ts"
+import { closePause, isPauseOpen, openPause, type PauseTeam } from "../../ui/pauseMenu.ts"
 import { closeRules, isRulesOpen } from "../../ui/rulesNotice.ts"
-import { saveSettings, state } from "../../ui/state.ts"
+import { saveSettings, saveTeams, state } from "../../ui/state.ts"
 import { type HealthSample, showStats } from "../../ui/stats.ts"
 import { isTouchDevice, mountHudButtons, mountTouchControls } from "../../ui/touchControls.ts"
 import { createWorkerThinker } from "../../workers/aiThinker.ts"
@@ -464,6 +464,19 @@ export class Game extends Scene {
     )
   }
 
+  // voice is cosmetic, so it may change mid-game; setup teams are the stored ones
+  private pauseTeams(): PauseTeam[] {
+    return this.setup.teams.map(({ team }) => ({
+      name: team.name,
+      voice: team.voice,
+      setVoice: (voice) => {
+        team.voice = voice
+        for (const t of vars.TeamsArray) if (t.TeamName === team.name) t.voicepack = voice
+        void saveTeams()
+      },
+    }))
+  }
+
   private setupInput(): void {
     const emit = (action: Action, down: boolean): void => {
       // any key but the cursor keys ends the Get Ready phase (uInputHandler readyAborter)
@@ -477,7 +490,7 @@ export class Game extends Scene {
     }
     const onAction = createActionInput(() => effectiveBinds(state.settings.binds), emit)
     // Escape is no bind (nothing in binds.cpp): closes the open weapon menu
-    const pause = (): void => openPause(() => this.scene.start("Boot"))
+    const pause = (): void => openPause(() => this.scene.start("Boot"), this.pauseTeams())
     const onKey = (code: string, down: boolean): boolean => {
       if (code !== "Escape") return onAction(code, down)
       if (!(vars.bShowAmmoMenu && humanTurn())) {

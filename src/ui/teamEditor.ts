@@ -5,22 +5,30 @@ import data from "virtual:hw-data"
 import { i18n, lang } from "../data/i18n.ts"
 import { uniqueName } from "../data/rules.ts"
 import { randomTeamName } from "../data/teamNames.ts"
-import { createNamegen, newTeam, type Team } from "../data/teams.ts"
+import {
+  createNamegen,
+  NEW_BOT_DIFFICULTY,
+  newTeam,
+  rollableVoices,
+  type Team,
+} from "../data/teams.ts"
 import { actionBar, backButton, button, el, input, select, show } from "./dom.ts"
 import { dice, imageChooser } from "./setupChoosers.ts"
-import { saveTeams, state } from "./state.ts"
+import { readData, saveTeams, state } from "./state.ts"
 
 const DATA = "data"
 
-const namegen = createNamegen(data, async (path) => {
-  const res = await fetch(`${DATA}/${path}`)
-  return res.ok ? res.text() : ""
-})
+const namegen = createNamegen(data, readData)
 
-// setup "Number of teams" raised past the stored teams: roll looks and name like Qt's dice
-export async function randomizeNewTeam(team: Team): Promise<void> {
+// roll looks and name like Qt's dice
+async function randomizeNewTeam(team: Team): Promise<void> {
+  const before = JSON.stringify(team)
   const copy = structuredClone(team)
   await namegen.randomEverything(copy)
+  // edited while rolling (editor shows the team at once): keep the user's changes
+  if (JSON.stringify(team) !== before) {
+    return
+  }
   Object.assign(team, { ...copy, name: team.name, difficulty: team.difficulty })
   const name = uniqueName(
     randomTeamName(lang),
@@ -29,6 +37,19 @@ export async function randomizeNewTeam(team: Team): Promise<void> {
   for (const p of state.prefs.playing) if (p.name === team.name) p.name = name
   team.name = name
   void saveTeams()
+}
+
+// "Number of teams" slider and "New" button: a randomized weakest-bot team, renamed once rolled
+export function createTeam(): { team: Team; ready: Promise<void> } {
+  const team = newTeam(
+    uniqueName(
+      i18n("Team"),
+      state.teams.map((t) => t.name),
+    ),
+    NEW_BOT_DIFFICULTY,
+  )
+  state.teams.push(team)
+  return { team, ready: randomizeNewTeam(team) }
 }
 
 export const difficultyNames: readonly (readonly [string, string])[] = [
@@ -67,7 +88,7 @@ function renameTeam(team: Team, wanted: string, redraw: () => void): void {
   // the setup screen refers to playing teams by name
   for (const p of state.prefs.playing) if (p.name === team.name) p.name = name
   team.name = name
-  redraw() // the input shows the resolved name
+  redraw() // show the resolved name
 }
 
 // Qt hatprompt.cpp: grid of all hats behind the current one
@@ -90,6 +111,21 @@ const flagImg = (f: string): HTMLElement =>
     src: `${DATA}/Graphics/Flags/${encodeURI(f)}.png`,
   })
 
+// a redraw would move the cursor and swallow the click that left the field
+function nameField(team: Team): HTMLElement {
+  const commit = (e: Event): void => {
+    const field = e.target as HTMLInputElement
+    const relabel = (): void => {
+      const option = document.querySelector<HTMLSelectElement>("#ui .team-select select")
+      const selected = option?.selectedOptions[0]
+      if (selected) selected.textContent = team.name
+    }
+    renameTeam(team, field.value.trim(), relabel)
+    field.value = team.name
+  }
+  return input(i18n("Name"), team.name, () => undefined, { maxlength: 40, onchange: commit })
+}
+
 function teamFields(team: Team, redraw: () => void): HTMLElement {
   const rollTo =
     (key: "grave" | "fort" | "flag" | "voice", list: readonly string[]) => (): void => {
@@ -102,7 +138,7 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
     el(
       "div",
       { class: "row" },
-      input(i18n("Name"), team.name, (v) => renameTeam(team, v.trim(), redraw), { maxlength: 40 }),
+      nameField(team),
       dice(i18n("Randomize team name"), () => {
         const others = state.teams.filter((t) => t !== team).map((t) => t.name)
         renameTeam(team, uniqueName(randomTeamName(lang), others), redraw)
@@ -151,7 +187,7 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
         title: i18n("Play a random example of this voice"),
         "aria-label": i18n("Play voice"),
       }),
-      dice(i18n("Randomize voice"), rollTo("voice", data.voices)),
+      dice(i18n("Randomize voice"), rollTo("voice", rollableVoices(data.voices))),
     ),
   )
 }
@@ -182,6 +218,17 @@ function hogFields(team: Team, redraw: () => void): HTMLElement {
   )
 }
 
+function teamSelect(selected: number, pick: (i: number) => void): HTMLElement {
+  const label = select(
+    i18n("Team"),
+    state.teams.map((t, i) => [String(i), t.name] as const),
+    String(selected),
+    (v) => pick(Number(v)),
+  )
+  label.classList.add("team-select")
+  return label
+}
+
 // bumped whenever the editor is (re)drawn: pending randomizations of a replaced editor are dropped
 let editorGen = 0
 
@@ -207,15 +254,12 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
     onBack()
   }
   const add = (): void => {
-    state.teams.push(
-      newTeam(
-        uniqueName(
-          "Team",
-          state.teams.map((t) => t.name),
-        ),
-      ),
-    )
+    const { team: fresh, ready } = createTeam()
     showTeamEditor(onBack, state.teams.length - 1)
+    const drawn = editorGen
+    void ready.then(() => {
+      if (drawn === editorGen) showTeamEditor(onBack, state.teams.indexOf(fresh))
+    })
   }
   const remove = (): void => {
     // the game needs two teams: keep at least that many
@@ -233,12 +277,7 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
       el(
         "div",
         { class: "row" },
-        select(
-          i18n("Team"),
-          state.teams.map((t, i) => [String(i), t.name] as const),
-          String(selected),
-          (v) => showTeamEditor(onBack, Number(v)),
-        ),
+        teamSelect(selected, (i) => showTeamEditor(onBack, i)),
         button(i18n("New"), add),
         button(i18n("Delete"), remove, { disabled: state.teams.length <= 2 }),
       ),

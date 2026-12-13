@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createNamegen, newTeam } from "./teams.ts"
+import { createNamegen, newTeam, rollableVoices } from "./teams.ts"
 
 const files: Record<string, string> = {
   "Names/crown.cfg": "royal\n",
@@ -53,4 +53,8 @@ describe("namegen", () => {
     expect(team.name).toBe("Royals")
     expect(team.hogs.every((h) => h.hat === "crown" && h.name !== "")).toBe(true)
   })
+})
+
+it("rolls no translated copies of the default voice", () => {
+  expect(rollableVoices(["Default", "Default_es", "Pirate"])).toEqual(["Default", "Pirate"])
 })

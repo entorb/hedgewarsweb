@@ -4,8 +4,7 @@
 import type { GameSetup } from "../data/gameConfig.ts"
 import { i18n } from "../data/i18n.ts"
 import { teamColors } from "../data/presets.ts"
-import { uniqueName } from "../data/rules.ts"
-import { HEDGEHOGS_PER_TEAM, newTeam } from "../data/teams.ts"
+import { HEDGEHOGS_PER_TEAM } from "../data/teams.ts"
 import { cssColor, viewColor } from "../render/teamColor.ts"
 import { backButton, button, el, iconButton, select } from "./dom.ts"
 import { quietFocus } from "./menuAudio.ts"
@@ -20,7 +19,7 @@ import {
 } from "./setup.ts"
 import { itemGrid } from "./setupChoosers.ts"
 import { randomSeed, savePrefs, saveTeams, state } from "./state.ts"
-import { difficultyNames, randomizeNewTeam, showTeamEditor } from "./teamEditor.ts"
+import { createTeam, difficultyNames, showTeamEditor } from "./teamEditor.ts"
 
 const MAX_TEAMS = 8 // cMaxTeams
 const hex = (c: number): string => cssColor(viewColor(c))
@@ -75,16 +74,9 @@ function addTeam(redraw: () => void): void {
   )
   let name = freeTeams()[0]
   if (!name) {
-    const team = newTeam(
-      uniqueName(
-        i18n("Team"),
-        state.teams.map((t) => t.name),
-      ),
-      5, // weakest bot, shown as Level 1
-    )
-    state.teams.push(team)
+    const { team, ready } = createTeam()
     name = team.name
-    void randomizeNewTeam(team).then(redraw)
+    void ready.then(redraw)
   }
   state.prefs.playing.push({ name, color, hogCount: 4 })
 }

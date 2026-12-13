@@ -1,10 +1,11 @@
 // Pause menu (web addition): Escape while the weapon menu is closed. Local pause only:
 // Game.update stops ticking while it is open. Game keys are blocked like in controlsOverlay.
 
+import data from "virtual:hw-data"
 import { i18n } from "../data/i18n.ts"
 import { applyVolume } from "../render/sound.ts"
 import { closeControls, isControlsOpen, openControls } from "./controlsOverlay.ts"
-import { button, el, input, reportButton } from "./dom.ts"
+import { button, el, input, reportButton, select } from "./dom.ts"
 import { toggleFullscreen } from "./settings.ts"
 import { saveSettings, state } from "./state.ts"
 
@@ -14,7 +15,21 @@ export const isPauseOpen = (): boolean => close !== null
 
 export const closePause = (): void => close?.()
 
-export function openPause(onQuit: () => void): void {
+export interface PauseTeam {
+  name: string
+  voice: string
+  setVoice: (voice: string) => void
+}
+
+const voiceFields = (teams: readonly PauseTeam[]): HTMLElement =>
+  el(
+    "fieldset",
+    {},
+    el("legend", {}, i18n("Voice")),
+    ...teams.map((t) => select(t.name, data.voices, t.voice, t.setVoice)),
+  )
+
+export function openPause(onQuit: () => void, teams: readonly PauseTeam[]): void {
   const ui = document.getElementById("ui")
   if (close || !ui) return
   globalThis.dispatchEvent(new Event("blur"))
@@ -35,6 +50,7 @@ export function openPause(onQuit: () => void): void {
       },
       { type: "range", min: 0, max: 100 },
     ),
+    voiceFields(teams),
     button(i18n("Fullscreen"), toggleFullscreen, { disabled: !document.fullscreenEnabled }),
     reportButton(),
     button(i18n("Quit to menu"), () => {
