@@ -11,7 +11,7 @@ export const de: Readonly<Record<string, string>> = {
   Next: "Weiter",
   "Number of teams": "Anzahl Teams",
   "Random game": "Zufallsspiel",
-  "Random map and background, last rules": "Zufällige Karte und Hintergrund, letzte Regeln",
+  "Random map, background and rules": "Zufällige Karte, Hintergrund und Regeln",
   "Custom game": "Eigenes Spiel",
   "Choose map, rules and weapons": "Karte, Regeln und Waffen wählen",
   "Classic rules, good for everyone.": "Klassische Regeln, gut für alle.",

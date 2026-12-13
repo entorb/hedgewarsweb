@@ -93,6 +93,16 @@ export function randomizeQuickMap(map: MapSettings): void {
   map.theme = pick(data.themes)
 }
 
+// random scheme with its namesake weapon set; prefs keep the player's own choice
+export function randomizeQuickRules(setup: GameSetup): void {
+  const scheme = state.schemes[Math.floor(Math.random() * state.schemes.length)]
+  if (!scheme) return
+  const name = weaponForScheme(scheme.name) ?? "Default"
+  const weapons = state.weaponSets.find((w) => w.name === name)
+  setup.scheme = scheme
+  if (weapons) setup.ammo = weapons.ammo
+}
+
 // bumped on every preview refresh: a late image load must not replace a newer preview
 let previewGen = 0
 

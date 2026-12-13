@@ -12,6 +12,7 @@ import {
   buildSetup,
   playingTeams,
   randomizeQuickMap,
+  randomizeQuickRules,
   showMapStep,
   showRulesStep,
   showWizard,
@@ -181,13 +182,14 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
   const random = choice(
     "\u{1F3B2}",
     i18n("Random game"),
-    i18n("Random map and background, last rules"),
+    i18n("Random map, background and rules"),
     () => {
       const setup = buildSetup()
       if (!setup) return
       void savePrefs()
       randomizeQuickMap(setup.map)
       setup.map.seed = randomSeed()
+      randomizeQuickRules(setup)
       onStart(setup)
     },
   )
