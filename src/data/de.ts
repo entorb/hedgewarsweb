@@ -57,6 +57,7 @@ export const de: Readonly<Record<string, string>> = {
   Credits: "Mitwirkende",
   "Source code": "Quellcode",
   "Install as app": "Als App installieren",
+  "Update available, reload": "Update verfügbar, neu laden",
   'Chrome menu (3 dots) → "Add to Home screen"':
     'Chrome-Menü (3 Punkte) → "Zum Startbildschirm hinzufügen"',
   'Safari share icon → "Add to Home Screen"': 'Safari Teilen-Symbol → "Zum Home-Bildschirm"',

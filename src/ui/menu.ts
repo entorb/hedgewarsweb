@@ -11,7 +11,7 @@ import { showCredits } from "./credits.ts"
 import { button, clearUi, el, reportButton, select, show } from "./dom.ts"
 import { showInstall } from "./install.ts"
 import { attachMenuSounds, startMenuMusic, stopMenuMusic } from "./menuAudio.ts"
-import { isInstalled } from "./pwa.ts"
+import { applyUpdate, checkForUpdate, isInstalled } from "./pwa.ts"
 import { restoreFullscreen, showSettings, toggleFullscreen } from "./settings.ts"
 import { loadState } from "./state.ts"
 import { showSetup } from "./teamsStep.ts"
@@ -44,11 +44,19 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
           stats.accesscounts.toLocaleString(lang),
         )
     })
+    const title = el("h1", {}, "Hedgewars")
+    void checkForUpdate().then((sw) => {
+      if (sw) {
+        title.after(
+          button(i18n("Update available, reload"), () => applyUpdate(sw), { class: "primary" }),
+        )
+      }
+    })
     show(
       el(
         "nav",
         { class: "menu", "aria-label": i18n("Main menu") },
-        el("h1", {}, "Hedgewars"),
+        title,
         button(i18n("New game"), () => showSetup(menu, start), { class: "primary" }),
         button(i18n("Settings"), () => showSettings(menu)),
         button(i18n("Credits"), () => showCredits(menu)),

@@ -124,7 +124,8 @@ export default defineConfig({
   plugins: [
     originalData(),
     VitePWA({
-      registerType: "autoUpdate",
+      // new version waits until the player accepts it in the main menu (ui/pwa.ts checkForUpdate)
+      registerType: "prompt",
       injectRegister: "auto",
       manifest: {
         name: "Hedgewars Web",
