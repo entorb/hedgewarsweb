@@ -120,7 +120,7 @@ export async function loadState(data: NameData): Promise<void> {
   if (weaponSets && weaponSets.length > 0) state.weaponSets = weaponSets
   // profiles saved before the team tag removal still carry the key
   const merged = { ...state.settings, ...settings } as Settings & { tagTeam?: boolean }
-  delete merged.tagTeam
+  merged.tagTeam = undefined
   state.settings = merged
   state.prefs = { ...state.prefs, ...prefs }
   applyUiScale()

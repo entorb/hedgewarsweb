@@ -7,7 +7,7 @@ export interface OrderTeam {
   readonly TeamName: string
   readonly TeamHealth: number
   readonly Clan: OrderClan | null
-  readonly Hedgehogs: readonly { readonly Gear: unknown | null }[]
+  readonly Hedgehogs: readonly { readonly Gear: unknown }[]
 }
 
 export interface OrderClan {
@@ -30,9 +30,10 @@ function clansOf<T extends OrderTeam>(teams: readonly T[]): OrderClan[] {
 // teams in the order they play, starting with `current`; teams without hogs are left out
 // shortcut: tag-team mode keeps a clan for several turns, the list assumes one team per clan visit
 export function turnOrder<T extends OrderTeam>(teams: readonly T[], current: T | null): T[] {
-  if (current === null || current.Clan === null) return []
+  const clan = current?.Clan
+  if (!clan) return []
   const clans = clansOf(teams)
-  const start = clans.findIndex((c) => c.ClanIndex === current.Clan?.ClanIndex)
+  const start = clans.findIndex((c) => c.ClanIndex === clan.ClanIndex)
   if (start < 0) return []
   const out: T[] = []
   const rounds = maxTeams(clans)
