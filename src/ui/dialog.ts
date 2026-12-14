@@ -15,7 +15,7 @@ interface DialogContent extends ConfirmOptions {
   onOk?: () => void
 }
 
-let closeDialog: (() => void) | null = null
+let current: { box: HTMLElement; close: () => void } | null = null
 
 function nextIndex(count: number, cur: number, back: boolean): number {
   if (cur < 0) return back ? count - 1 : 0
@@ -33,7 +33,9 @@ function trapTab(e: KeyboardEvent, box: HTMLElement): void {
 
 function openDialog(c: DialogContent): void {
   const ui = document.getElementById("ui")
-  if (closeDialog || !ui) return
+  // show() replaces #ui: a wiped dialog must still drop its key blocker
+  if (current && !current.box.isConnected) current.close()
+  if (current || !ui) return
   // release held game keys, else a hog keeps walking behind the dialog
   globalThis.dispatchEvent(new Event("blur"))
   const opener = document.activeElement // focus returns here on close
@@ -61,7 +63,7 @@ function openDialog(c: DialogContent): void {
   function close(): void {
     for (const t of ["keydown", "keyup"] as const) globalThis.removeEventListener(t, onKey, true)
     box.remove()
-    closeDialog = null
+    current = null
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
   }
   function onKey(e: KeyboardEvent): void {
@@ -71,7 +73,7 @@ function openDialog(c: DialogContent): void {
     else if (e.key === "Tab") trapTab(e, box)
   }
   for (const t of ["keydown", "keyup"] as const) globalThis.addEventListener(t, onKey, true)
-  closeDialog = close
+  current = { box, close }
   ui.append(box)
   ok.focus()
 }

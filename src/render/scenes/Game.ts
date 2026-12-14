@@ -209,8 +209,13 @@ export class Game extends Scene {
     const { pointer1, pointer2 } = this.input
     this.input.on("pointermove", (p: Input.Pointer) => {
       this.gears.cursorOverride = null // the mouse takes the target cursor back
-      if (!p.isDown) return
-      if (pointer1.isDown && pointer2.isDown) {
+      if (!(p.isDown && this.onCanvas(p))) return
+      if (
+        pointer1.isDown &&
+        pointer2.isDown &&
+        this.onCanvas(pointer1) &&
+        this.onCanvas(pointer2)
+      ) {
         this.dragged = true // no tap "put" after the pinch
         const d = Math.hypot(pointer1.x - pointer2.x, pointer1.y - pointer2.y)
         if (pinch > 0 && d > 0) this.zoomBy(d / pinch)
@@ -233,6 +238,7 @@ export class Game extends Scene {
     })
     // debug: click = explosion (engine-side, so gears get shoved and damaged)
     this.input.on("pointerup", (p: Input.Pointer) => {
+      if (!this.onCanvas(p)) return
       // uTouch/QTfrontend binds: left click while choosing a target = "put" (world coordinates)
       if (
         !(this.dragged || vars.bShowAmmoMenu || p.rightButtonReleased()) &&
@@ -396,8 +402,15 @@ export class Game extends Scene {
   // finger put down and held in the edge band
   private edgeTouch(): Input.Pointer | null {
     const { pointer1: p, pointer2 } = this.input
-    if (!p.isDown || pointer2.isDown || p.getDuration() <= EDGE_HOLD_MS) return null
+    if (!(p.isDown && this.onCanvas(p)) || pointer2.isDown || p.getDuration() <= EDGE_HOLD_MS)
+      return null
     return this.inEdge(p.downX, p.downY) && this.inEdge(p.x, p.y) ? p : null
+  }
+
+  // Phaser also tracks presses on the DOM touch/HUD buttons (window listeners): those must not
+  // scroll, pan or "put"
+  private onCanvas(p: Input.Pointer): boolean {
+    return p.downElement === this.game.canvas
   }
 
   private inEdge(x: number, y: number): boolean {

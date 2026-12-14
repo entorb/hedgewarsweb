@@ -25,6 +25,8 @@ it("precise cycles tags without ever showing team names", () => {
   for (const m of seen) expect(m & htTeamName).toBe(0)
   rotateTags({ precise: false, switch: true }, 0)
   expect(viewState.tagsMask & htTransparent).not.toBe(0)
+  rotateTags(cycle, 0) // the cycle keeps the transparent bit
+  expect(viewState.tagsMask & htTransparent).not.toBe(0)
 })
 
 it("invulnerable games start without health tags", () => {

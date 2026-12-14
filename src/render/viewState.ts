@@ -1,6 +1,6 @@
 // View-only display toggles (uVariables cTagsMask, UIDisplay, autoCameraOn; uCommandHandlers
 // chRotateTags / chRotateMask): reset per game, never read by the engine.
-import { gfInvulnerable, htHealth, htName, htTransparent } from "../engine/consts.ts"
+import { gfInvulnerable, htHealth, htName, htTeamName, htTransparent } from "../engine/consts.ts"
 
 export type UiDisplay = "all" | "noTeams" | "none"
 
@@ -46,7 +46,7 @@ export function rotateTags(m: Mods, gameFlags: number): void {
     v.prevTagsMask = v.tagsMask
     const table = (gameFlags & gfInvulnerable) === 0 ? tagsMasks : tagsMasksNoHealth
     // the engine cycle tables still contain the team bit: team names are never shown
-    v.tagsMask = (table[v.tagsMask] ?? allTags) & allTags
+    v.tagsMask = (table[v.tagsMask] ?? allTags) & ~htTeamName
   } else if ((v.tagsMask & allTags) === 0) {
     v.tagsMask = v.prevTagsMask
     if ((gameFlags & gfInvulnerable) !== 0) v.tagsMask &= ~htHealth

@@ -77,6 +77,10 @@ function renameTeam(team: Team, wanted: string, redraw: () => void): void {
   const others = state.teams.filter((t) => t !== team).map((t) => t.name)
   const name = uniqueName(wanted, others)
   // Qt renames to "name (2)" and tells the user
+  // the setup screen refers to playing teams by name
+  for (const p of state.prefs.playing) if (p.name === team.name) p.name = name
+  team.name = name
+  redraw() // show the resolved name; before the alert, a redraw would wipe it from #ui
   if (name !== wanted) {
     openAlert(
       i18n(
@@ -86,10 +90,6 @@ function renameTeam(team: Team, wanted: string, redraw: () => void): void {
       ),
     )
   }
-  // the setup screen refers to playing teams by name
-  for (const p of state.prefs.playing) if (p.name === team.name) p.name = name
-  team.name = name
-  redraw() // show the resolved name
 }
 
 // Qt hatprompt.cpp: grid of all hats behind the current one
