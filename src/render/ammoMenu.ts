@@ -16,8 +16,8 @@ import {
 import { TAmmoType, TMsgStrId, TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { effectiveBinds } from "../input/binds.ts"
+import { isTouchDevice } from "../ui/dom.ts"
 import { state } from "../ui/state.ts"
-import { isTouchDevice } from "../ui/touchControls.ts"
 import { hudSize } from "./hudSize.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 
@@ -72,9 +72,15 @@ export const menuScale = (screenHeight: number, touch: boolean): number =>
 const AM_ANIM_MS = 200 // uWorld.pas AMAnimDuration
 
 export const preloadAmmoMenu = (scene: Scene): void => {
-  for (const s of [TSprite.sprAMAmmos, TSprite.sprAMAmmosBW, TSprite.sprTurnsLeft])
-    queueSprite(scene, s, "")
+  for (const s of [TSprite.sprAMAmmos, TSprite.sprAMAmmosBW]) queueSprite(scene, s, "")
 }
+
+// web addition: readable badges instead of the 16 px sprTurnsLeft digits.
+// top-left = ammo left, bottom-right = turns until a delayed weapon is usable.
+export const cellBadges = (count: number, turns: number): { count: string; turns: string } => ({
+  count: count < AMMO_INFINITE ? `${count}x` : "",
+  turns: turns >= 0 && turns < 100 ? `${turns}\u23F3` : "",
+})
 
 // turns until the weapon is usable; >= 0 means still delayed (uWorld.pas STurns)
 const skipTurns = (a: TAmmoType): number =>
@@ -247,9 +253,8 @@ export class AmmoMenu {
     bg.fillStyle(PAPER).fillRoundedRect(0, 0, w, h, 14)
     bg.lineStyle(4, INK).strokeRoundedRect(0, 0, w, h, 14)
     this.root.add(bg)
-    const fKeys = usesDefaultSlotKeys()
     for (const [row, entries] of this.cells.entries()) {
-      this.addSlotNumber(row, `${fKeys ? "F" : ""}${(slots[row] ?? 0) + 1}`)
+      this.addSlotNumber(row, (slots[row] ?? 0) + 1)
       for (const [col, e] of entries.entries()) this.addCell(bg, e, { row, col })
     }
     this.label.setPosition(BORDER + 4, cellY(slots.length) + 8).setText("")
@@ -289,7 +294,9 @@ export class AmmoMenu {
   }
 
   // uWorld.pas USE_AM_NUMCOLUMN: "F1".. when the slot keys are the defaults, else "1"..
-  private addSlotNumber(row: number, text: string): void {
+  // touch devices have no keyboard: always plain numbers
+  private addSlotNumber(row: number, slot: number): void {
+    const text = `${usesDefaultSlotKeys() && !isTouchDevice() ? "F" : ""}${slot}`
     const t = this.scene.add
       .text(BORDER + MAT / 2, cellY(row) + MAT / 2, text, {
         fontFamily: FONT,
@@ -319,13 +326,28 @@ export class AmmoMenu {
     icon.on("pointerover", () => this.setHighlight(c))
     icon.on("pointerdown", () => this.select(a))
     this.root.add(icon)
-    if (st >= 0 && st < 100) {
-      const turns = this.scene.add
-        .sprite(x + AMSlotSize - 16, y + AMSlotSize + 1 - 16, spriteKey(TSprite.sprTurnsLeft))
-        .setOrigin(0)
-        .setFrame(frameIndex(this.scene, TSprite.sprTurnsLeft, st))
-      this.root.add(turns)
-    }
+    const badge = cellBadges(e.Count, st)
+    this.addBadge(c, badge.count, 0)
+    this.addBadge(c, badge.turns, 1)
+  }
+
+  // badge over the icon edge; non-interactive so the icon keeps the pointer events.
+  // origin 0 = top-left (ammo count), 1 = bottom-right (turns left)
+  private addBadge(c: Cell, text: string, origin: 0 | 1): void {
+    if (text === "") return
+    const x = cellX(c.col) + (origin === 0 ? MAT_PAD : MAT - MAT_PAD)
+    const y = cellY(c.row) + (origin === 0 ? MAT_PAD : MAT - MAT_PAD)
+    const t = this.scene.add
+      .text(x, y, text, {
+        fontFamily: FONT,
+        fontSize: "13px",
+        fontStyle: "bold",
+        color: "#fff",
+        stroke: "#1a1a1a",
+        strokeThickness: 4,
+      })
+      .setOrigin(origin)
+    this.root.add(t)
   }
 
   // uWorld.pas ShowAmmoMenu bSelected: only usable weapons close the menu

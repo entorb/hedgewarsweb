@@ -3,6 +3,7 @@ import { engineConfig, type GameSetup } from "../../data/gameConfig.ts"
 import { tr } from "../../data/locale.ts"
 import { defaultSchemes, defaultWeaponSets } from "../../data/presets.ts"
 import { sampleTeams } from "../../data/teams.ts"
+import { statsWrite } from "../../data/webStats.ts"
 import { setThinker } from "../../engine/ai/ai.ts"
 import { ParseCommand } from "../../engine/commands.ts"
 import { ammoprop_Timerable, EXPLAutoSound } from "../../engine/consts.ts"
@@ -34,12 +35,12 @@ import {
   isControlsOpen,
   openControls,
 } from "../../ui/controlsOverlay.ts"
-import { clearUi } from "../../ui/dom.ts"
+import { clearUi, isTouchDevice } from "../../ui/dom.ts"
 import { closePause, isPauseOpen, openPause, type PauseTeam } from "../../ui/pauseMenu.ts"
 import { closeRules, isRulesOpen } from "../../ui/rulesNotice.ts"
 import { saveSettings, saveTeams, state } from "../../ui/state.ts"
 import { type HealthSample, showStats } from "../../ui/stats.ts"
-import { isTouchDevice, mountHudButtons, mountTouchControls } from "../../ui/touchControls.ts"
+import { mountHudButtons, mountTouchControls } from "../../ui/touchControls.ts"
 import { createWorkerThinker } from "../../workers/aiThinker.ts"
 import type { AmmoMenu } from "../ammoMenu.ts"
 import { Backdrop, preloadBackdrop } from "../backdrop.ts"
@@ -165,7 +166,7 @@ export class Game extends Scene {
         ? new WrapView(this, this.view, this.backdrop.objects())
         : undefined
     const st = state.settings
-    resetViewState(landState.GameFlags, tagsFromFlags(st.tagName, st.tagHealth, st.tagTeam))
+    resetViewState(landState.GameFlags, tagsFromFlags(st.tagName, st.tagHealth))
     this.scene.launch("Hud")
     this.cleanup.push(
       attachSound(this, this.land.theme),
@@ -188,6 +189,8 @@ export class Game extends Scene {
       void saveSettings()
       openControls()
     }
+    // one battle started, also after "Play again"; quitting to the menu does not count
+    void statsWrite("hedgewars")
     this.events.once("shutdown", () => {
       for (const fn of this.cleanup.splice(0)) fn()
     })
@@ -531,8 +534,8 @@ export class Game extends Scene {
         if (!(down && (isPauseOpen() || isControlsOpen() || isRulesOpen()))) emit(a, down)
       }
       const mount = isTouchDevice()
-        ? mountTouchControls(ui, hudEmit, pause)
-        : mountHudButtons(ui, hudEmit)
+        ? mountTouchControls(ui, hudEmit, pause, () => this.hud().toggleEnergyPanel())
+        : mountHudButtons(ui, hudEmit, pause)
       this.cleanup.push(mount, () => ui.classList.remove("timerable", "ammo-open"))
     }
   }

@@ -66,7 +66,6 @@ function optionsFieldset(): HTMLElement {
     flag(i18n("Show FPS"), "showFps", applyFps),
     flag(i18n("Hog tags: name"), "tagName"),
     flag(i18n("Hog tags: health"), "tagHealth"),
-    flag(i18n("Hog tags: team name"), "tagTeam"),
     flag(i18n("Tooltips"), "tooltips"),
     flag(i18n("Alternative damage display"), "altDamage"),
   )

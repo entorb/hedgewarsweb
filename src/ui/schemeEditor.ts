@@ -2,6 +2,7 @@
 import { i18n } from "../data/i18n.ts"
 import { defaultSchemes, type Scheme } from "../data/presets.ts"
 import { uniqueName } from "../data/rules.ts"
+import { openAlert, openConfirm } from "./dialog.ts"
 import { actionBar, backButton, button, checkbox, el, input, select, show } from "./dom.ts"
 import { savePrefs, saveSchemes, state } from "./state.ts"
 
@@ -174,15 +175,16 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
     // the game needs a scheme: keep at least one; built-in presets stay (Qt: default schemes)
     if (state.schemes.length <= 1) return
     if (presetOf()) {
-      globalThis.alert(i18n("Cannot delete default scheme '%1'!", scheme.name))
+      openAlert(i18n("Cannot delete default scheme '%1'!", scheme.name))
       return
     }
-    if (!globalThis.confirm(i18n("Delete scheme '%1'?", scheme.name))) return
-    state.schemes.splice(selected, 1)
-    if (!state.schemes.some((s) => s.name === state.prefs.scheme)) {
-      state.prefs.scheme = state.schemes[0]?.name ?? ""
-    }
-    open(0)
+    openConfirm({ title: i18n("Delete scheme '%1'?", scheme.name), ok: i18n("Delete") }, () => {
+      state.schemes.splice(selected, 1)
+      if (!state.schemes.some((s) => s.name === state.prefs.scheme)) {
+        state.prefs.scheme = state.schemes[0]?.name ?? ""
+      }
+      open(0)
+    })
   }
   // looked up by the current name at click time: a renamed scheme has no preset to restore
   const presetOf = (): Scheme | undefined => defaultSchemes.find((d) => d.name === scheme.name)

@@ -3,8 +3,12 @@ import { AMMO_INFINITE } from "../engine/consts.ts"
 import { chipText, countdownSeconds, edgeArrow } from "./hudExtras.ts"
 
 it("formats the weapon chip", () => {
-  expect(chipText("Bazooka", AMMO_INFINITE, null)).toBe("Bazooka  ×∞")
-  expect(chipText("Grenade", 2, 3000)).toBe("Grenade  ×2   ⏱ 3s")
+  expect(chipText("Bazooka", AMMO_INFINITE, null)).toEqual({
+    name: "Bazooka",
+    count: "×∞",
+    fuse: null,
+  })
+  expect(chipText("Grenade", 2, 3000)).toEqual({ name: "Grenade", count: "×2", fuse: "3s" })
 })
 
 it("counts down the last five seconds after the ready phase", () => {

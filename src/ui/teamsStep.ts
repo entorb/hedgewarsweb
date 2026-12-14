@@ -66,6 +66,9 @@ function slider(
   return el("div", { class: "slider" }, el("span", { class: "slider-label" }, label), field, out)
 }
 
+const DEFAULT_HOGS = 4
+const sharedHogs = (): number => state.prefs.playing[0]?.hogCount ?? DEFAULT_HOGS
+
 // a stored team nobody plays yet, else a new randomized bot team (renamed once its name is rolled)
 function addTeam(redraw: () => void): void {
   const used = new Set(state.prefs.playing.map((p) => p.color))
@@ -79,7 +82,7 @@ function addTeam(redraw: () => void): void {
     name = team.name
     void ready.then(redraw)
   }
-  state.prefs.playing.push({ name, color, hogCount: 4 })
+  state.prefs.playing.push({ name, color, hogCount: sharedHogs() })
 }
 
 // only colors no other team plays; a pick closes the popup
@@ -138,10 +141,15 @@ function teamRow(p: Entry, redraw: () => void): HTMLElement {
       team.difficulty = Number(v)
       void saveTeams()
     }),
-    slider(i18n("Hogs"), p.hogCount, [1, HEDGEHOGS_PER_TEAM], (v) => {
-      p.hogCount = v
-    }),
   )
+}
+
+// one count for all teams (web addition): a slider per row did not fit the columns
+function hogSlider(): HTMLElement {
+  const { playing } = state.prefs
+  return slider(i18n("Hogs"), sharedHogs(), [1, HEDGEHOGS_PER_TEAM], (v) => {
+    for (const p of playing) p.hogCount = v
+  })
 }
 
 function teamCount(redraw: () => void): HTMLElement {
@@ -177,6 +185,9 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
   // drop entries of deleted teams
   const names = new Set(state.teams.map((t) => t.name))
   state.prefs.playing = state.prefs.playing.filter((p) => names.has(p.name))
+  // mixed stored counts (pre-global-slider saves): the first entry wins
+  const hogs = sharedHogs()
+  for (const p of state.prefs.playing) p.hogCount = hogs
 
   const status = el("p", { class: "status", role: "status" })
   const random = choice(
@@ -209,17 +220,13 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
     customButton.disabled = random.disabled
     return state.prefs.playing.map((p) => teamRow(p, redraw))
   })
-  // the count slider stays out of `rows`: a redraw would drop it mid-drag
+  // the count and hog sliders stay out of `rows`: a redraw would drop them mid-drag
   const teams = el(
     "fieldset",
     {},
     el("legend", {}, i18n("Teams")),
+    hogSlider(),
     teamCount(redraw),
-    el(
-      "div",
-      { class: "team-head", "aria-hidden": "true" },
-      el("i", { class: "icon", style: 'background-image: url("data/Graphics/Hedgehog.png")' }),
-    ),
     rows,
     iconButton("\u270E", i18n("Edit teams"), () => showTeamEditor(again)),
   )

@@ -482,7 +482,7 @@ export class GearView {
   private drawHog(g: TGear, s: Shown, x: number, y: number): void {
     const hh = g.Hedgehog
     if (s.layers) drawHogLayers(this.scene, g, s.sprite, s.layers)
-    const lines = tagLines(hh?.Team.TeamName ?? "", hh?.Name ?? "", g.Health)
+    const lines = tagLines(hh?.Name ?? "", g.Health)
     s.tag
       ?.setText(lines.join("\n"))
       .setAlpha((viewState.tagsMask & htTransparent) === 0 ? 1 : 0.5)

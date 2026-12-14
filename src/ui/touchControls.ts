@@ -5,8 +5,6 @@ import type { Action, ActionListener } from "../input/actions.ts"
 import { helpButton } from "./controlsOverlay.ts"
 import { el } from "./dom.ts"
 
-export const isTouchDevice = (): boolean => matchMedia("(pointer: coarse)").matches
-
 type Pad = readonly [action: Action, label: string, text: string, area: string]
 
 // grid areas: move (left), aim + fire (right), tools (top right), timers (top left)
@@ -31,6 +29,7 @@ export function mountTouchControls(
   root: HTMLElement,
   emit: ActionListener,
   onPause: () => void,
+  onEnergy: () => void,
 ): () => void {
   const held = new Set<Action>()
   const set = (action: Action, down: boolean): void => {
@@ -67,6 +66,11 @@ export function mountTouchControls(
       { type: "button", class: "touch-p", "aria-label": i18n("Pause"), onclick: onPause },
       "II",
     ),
+    el(
+      "button",
+      { type: "button", class: "touch-e", "aria-label": i18n("Team energy"), onclick: onEnergy },
+      i18n("Teams"),
+    ),
   )
   root.append(box)
   return () => {
@@ -75,8 +79,12 @@ export function mountTouchControls(
   }
 }
 
-// web addition: desktop HUD buttons for the weapon menu (original: right-click only)
-export function mountHudButtons(root: HTMLElement, emit: ActionListener): () => void {
+// web addition: desktop HUD buttons for the weapon menu (original: right-click only) and pause
+export function mountHudButtons(
+  root: HTMLElement,
+  emit: ActionListener,
+  onPause: () => void,
+): () => void {
   const tap = (action: Action) => (): void => {
     emit(action, true)
     emit(action, false)
@@ -91,6 +99,11 @@ export function mountHudButtons(root: HTMLElement, emit: ActionListener): () => 
       el("small", {}, i18n("E / Right Shift / right-click")),
     ),
     helpButton(),
+    el(
+      "button",
+      { type: "button", class: "touch-p", "aria-label": i18n("Pause"), onclick: onPause },
+      "II",
+    ),
   )
   root.append(box)
   return () => box.remove()

@@ -117,6 +117,10 @@ export function show(screen: HTMLElement): void {
   )
 }
 
+// Device capability check: pointer: coarse = touch screen. Here rather than in touchControls.ts,
+// which imports this file (a cycle biome rejects).
+export const isTouchDevice = (): boolean => matchMedia("(pointer: coarse)").matches
+
 export function clearUi(): void {
   document.getElementById("ui")?.replaceChildren()
 }

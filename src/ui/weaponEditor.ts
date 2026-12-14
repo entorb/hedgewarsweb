@@ -6,6 +6,7 @@ import { defaultWeaponSets } from "../data/presets.ts"
 import { AMMO_FIELDS, ammoDigit, setAmmoDigit, uniqueName, type WeaponSet } from "../data/rules.ts"
 import { AmmozInit } from "../engine/ammoz.ts"
 import { TAmmoStrId } from "../engine/types.ts"
+import { openAlert, openConfirm } from "./dialog.ts"
 import { actionBar, backButton, button, el, input, show } from "./dom.ts"
 import { savePrefs, saveWeaponSets, state } from "./state.ts"
 
@@ -58,15 +59,16 @@ export function showWeaponEditor(onBack: () => void, selected = 0): void {
     // the game needs a weapon set: keep at least one; built-in presets stay
     if (state.weaponSets.length <= 1) return
     if (presetOf()) {
-      globalThis.alert(i18n("Cannot delete default weapon set '%1'!", set.name))
+      openAlert(i18n("Cannot delete default weapon set '%1'!", set.name))
       return
     }
-    if (!globalThis.confirm(i18n("Delete weapon set '%1'?", set.name))) return
-    state.weaponSets.splice(selected, 1)
-    if (!state.weaponSets.some((w) => w.name === state.prefs.weapons)) {
-      state.prefs.weapons = state.weaponSets[0]?.name ?? ""
-    }
-    open(0)
+    openConfirm({ title: i18n("Delete weapon set '%1'?", set.name), ok: i18n("Delete") }, () => {
+      state.weaponSets.splice(selected, 1)
+      if (!state.weaponSets.some((w) => w.name === state.prefs.weapons)) {
+        state.prefs.weapons = state.weaponSets[0]?.name ?? ""
+      }
+      open(0)
+    })
   }
   // looked up by the current name at click time: a renamed set has no preset to restore
   const presetOf = (): WeaponSet | undefined => defaultWeaponSets.find((d) => d.name === set.name)

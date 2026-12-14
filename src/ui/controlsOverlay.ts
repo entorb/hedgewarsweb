@@ -3,19 +3,22 @@
 import { i18n } from "../data/i18n.ts"
 import { defaultBinds } from "../input/actions.ts"
 import { type ControlTab, controlTabs } from "../input/controls.ts"
-import { el } from "./dom.ts"
+import { el, isTouchDevice } from "./dom.ts"
 import { state } from "./state.ts"
 
-export const controlRows = (tab: ControlTab): HTMLElement[] =>
-  tab.rows.map((r) =>
+// touch devices have no keyboard: drop the key column, keep the gamepad one
+export const controlRows = (tab: ControlTab): HTMLElement[] => {
+  const touch = isTouchDevice()
+  return tab.rows.map((r) =>
     el(
       "div",
       { class: "row" },
       el("span", { class: "grow" }, r.label),
-      el("kbd", {}, r.keys),
+      ...(touch ? [] : [el("kbd", {}, r.keys)]),
       ...(r.pad ? [el("kbd", { class: "pad", title: i18n("Gamepad") }, r.pad)] : []),
     ),
   )
+}
 
 let close: (() => void) | null = null
 

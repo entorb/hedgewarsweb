@@ -1,16 +1,17 @@
 // View-only display toggles (uVariables cTagsMask, UIDisplay, autoCameraOn; uCommandHandlers
 // chRotateTags / chRotateMask): reset per game, never read by the engine.
-import { gfInvulnerable, htHealth, htName, htTeamName, htTransparent } from "../engine/consts.ts"
+import { gfInvulnerable, htHealth, htName, htTransparent } from "../engine/consts.ts"
 
 export type UiDisplay = "all" | "noTeams" | "none"
 
-const allTags = htTeamName | htName | htHealth
+// no team names above the hogs: name and health only
+const allTags = htName | htHealth
 // uCommandHandlers.pas cTagsMasks / cTagsMasksNoHealth
 const tagsMasks = [7, 0, 0, 0, 0, 4, 5, 6, 15, 8, 8, 8, 8, 12, 13, 14]
 const tagsMasksNoHealth = [3, 0, 1, 2, 0, 0, 0, 0, 11, 8, 9, 10, 8, 8, 8, 8]
 
-export const tagsFromFlags = (name: boolean, health: boolean, team: boolean): number =>
-  (name ? htName : 0) | (health ? htHealth : 0) | (team ? htTeamName : 0)
+export const tagsFromFlags = (name: boolean, health: boolean): number =>
+  (name ? htName : 0) | (health ? htHealth : 0)
 
 export const viewState = {
   tagsMask: allTags,
@@ -44,7 +45,8 @@ export function rotateTags(m: Mods, gameFlags: number): void {
   } else if (m.precise) {
     v.prevTagsMask = v.tagsMask
     const table = (gameFlags & gfInvulnerable) === 0 ? tagsMasks : tagsMasksNoHealth
-    v.tagsMask = table[v.tagsMask] ?? allTags
+    // the engine cycle tables still contain the team bit: team names are never shown
+    v.tagsMask = (table[v.tagsMask] ?? allTags) & allTags
   } else if ((v.tagsMask & allTags) === 0) {
     v.tagsMask = v.prevTagsMask
     if ((gameFlags & gfInvulnerable) !== 0) v.tagsMask &= ~htHealth
@@ -61,11 +63,9 @@ export function rotateMask(m: Mods): void {
 }
 
 // text lines of a hog's tag, top to bottom (uGearsRender.pas:1235)
-export function tagLines(teamName: string, name: string, health: number): string[] {
+export function tagLines(name: string, health: number): string[] {
   const m = viewState.tagsMask
-  return [
-    (m & htTeamName) === 0 ? "" : teamName,
-    (m & htName) === 0 ? "" : name,
-    (m & htHealth) === 0 ? "" : String(health),
-  ].filter((l) => l !== "")
+  return [(m & htName) === 0 ? "" : name, (m & htHealth) === 0 ? "" : String(health)].filter(
+    (l) => l !== "",
+  )
 }

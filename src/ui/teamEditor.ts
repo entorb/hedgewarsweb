@@ -12,6 +12,7 @@ import {
   rollableVoices,
   type Team,
 } from "../data/teams.ts"
+import { openAlert, openConfirm } from "./dialog.ts"
 import { actionBar, backButton, button, el, input, select, show } from "./dom.ts"
 import { dice, imageChooser } from "./setupChoosers.ts"
 import { readData, saveTeams, state } from "./state.ts"
@@ -77,7 +78,7 @@ function renameTeam(team: Team, wanted: string, redraw: () => void): void {
   const name = uniqueName(wanted, others)
   // Qt renames to "name (2)" and tells the user
   if (name !== wanted) {
-    globalThis.alert(
+    openAlert(
       i18n(
         "The team name '%1' is already taken, so your team has been renamed to '%2'.",
         wanted,
@@ -263,11 +264,13 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
   }
   const remove = (): void => {
     // the game needs two teams: keep at least that many
-    if (state.teams.length <= 2 || !globalThis.confirm(i18n("Delete team '%1'?", team?.name ?? "")))
-      return
-    state.teams.splice(selected, 1)
-    state.prefs.playing = state.prefs.playing.filter((p) => p.name !== team?.name)
-    showTeamEditor(onBack, 0)
+    if (state.teams.length <= 2) return
+    const name = team?.name ?? ""
+    openConfirm({ title: i18n("Delete team '%1'?", name), ok: i18n("Delete") }, () => {
+      state.teams.splice(selected, 1)
+      state.prefs.playing = state.prefs.playing.filter((p) => p.name !== name)
+      showTeamEditor(onBack, 0)
+    })
   }
   show(
     el(

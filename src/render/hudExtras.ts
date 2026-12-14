@@ -16,11 +16,21 @@ import { viewState } from "./viewState.ts"
 const COUNTDOWN_MS = 5000
 const ARROW = 11
 const ARROW_MARGIN = 18
+const ICON = 52 // ammo icon, left of the text block
+const TEXT_X = 66
+const COUNT_DY = 28
+const FUSE_DY = 54
+const AMBER = "#ffcc00"
 
-export function chipText(label: string, count: number, timerMs: number | null): string {
+interface ChipText {
+  name: string
+  count: string
+  fuse: string | null
+}
+
+export function chipText(label: string, count: number, timerMs: number | null): ChipText {
   const n = count >= AMMO_INFINITE ? "∞" : String(count)
-  const timer = timerMs === null ? "" : `   ⏱ ${timerMs / 1000}s`
-  return `${label}  ×${n}${timer}`
+  return { name: label, count: `×${n}`, fuse: timerMs === null ? null : `${timerMs / 1000}s` }
 }
 
 // seconds to show, 0 = no countdown
@@ -47,16 +57,39 @@ export function edgeArrow(
 
 export class HudExtras {
   private readonly icon: GameObjects.Sprite
-  private readonly chip: GameObjects.Text
+  private readonly label: GameObjects.Text
   private readonly count: GameObjects.Text
+  private readonly fuse: GameObjects.Text
+  private readonly countdown: GameObjects.Text
   private readonly arrows: GameObjects.Graphics
 
-  constructor(private readonly scene: Scene) {
+  // top = y of the chip block, below the pause button (Hud.ts)
+  constructor(
+    private readonly scene: Scene,
+    top: number,
+  ) {
     const style = { fontFamily: "sans-serif", color: "#fff", stroke: "#000" }
-    this.icon = scene.add.sprite(8, 32, spriteKey(TSprite.sprAMAmmos)).setOrigin(0)
-    this.chip = scene.add.text(46, 48, "", { ...style, fontSize: "15px", strokeThickness: 4 })
-    this.chip.setOrigin(0, 0.5)
-    this.count = scene.add
+    this.icon = scene.add.sprite(8, top, spriteKey(TSprite.sprAMAmmos)).setOrigin(0)
+    this.label = scene.add.text(TEXT_X, top, "", {
+      ...style,
+      fontSize: "21px",
+      fontStyle: "bold",
+      strokeThickness: 4,
+    })
+    this.count = scene.add.text(TEXT_X, top + COUNT_DY, "", {
+      ...style,
+      fontSize: "20px",
+      fontStyle: "bold",
+      strokeThickness: 4,
+    })
+    this.fuse = scene.add.text(TEXT_X, top + FUSE_DY, "", {
+      ...style,
+      color: AMBER,
+      fontSize: "24px",
+      fontStyle: "bold",
+      strokeThickness: 5,
+    })
+    this.countdown = scene.add
       .text(0, 0, "", { ...style, fontSize: "96px", fontStyle: "bold", strokeThickness: 10 })
       .setOrigin(0.5)
     this.arrows = scene.add.graphics()
@@ -73,22 +106,31 @@ export class HudExtras {
     const ammo = hog?.CurAmmoType ?? TAmmoType.amNothing
     const show = human && hog?.Gear != null && ammo !== TAmmoType.amNothing
     this.icon.setVisible(show)
-    this.chip.setVisible(show)
-    if (!(show && hog)) return
+    this.label.setVisible(show)
+    this.count.setVisible(show)
+    if (!(show && hog)) {
+      this.fuse.setVisible(false)
+      return
+    }
     const entry = GetCurAmmoEntry(hog)
     const timer = (entry.Propz & ammoprop_Timerable) === 0 ? null : entry.Timer
-    this.icon.setFrame(frameIndex(this.scene, TSprite.sprAMAmmos, ammo - 1))
-    this.chip.setText(chipText(ammoName(ammo), entry.Count, timer))
+    const text = chipText(ammoName(ammo), entry.Count, timer)
+    this.icon
+      .setFrame(frameIndex(this.scene, TSprite.sprAMAmmos, ammo - 1))
+      .setDisplaySize(ICON, ICON)
+    this.label.setText(text.name)
+    this.count.setText(text.count)
+    this.fuse.setVisible(text.fuse !== null).setText(text.fuse ?? "")
   }
 
   private drawCountdown(human: boolean): void {
     const left = vars.TurnTimeLeft
     const seconds = human ? countdownSeconds(left, vars.ReadyTimeLeft) : 0
-    this.count.setVisible(seconds > 0)
+    this.countdown.setVisible(seconds > 0)
     if (seconds === 0) return
     const { width, height } = hudSize(this.scene)
     // pulses once per second
-    this.count
+    this.countdown
       .setText(String(seconds))
       .setPosition(width / 2, height / 4)
       .setScale(1 + (left % 1000) / 3000)

@@ -11,9 +11,9 @@ import { vars } from "../../engine/variables.ts"
 import { effectiveBinds, keysFor } from "../../input/binds.ts"
 import { keyLabel } from "../../input/controls.ts"
 import { isControlsOpen } from "../../ui/controlsOverlay.ts"
+import { isTouchDevice } from "../../ui/dom.ts"
 import { openRules } from "../../ui/rulesNotice.ts"
 import { saveSettings, state } from "../../ui/state.ts"
-import { isTouchDevice } from "../../ui/touchControls.ts"
 import { AmmoMenu, preloadAmmoMenu } from "../ammoMenu.ts"
 import { goalsMission, type Mission } from "../goals.ts"
 import { HudExtras } from "../hudExtras.ts"
@@ -21,11 +21,18 @@ import { hudSize } from "../hudSize.ts"
 import { MissionPanel, preloadMissionIcons } from "../missionPanel.ts"
 import { queueSprite, spriteKey } from "../spriteStore.ts"
 import { cssColor, teamColor } from "../teamColor.ts"
+import { hasHogs, turnOrder } from "../turnOrder.ts"
 import { UtilityIcons } from "../utilityIcons.ts"
 import { viewState } from "../viewState.ts"
 
 const CAPTION_MS = 2500
 const BANNER_MS = 2000
+const TIMER_X = 76 // right of the top-left pause button (60 px incl. border + 8 px margin)
+const CHIP_TOP = 78 // weapon chip below the pause button
+const CHIP_TOP_TOUCH = 100 // below the touch timer buttons (style.css .touch-t1..t5)
+const CAPTION_Y = 188 // below the weapon chip
+// the banner starts below the caption block instead of at height/3 on short HUDs
+const BANNER_MIN_Y = CAPTION_Y + 64
 
 // uInputHandler.pas:196 Trusted: keys only drive local human hogs, bots ignore them
 export const humanTurn = (): boolean =>
@@ -51,6 +58,13 @@ function keyWeaponsHint(): string {
 const cTeamHealthWidth = 128 // uConsts.pas
 const BAR_H = 16 // Clan HealthTex height
 const BAR_EASE = 0.1 // shortcut: exponential ease instead of the linear cSorterWorkTime sorter animation
+// web addition: turn order energy list, bottom left above the wind bar (style.css .touch-e on touch)
+const ENERGY_LEFT = 8
+const ENERGY_LEFT_TOUCH = 90 // right of the .touch-e button (x 8..82, same height band)
+const ENERGY_ROW_H = 18
+const ENERGY_BOTTOM = 40
+const ENERGY_BOTTOM_TOUCH = 140 // just above the move pads and the .touch-e button
+const ENERGY_TOP_CLEAR = 190 // touch: below the weapon chip and timer buttons
 
 interface TeamBar {
   name: GameObjects.Text
@@ -63,7 +77,10 @@ const sortFactor = (t: TTeam): number =>
   t.TeamHealth > 0
     ? ((t.Clan?.ClanHealth ?? 0) * 8 + (t.Clan?.ClanIndex ?? 0)) * 2 ** 30 + t.TeamHealth
     : 0
-const hasHogs = (t: TTeam): boolean => t.TeamHealth > 0 && t.Hedgehogs.some((h) => h.Gear !== null)
+
+// energy rows that fit between the panel bottom and the touch HUD top (last rows dropped)
+const energyFit = (bottom: number, count: number, clear: number): number =>
+  Math.max(0, Math.min(count, Math.floor((bottom - clear) / ENERGY_ROW_H)))
 
 // Parallel scene over Game (screen space): turn timer, wind bar, captions, team health bars, ammo menu.
 export class Hud extends Scene {
@@ -83,6 +100,9 @@ export class Hud extends Scene {
   private cinematicSteps = 0
   private fade!: GameObjects.Graphics
   private readonly teamBars = new Map<TTeam, TeamBar>()
+  private readonly energyRows = new Map<TTeam, GameObjects.Text>()
+  private readonly touch = isTouchDevice()
+  private energyOpen = false
   private captionUntil = 0
   private banner!: GameObjects.Text
   private bannerTeam: TTeam | null = null
@@ -106,12 +126,12 @@ export class Hud extends Scene {
   create(): void {
     this.cameras.main.setOrigin(0, 0)
     const style = { fontFamily: "sans-serif", color: "#fff", stroke: "#000", strokeThickness: 4 }
-    this.timer = this.add.text(8, 8, "", { ...style, fontSize: "16px" })
+    this.timer = this.add.text(TIMER_X, 8, "", { ...style, fontSize: "16px" })
     this.caption = this.add
-      .text(hudSize(this).width / 2, 72, "", { ...style, fontSize: "22px" }) // below the weapon chip
+      .text(hudSize(this).width / 2, CAPTION_Y, "", { ...style, fontSize: "22px" }) // below the weapon chip
       .setOrigin(0.5, 0)
     this.banner = this.add
-      .text(hudSize(this).width / 2, hudSize(this).height / 3, "", {
+      .text(hudSize(this).width / 2, Math.max(hudSize(this).height / 3, BANNER_MIN_Y), "", {
         ...style,
         fontSize: "56px",
         strokeThickness: 8,
@@ -131,6 +151,8 @@ export class Hud extends Scene {
     this.cinema = this.add.graphics().setDepth(-1)
     this.fade = this.add.graphics().setDepth(1000)
     this.teamBars.clear()
+    this.energyRows.clear()
+    this.energyOpen = false
     Object.assign(this.fadeState, {
       seen: TScreenFade.sfNone,
       mode: TScreenFade.sfNone,
@@ -139,7 +161,7 @@ export class Hud extends Scene {
     })
     this.ammoMenu = new AmmoMenu(this)
     this.utilityIcons = new UtilityIcons(this)
-    this.extras = new HudExtras(this)
+    this.extras = new HudExtras(this, isTouchDevice() ? CHIP_TOP_TOUCH : CHIP_TOP)
     this.missionPanel = new MissionPanel(this)
     this.lastAmmo = null
     const goals = goalsMission()
@@ -161,7 +183,7 @@ export class Hud extends Scene {
     const { width, height } = hudSize(this)
     this.cameras.main.setZoom(state.settings.uiScale)
     this.caption.setX(width / 2)
-    this.banner.setPosition(width / 2, height / 3)
+    this.banner.setPosition(width / 2, Math.max(height / 3, BANNER_MIN_Y))
   }
 
   update(_time: number, delta: number): void {
@@ -185,6 +207,7 @@ export class Hud extends Scene {
     this.showHints()
     this.drawWind()
     this.drawTeams()
+    this.drawEnergy()
     this.ammoMenu.update()
     this.utilityIcons.update()
     this.extras.update(humanTurn())
@@ -344,6 +367,62 @@ export class Hud extends Scene {
       const lx = Math.round((fillW * cum) / total)
       if (lx > 0 && lx < fillW) this.bars.fillRect(at.x + lx - 1, at.y, 1, BAR_H - 4)
     }
+  }
+
+  // web addition: touch devices show the list only on demand (style.css .touch-e)
+  toggleEnergyPanel(): void {
+    this.energyOpen = !this.energyOpen
+  }
+
+  // a local player is in the game (bots only: the list has no value)
+  private anyHuman(): boolean {
+    for (const t of vars.TeamsArray.slice(0, vars.TeamsCount))
+      if (!t.ExtDriven && t.Hedgehogs.some((h) => h.BotLevel === 0 && h.Gear !== null)) return true
+    return false
+  }
+
+  private energyVisible(): boolean {
+    if (viewState.ui !== "all" || vars.CurrentTeam === null) return false
+    if (this.touch && !this.energyOpen) return false
+    return this.anyHuman()
+  }
+
+  private energyRow(t: TTeam): GameObjects.Text {
+    let row = this.energyRows.get(t)
+    if (!row) {
+      row = this.add.text(0, 0, "", {
+        fontFamily: "sans-serif",
+        fontSize: "13px",
+        color: cssColor(teamColor(t)),
+        stroke: "#000",
+        strokeThickness: 3,
+      })
+      this.energyRows.set(t, row)
+    }
+    return row
+  }
+
+  // web addition: total team energy in turn order (current team first), one row per team
+  private drawEnergy(): void {
+    const order = this.energyVisible()
+      ? turnOrder(vars.TeamsArray.slice(0, vars.TeamsCount), vars.CurrentTeam)
+      : []
+    const bottom = hudSize(this).height - (this.touch ? ENERGY_BOTTOM_TOUCH : ENERGY_BOTTOM)
+    // .touch-e spans y height-196..height-140 at x 8..82: start right of it instead of lifting
+    // the bottom, a bottom >= 196 would leave no row on 375 px tall screens
+    const left = this.touch ? ENERGY_LEFT_TOUCH : ENERGY_LEFT
+    // keep the current team and the next ones on screen: drop only the last rows
+    const shown = order.slice(0, energyFit(bottom, order.length, this.touch ? ENERGY_TOP_CLEAR : 0))
+    const top = bottom - shown.length * ENERGY_ROW_H
+    let i = 0
+    for (const t of shown) {
+      this.energyRow(t)
+        .setText(`${t.TeamName}  ${t.TeamHealth}`)
+        .setPosition(left, top + i * ENERGY_ROW_H)
+        .setVisible(true)
+      i++
+    }
+    for (const [t, row] of this.energyRows) if (!shown.includes(t)) row.setVisible(false)
   }
 
   // uWorld.pas wind indicator; WindBarWidth eases 1 px / 10 ms to cWindSpeed * 72 / cMaxWindSpeed (vgtSmoothWindBar)

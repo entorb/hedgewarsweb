@@ -32,7 +32,6 @@ export interface Settings {
   showFps: boolean
   tagName: boolean // hog tag defaults at game start (cTagsMask)
   tagHealth: boolean
-  tagTeam: boolean
   tooltips: boolean
   altDamage: boolean // cAltDamage: small damage numbers over hogs
   dampen: boolean // quieter audio while the window has no focus
@@ -68,7 +67,6 @@ export const state = {
     showFps: false,
     tagName: true,
     tagHealth: true,
-    tagTeam: true,
     tooltips: true,
     altDamage: false,
     dampen: true,
@@ -120,7 +118,10 @@ export async function loadState(data: NameData): Promise<void> {
   }
   if (schemes && schemes.length > 0) state.schemes = schemes
   if (weaponSets && weaponSets.length > 0) state.weaponSets = weaponSets
-  state.settings = { ...state.settings, ...settings }
+  // profiles saved before the team tag removal still carry the key
+  const merged = { ...state.settings, ...settings } as Settings & { tagTeam?: boolean }
+  delete merged.tagTeam
+  state.settings = merged
   state.prefs = { ...state.prefs, ...prefs }
   applyUiScale()
 }

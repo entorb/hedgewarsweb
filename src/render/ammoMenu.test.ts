@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs"
 import { expect, it } from "vitest"
 import { parseLocale, setLocale } from "../data/locale.ts"
 import { ammoName } from "../engine/ammos.ts"
+import { AMMO_INFINITE } from "../engine/consts.ts"
 import { TAmmoType } from "../engine/types.ts"
 import { setupGame } from "../testing/scenario.ts"
-import { menuScale, stepHighlight } from "./ammoMenu.ts"
+import { cellBadges, menuScale, stepHighlight } from "./ammoMenu.ts"
 
 const rows = [3, 1, 2]
 
@@ -24,6 +25,16 @@ it("names a weapon by its NameId, not its type", () => {
   setLocale(parseLocale(readFileSync("original/share/hedgewars/Data/Locale/en.txt", "utf8")))
   expect(ammoName(TAmmoType.amBazooka)).toBe("Bazooka")
   expect(ammoName(TAmmoType.amBee)).toBe("Homing Bee")
+})
+
+it("badges a finite ammo count and the turns left of a delayed weapon", () => {
+  expect(cellBadges(3, 2)).toEqual({ count: "3x", turns: "2\u23F3" })
+  expect(cellBadges(1, 0)).toEqual({ count: "1x", turns: "0\u23F3" })
+})
+
+it("drops both badges for unlimited ammo and undelayed or too long delays", () => {
+  expect(cellBadges(AMMO_INFINITE, -1)).toEqual({ count: "", turns: "" })
+  expect(cellBadges(AMMO_INFINITE, 100)).toEqual({ count: "", turns: "" })
 })
 
 it("scales the menu with the screen height within bounds", () => {

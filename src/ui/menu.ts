@@ -4,7 +4,7 @@ import data from "virtual:hw-data"
 import type { GameSetup } from "../data/gameConfig.ts"
 import { i18n, LANGUAGES, lang, setLang } from "../data/i18n.ts"
 import { tips } from "../data/tips.ts"
-import { statsRead, statsWrite } from "../data/webStats.ts"
+import { statsRead } from "../data/webStats.ts"
 import { applyFps } from "../render/fps.ts"
 import { applyDampen } from "../render/sound.ts"
 import { showCredits } from "./credits.ts"
@@ -26,7 +26,6 @@ const randomTip = (): string => tips[Math.floor(Math.random() * tips.length)]?.[
 export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void {
   const start = (setup: GameSetup): void => {
     stopMenuMusic()
-    void statsWrite("hedgewars")
     show(el("p", { class: "menu", role: "status" }, i18n("Generating map…")))
     onStart(setup).then(clearUi, (e: unknown) => {
       show(el("p", { class: "menu", role: "alert" }, i18n("Map failed: %1", String(e))))
