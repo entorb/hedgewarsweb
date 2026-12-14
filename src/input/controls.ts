@@ -53,7 +53,7 @@ const tabs: readonly (readonly [string, readonly RowDef[]])[] = [
       ["Walk", ["left", "right"], "Stick / D-pad"],
       ["Jump", ["jump"], "A"],
       ["Back jump", ["backjump"], "B"],
-      ["Switch hedgehog", ["switch"]],
+      ["Switch hedgehog", ["switch"], "Select"],
     ],
   ],
   [
@@ -62,14 +62,14 @@ const tabs: readonly (readonly [string, readonly RowDef[]])[] = [
       ["Weapon menu", ["ammoMenu"], "Y"],
       ["Weapon menu", "Right-click"],
       ["Weapon slot", range("slot", 10), "LB / RB"],
-      ["Timer (seconds)", range("timer", 5)],
+      ["Timer (seconds)", range("timer", 5), "R3"],
     ],
   ],
   [
     "Aim & fire",
     [
       ["Aim", ["up", "down"], "Stick / D-pad"],
-      ["Precise aim / walk", ["precise"]],
+      ["Precise aim / walk", ["precise"], "LT"],
       ["Fire (hold for power)", ["attack"], "X"],
       ["Choose target", "Click"],
       ["Move target / camera", ["curUp", "curDown", "curLeft", "curRight"], "Right stick"],
@@ -79,10 +79,10 @@ const tabs: readonly (readonly [string, readonly RowDef[]])[] = [
   [
     "Camera",
     [
-      ["Zoom in / out", ["zoomIn", "zoomOut"]],
+      ["Zoom in / out", ["zoomIn", "zoomOut"], "LT + RB / LB"],
       ["Zoom", "Mouse wheel / trackpad pinch"],
-      ["Reset zoom", ["zoomReset"]],
-      ["Find hedgehog / auto camera", ["findHog"]],
+      ["Reset zoom", ["zoomReset"], "LT + L3"],
+      ["Find hedgehog / auto camera", ["findHog"], "L3"],
       ["Move camera", "Drag, two-finger swipe, mouse / finger at screen edge", "Right stick"],
       ["Pause menu", "Escape", "Start"],
     ],

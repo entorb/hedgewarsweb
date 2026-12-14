@@ -1,7 +1,7 @@
 // Gamepad navigation for DOM menus (web addition): d-pad/stick moves focus, A clicks, B = Back.
 // Runs only while a `.menu` is in #ui; in game the pad goes through Game.update (gamepad.ts).
 import { i18n } from "../data/i18n.ts"
-import { firstPad, heldInputs, type PadInput, padEdges } from "../input/gamepad.ts"
+import { type PadInput, padEdges, padsHeld } from "../input/gamepad.ts"
 
 export type Dir = "left" | "right" | "up" | "down"
 interface Box {
@@ -36,7 +36,7 @@ export function pickNext(centers: readonly Box[], from: number, dir: Dir): numbe
 }
 
 const BACK = new Set(
-  ["Back", "Close", "Resume", "Cancel", "Back to menu"].map((label) => i18n(label)),
+  ["Back", "Close", "Resume", "Cancel", "Back to menu", "OK"].map((label) => i18n(label)),
 )
 const FOCUSABLE = "button:not(:disabled), select:not(:disabled), input:not(:disabled)"
 
@@ -77,9 +77,25 @@ function move(root: HTMLElement, dir: Dir): void {
   list[pickNext(centers, from, dir)]?.focus()
 }
 
+const DIRS = new Set<PadInput>(["up", "down", "left", "right"])
+const REPEAT_DELAY_MS = 400
+const REPEAT_MS = 120
+
+export interface Repeat {
+  input: PadInput
+  at: number // next repeat time
+}
+
+// hold-to-repeat for a held direction; advances `rep.at` when it fires
+export function repeatDue(rep: Repeat | null, held: ReadonlySet<PadInput>, now: number): boolean {
+  if (!(rep && held.has(rep.input)) || now < rep.at) return false
+  rep.at = now + REPEAT_MS
+  return true
+}
+
 function press(root: HTMLElement, input: PadInput): void {
-  if (input === "up" || input === "down" || input === "left" || input === "right") {
-    move(root, input)
+  if (DIRS.has(input)) {
+    move(root, input as Dir)
   } else if (input === "jump") {
     const active = document.activeElement
     if (active instanceof HTMLElement && root.contains(active)) active.click()
@@ -90,19 +106,46 @@ function press(root: HTMLElement, input: PadInput): void {
   }
 }
 
+// presses for the down edges; returns the new repeat when a direction went down
+function pressEdges(
+  root: HTMLElement,
+  edges: { input: PadInput; down: boolean }[],
+  now: number,
+): Repeat | undefined {
+  let rep: Repeat | undefined
+  for (const { input, down } of edges) {
+    if (down) {
+      press(root, input)
+      if (DIRS.has(input)) rep = { input, at: now + REPEAT_DELAY_MS }
+    }
+  }
+  return rep
+}
+
+// Script focus after canvas/pointer use does not match :focus-visible (and Safari differs): any pad
+// input sets `pad-nav` on <html>, CSS styles `.pad-nav :focus`; a pointer press clears it.
+const PAD_CLASS = "pad-nav"
+
 export function attachPadNav(): () => void {
+  const clear = (): void => document.documentElement.classList.remove(PAD_CLASS)
+  document.addEventListener("pointerdown", clear, true)
   let prev: Set<PadInput> = new Set()
+  let rep: Repeat | null = null
   let raf = 0
-  const frame = (): void => {
-    const pad = firstPad()
-    const next = pad ? heldInputs(pad) : new Set<PadInput>()
+  const frame = (now: number): void => {
+    const next = padsHeld()
+    if (next.size > 0) document.documentElement.classList.add(PAD_CLASS)
     const root = menuRoot()
     if (root) {
-      for (const { input, down } of padEdges(prev, next)) if (down) press(root, input)
+      rep = pressEdges(root, padEdges(prev, next), now) ?? rep
+      if (rep && repeatDue(rep, next, now)) press(root, rep.input)
     }
     prev = next
     raf = requestAnimationFrame(frame)
   }
   raf = requestAnimationFrame(frame)
-  return () => cancelAnimationFrame(raf)
+  return () => {
+    cancelAnimationFrame(raf)
+    document.removeEventListener("pointerdown", clear, true)
+  }
 }

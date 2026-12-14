@@ -1,9 +1,9 @@
 import type { Action } from "./actions.ts"
 
-export type PadInput = Action | "pause" | "slotPrev" | "slotNext"
+export type PadInput = Action | "pause" | "slotPrev" | "slotNext" | "timerNext"
 
 const DEADZONE = 0.5
-// standard mapping: A=0 B=1 X=2 Y=3 LB=4 RB=5 Start=9, d-pad 12..15
+// standard mapping: A=0 B=1 X=2 Y=3 LB=4 RB=5 LT=6 RT=7 Back=8 Start=9 L3=10 R3=11, d-pad 12..15
 const buttonInputs: Record<number, PadInput> = {
   0: "jump",
   1: "backjump",
@@ -11,8 +11,12 @@ const buttonInputs: Record<number, PadInput> = {
   3: "ammoMenu",
   4: "slotPrev",
   5: "slotNext",
+  6: "precise",
   7: "put",
+  8: "switch",
   9: "pause",
+  10: "findHog",
+  11: "timerNext",
   12: "up",
   13: "down",
   14: "left",
@@ -55,9 +59,17 @@ export function padEdges(
   return edges
 }
 
-export function firstPad(): PadSnapshot | undefined {
-  const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected)
-  return pad ? { buttons: pad.buttons.map((b) => b.pressed), axes: pad.axes } : undefined
+// all connected pads act as one: union of their held inputs
+export function padsHeld(): Set<PadInput> {
+  const held = new Set<PadInput>()
+  for (const p of navigator.getGamepads?.() ?? []) {
+    if (p?.connected) {
+      for (const input of heldInputs({ buttons: p.buttons.map((b) => b.pressed), axes: p.axes })) {
+        held.add(input)
+      }
+    }
+  }
+  return held
 }
 
 interface PadHandlers {
@@ -65,12 +77,22 @@ interface PadHandlers {
   pause: () => void
   back: () => boolean // true: B was consumed (closed the weapon menu)
   curSlot: () => number // current hog's weapon slot 1..10, 0 = none
+  timer: () => void // cycle fuse timer 1..5 s (engine timer_u)
 }
 
 // next slot 1..10 from the current one (0 = none: next → 1, prev → 10)
 export function nextSlot(cur: number, step: number): number {
   const base = cur || (step > 0 ? 10 : 1)
   return ((base + step - 1 + 10) % 10) + 1
+}
+
+type Press = (h: PadHandlers, cycle: (step: number) => void) => void
+// pad-only inputs: act on press, nothing on release
+const pressOnly: Partial<Record<PadInput, Press>> = {
+  pause: (h) => h.pause(),
+  timerNext: (h) => h.timer(),
+  slotPrev: (_, cycle) => cycle(-1),
+  slotNext: (_, cycle) => cycle(1),
 }
 
 // slotPrev/slotNext cycle slot1..10 (repeat press = next weapon in slot)
@@ -80,14 +102,20 @@ function dispatch(
   input: PadInput,
   down: boolean,
 ): void {
-  if (input === "pause" || input === "slotPrev" || input === "slotNext") {
-    if (!down) return
-    if (input === "pause") handlers.pause()
-    else cycle(input === "slotNext" ? 1 : -1)
+  const press = pressOnly[input]
+  if (press) {
+    if (down) press(handlers, cycle)
     return
   }
   if (input === "backjump" && down && handlers.back()) return
-  handlers.emit(input, down)
+  handlers.emit(input as Action, down) // pressOnly holds every non-Action input
+}
+
+// LT held: LB/RB zoom instead of cycling slots, L3 resets zoom (no free buttons left)
+const withPrecise: Partial<Record<PadInput, PadInput>> = {
+  slotPrev: "zoomOut",
+  slotNext: "zoomIn",
+  findHog: "zoomReset",
 }
 
 // poll once per frame; muted (menu open): only releases are sent, so no key stays held and a
@@ -100,10 +128,10 @@ export function createGamepad(handlers: PadHandlers): (muted?: boolean) => void 
     handlers.emit(`slot${slot as 1}`, false)
   }
   return (muted = false) => {
-    const pad = firstPad()
-    const next = pad ? heldInputs(pad) : new Set<PadInput>()
+    const next = padsHeld()
     for (const { input, down } of padEdges(prev, next)) {
-      if (!(muted && down)) dispatch(handlers, cycle, input, down)
+      const zoom = next.has("precise") ? withPrecise[input] : undefined
+      if (!(muted && down)) dispatch(handlers, cycle, zoom ?? input, down)
     }
     prev = next
   }

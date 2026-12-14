@@ -527,6 +527,7 @@ export class Game extends Scene {
         const slot = a === undefined ? 10 : (vars.Ammoz[a]?.Slot ?? 10)
         return slot < 10 ? slot + 1 : 0
       },
+      timer: () => ParseCommand("timer_u", humanTurn()),
       back: () => {
         if (!ammoMenuOpen()) return false
         ParseCommand("ammomenu")

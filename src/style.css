@@ -79,7 +79,8 @@ body {
 }
 
 .menu button:hover:not(:disabled),
-.menu button:focus-visible {
+.menu button:focus-visible,
+.pad-nav .menu button:focus {
   background: #ffcc00;
   color: #13124f;
   outline: none;
@@ -204,7 +205,9 @@ body {
 }
 
 .menu select:focus-visible,
-.menu input:focus-visible {
+.menu input:focus-visible,
+.pad-nav .menu select:focus,
+.pad-nav .menu input:focus {
   outline: 2px solid #fff;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pickNext } from "./padNav.ts"
+import { pickNext, type Repeat, repeatDue } from "./padNav.ts"
 
 describe("padNav", () => {
   const grid = [
@@ -18,5 +18,17 @@ describe("padNav", () => {
   it("stays put at the edge, starts at the first control", () => {
     expect(pickNext(grid, 0, "left")).toBe(-1)
     expect(pickNext(grid, -1, "down")).toBe(0)
+  })
+  it("repeats a held direction after the delay", () => {
+    const rep: Repeat = { input: "down", at: 400 }
+    const held = new Set(["down"] as const)
+    expect([
+      repeatDue(rep, held, 399),
+      repeatDue(rep, held, 400),
+      repeatDue(rep, held, 500),
+      repeatDue(rep, held, 520),
+      repeatDue(rep, new Set(), 900),
+      repeatDue(null, held, 900),
+    ]).toEqual([false, true, false, true, false, false])
   })
 })
