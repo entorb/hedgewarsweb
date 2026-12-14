@@ -8,7 +8,7 @@ import type { TGear } from "../engine/gears/gear.ts"
 import { TAmmoType, TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { state } from "../ui/state.ts"
-import { hudSize } from "./hudSize.ts"
+import { hudSize, safeInsets } from "./hudSize.ts"
 import { frameIndex, spriteKey } from "./spriteStore.ts"
 import { teamColor } from "./teamColor.ts"
 import { viewState } from "./viewState.ts"
@@ -149,8 +149,8 @@ export class HudExtras {
     const cam = this.scene.scene.get("Game").cameras.main
     const toHud = cam.zoom / state.settings.uiScale
     const a = edgeArrow(
-      (hwRound(g.X) - cam.worldView.x) * toHud,
-      (hwRound(g.Y) - cam.worldView.y) * toHud,
+      (hwRound(g.X) - cam.worldView.x) * toHud - safeInsets.left,
+      (hwRound(g.Y) - cam.worldView.y) * toHud - safeInsets.top,
       hudSize(this.scene),
     )
     if (!a) return

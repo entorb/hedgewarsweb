@@ -59,9 +59,6 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
         button(i18n("New game"), () => showSetup(menu, start), { class: "primary" }),
         button(i18n("Settings"), () => showSettings(menu)),
         button(i18n("Credits"), () => showCredits(menu)),
-        button(i18n("Help"), () =>
-          globalThis.open("https://hedgewars.org/wiki", "_blank", "noopener"),
-        ),
         button(i18n("Contact"), () =>
           globalThis.open("https://entorb.net/contact.php?origin=hedgewars", "_blank", "noopener"),
         ),

@@ -41,5 +41,5 @@ it("scales the menu with the screen height within bounds", () => {
   expect([menuScale(400, false), menuScale(1080, false), menuScale(2160, false)]).toEqual([
     1, 2, 2.5,
   ])
-  expect(menuScale(400, true)).toBe(1.5)
+  expect(menuScale(400, true)).toBe(1.2)
 })

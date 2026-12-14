@@ -27,6 +27,8 @@ const game = new Game({
 attachPadNav()
 attachDampen(game.sound)
 attachFps(game)
+// iOS can keep a page offset after turning the phone (body is not scrollable by hand)
+globalThis.addEventListener("resize", () => globalThis.scrollTo(0, 0))
 void statsFlush()
 
 // Dev-only handle for browser debugging (Playwright `page.evaluate`).

@@ -124,10 +124,3 @@ export function attachControlsKey(): () => void {
   globalThis.addEventListener("keydown", onKey, true)
   return () => globalThis.removeEventListener("keydown", onKey, true)
 }
-
-export const helpButton = (): HTMLButtonElement =>
-  el(
-    "button",
-    { type: "button", class: "touch-h", "aria-label": i18n("Controls (?)"), onclick: openControls },
-    "?",
-  )

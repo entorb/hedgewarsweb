@@ -15,7 +15,7 @@ import { doMakeExplosion } from "../../engine/gears/utils.ts"
 import { landState } from "../../engine/land/land.ts"
 import { themeState } from "../../engine/land/theme.ts"
 import type { GameStats } from "../../engine/stats.ts"
-import { TGameState, TMsgStrId, TWorldEdge } from "../../engine/types.ts"
+import { TGameState, TGearType, TMsgStrId, TWorldEdge } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
 import { ProcessVisualGears } from "../../engine/visual/visualGears.ts"
 import {
@@ -550,7 +550,7 @@ export class Game extends Scene {
       const mount = isTouchDevice()
         ? mountTouchControls(ui, hudEmit, pause, () => this.hud().toggleEnergyPanel())
         : mountHudButtons(ui, hudEmit, pause)
-      this.cleanup.push(mount, () => ui.classList.remove("timerable", "ammo-open"))
+      this.cleanup.push(mount, () => ui.classList.remove("timerable", "switchable", "ammo-open"))
     }
   }
 
@@ -579,6 +579,11 @@ export class Game extends Scene {
     const timerable = humanTurn() && (curAmmoProps() & ammoprop_Timerable) !== 0
     const ui = document.getElementById("ui")
     ui?.classList.toggle("timerable", timerable)
+    // the switch key only acts while a switcher runs (gfSwitchHog turn start or the Switch weapon)
+    ui?.classList.toggle(
+      "switchable",
+      humanTurn() && vars.CurAmmoGear?.Kind === TGearType.gtSwitcher,
+    )
     ui?.classList.toggle("ammo-open", vars.bShowAmmoMenu)
     this.view.flush()
     if (!paused) ProcessVisualGears(Math.round(delta))

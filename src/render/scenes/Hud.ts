@@ -17,7 +17,7 @@ import { saveSettings, state } from "../../ui/state.ts"
 import { AmmoMenu, preloadAmmoMenu } from "../ammoMenu.ts"
 import { goalsMission, type Mission } from "../goals.ts"
 import { HudExtras } from "../hudExtras.ts"
-import { hudSize } from "../hudSize.ts"
+import { hudSize, readSafeInsets, safeInsets } from "../hudSize.ts"
 import { MissionPanel, preloadMissionIcons } from "../missionPanel.ts"
 import { queueSprite, spriteKey } from "../spriteStore.ts"
 import { cssColor, teamColor } from "../teamColor.ts"
@@ -107,6 +107,8 @@ export class Hud extends Scene {
   private banner!: GameObjects.Text
   private bannerTeam: TTeam | null = null
   private bannerUntil = 0
+  private bannerFit = [0, 0] // hud width/height the banner font was fitted to
+  private screenFit = [0, 0, 0] // screen width/height and UI scale the camera viewport was set for
   missionPanel!: MissionPanel // Game holds its key, Lua ShowMission will call show()
   private lastAmmo: { hog: unknown; ammo: number } | null = null
   private rulesPending: Mission | null = null // opens once the first-game controls overlay is closed
@@ -125,6 +127,8 @@ export class Hud extends Scene {
 
   create(): void {
     this.cameras.main.setOrigin(0, 0)
+    this.screenFit = [0, 0, 0] // update() sets the safe-area viewport
+    readSafeInsets()
     const style = { fontFamily: "sans-serif", color: "#fff", stroke: "#000", strokeThickness: 4 }
     this.timer = this.add.text(TIMER_X, 8, "", { ...style, fontSize: "16px" })
     this.caption = this.add
@@ -137,6 +141,7 @@ export class Hud extends Scene {
         strokeThickness: 8,
       })
       .setOrigin(0.5)
+      .setDepth(10) // over the HUD (energy list, bars), below the weapon menu (20)
       .setVisible(false)
     this.bannerTeam = null
     const wsprite = (spr: TSprite): GameObjects.Image =>
@@ -180,10 +185,37 @@ export class Hud extends Scene {
   }
 
   private layout(): void {
+    const z = state.settings.uiScale
+    const sw = this.scale.width
+    const sh = this.scale.height
+    // computed style only when the screen or UI scale changed (turning the device moves the notch)
+    if (sw !== this.screenFit[0] || sh !== this.screenFit[1] || z !== this.screenFit[2]) {
+      this.screenFit = [sw, sh, z]
+      readSafeInsets()
+      const s = safeInsets
+      this.cameras.main.setViewport(
+        s.left * z,
+        s.top * z,
+        sw - (s.left + s.right) * z,
+        sh - (s.top + s.bottom) * z,
+      )
+    }
     const { width, height } = hudSize(this)
-    this.cameras.main.setZoom(state.settings.uiScale)
+    this.cameras.main.setZoom(z)
     this.caption.setX(width / 2)
     this.banner.setPosition(width / 2, Math.max(height / 3, BANNER_MIN_Y))
+    if (width !== this.bannerFit[0] || height !== this.bannerFit[1]) {
+      this.bannerFit = [width, height]
+      this.fitBanner()
+    }
+  }
+
+  // short or narrow HUDs get a smaller banner; long team names shrink to the screen width
+  private fitBanner(): void {
+    const { width, height } = hudSize(this)
+    this.banner.setFontSize(Math.min(56, width / 10, height / 8))
+    const limit = width * 0.9
+    this.banner.setScale(this.banner.width > limit ? limit / this.banner.width : 1)
   }
 
   update(_time: number, delta: number): void {
@@ -286,6 +318,7 @@ export class Hud extends Scene {
       this.bannerTeam = t
       if (t && humanTurn()) {
         this.banner.setText(i18n("Next: %1", t.TeamName)).setColor(cssColor(teamColor(t)))
+        this.fitBanner()
         this.bannerUntil = this.time.now + BANNER_MS
       }
     }

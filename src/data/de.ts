@@ -64,7 +64,6 @@ export const de: Readonly<Record<string, string>> = {
   'Safari → File → "Add to Dock"': 'Safari → Ablage → "Zum Dock hinzufügen"',
   "Chrome or Edge → install icon in address bar":
     "Chrome oder Edge → Installieren-Symbol in der Adressleiste",
-  Help: "Hilfe",
   Contact: "Kontakt",
   Fullscreen: "Vollbild",
   Exit: "Beenden",

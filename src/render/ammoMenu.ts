@@ -67,7 +67,22 @@ const cellY = (row: number): number => BORDER + row * CELL
 
 // web addition: the menu grows with the screen
 export const menuScale = (screenHeight: number, touch: boolean): number =>
-  Math.min(2.5, Math.max(touch ? 1.5 : 1, screenHeight / 540))
+  Math.min(2.5, Math.max(touch ? 1.2 : 1, screenHeight / 540))
+
+// touch: hud px from the right edge to the Ammo button's left side, measured (the label sets its
+// width: "Waffen" is wider than 56 px)
+function ammoButtonSpan(): number {
+  const a = document.querySelector(".pad-tools .touch-a")?.getBoundingClientRect()
+  const box = document.querySelector("#ui .touch")?.getBoundingClientRect()
+  return a && box ? (box.right - a.left) / state.settings.uiScale : 72
+}
+
+// screen margins (hud px); touch: left of the Ammo button (it stays tappable to close the menu),
+// the other pads hide while the menu is open (style.css .ammo-open)
+const margins = (touch: boolean): { right: number; bottom: number; fit: number } =>
+  touch
+    ? { right: ammoButtonSpan() + 12, bottom: 12, fit: 12 }
+    : { right: AMSlotSize, bottom: AMSlotSize, fit: 0 }
 
 const AM_ANIM_MS = 200 // uWorld.pas AMAnimDuration
 
@@ -187,13 +202,20 @@ export class AmmoMenu {
     this.label.setText(`${ammoName(e.AmmoType)}${count}`)
     // uWorld.pas ShowAmmoMenu: left of the menu, kept 40 px above the screen bottom
     this.tooltip.setText(tooltipText(e.AmmoType)).setVisible(true)
-    // web addition: clamped into the HUD when the menu leaves no room on its left (narrow screens)
-    this.tooltip.setPosition(
-      Math.max(0, this.baseX - this.tooltip.displayWidth - 6),
-      Math.max(
-        0,
-        Math.min(this.root.y + 1, hudSize(this.scene).height - this.tooltip.displayHeight - 40),
-      ),
+    this.placeTooltip()
+  }
+
+  // web addition: no room left of the menu (portrait phones) → above it, so it covers no cells
+  private placeTooltip(): void {
+    const t = this.tooltip
+    const left = this.baseX - t.displayWidth - 6
+    if (left < 0) {
+      t.setPosition(0, Math.max(0, this.root.y - t.displayHeight - 6))
+      return
+    }
+    t.setPosition(
+      left,
+      Math.max(0, Math.min(this.root.y + 1, hudSize(this.scene).height - t.displayHeight - 40)),
     )
   }
 
@@ -261,10 +283,12 @@ export class AmmoMenu {
     this.root.add([this.label, this.frame])
     // web addition: shrink to fit small (portrait) viewports
     const hud = hudSize(this.scene)
+    const touch = isTouchDevice()
+    const m = margins(touch)
     const scale = Math.min(
-      menuScale(this.scene.scale.height, isTouchDevice()),
-      (hud.width - AMSlotSize) / w,
-      (hud.height - AMSlotSize) / h,
+      menuScale(this.scene.scale.height, touch),
+      (hud.width - m.right - m.fit) / w,
+      (hud.height - m.bottom - m.fit) / h,
     )
     this.root.setScale(scale)
     this.tooltip.setScale(scale)
@@ -275,11 +299,8 @@ export class AmmoMenu {
     this.builtWidth = hud.width
     this.builtHeight = hud.height
     // uWorld.pas: bottom right corner of the screen, one slot size off the edges
-    this.baseX = hudSize(this.scene).width - w * this.root.scaleX - AMSlotSize
-    this.root.setPosition(
-      this.baseX,
-      hudSize(this.scene).height - h * this.root.scaleY - AMSlotSize,
-    )
+    this.baseX = hud.width - w * scale - m.right
+    this.root.setPosition(this.baseX, hud.height - h * scale - m.bottom)
     this.setHighlight(this.currentCell())
   }
 
