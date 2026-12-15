@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@sentry/browser": "^11.26.0",
+    "@wasm-audio-decoders/ogg-vorbis": "^0.1.20",
     "phaser": "^4.2.1"
   },
   "private": true

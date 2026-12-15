@@ -1,9 +1,11 @@
 // Sound view: engine "sound" events → Phaser audio (uSound.pas PlaySound, voicepacks, theme music).
 // Files load on first use; the very first play of a sound waits for its download.
+
 import type { Scene } from "phaser"
 import { type EngineEvent, onEngineEvent } from "../engine/events.ts"
 import type { TSound } from "../engine/types.ts"
 import { state } from "../ui/state.ts"
+import { loadAudio } from "./oggFallback.ts"
 import { type SoundPath, Soundz } from "./sounds.ts"
 
 const S = "data/Sounds"
@@ -62,7 +64,7 @@ function whenLoaded(
   scene.load.on("loaderror", onError)
   scene.load.once(`filecomplete-audio-${url}`, onLoaded)
   if (joining) return
-  scene.load.audio(url, url)
+  loadAudio(scene, url)
   scene.load.start()
 }
 
@@ -318,7 +320,7 @@ export function attachSound(scene: Scene, theme: string, defaultVoice = "Default
 export function playMusic(scene: Scene, file: string): () => void {
   if (!(file && state.settings.music)) return () => undefined
   const url = `data/Music/${file}`
-  scene.load.audio(url, url)
+  loadAudio(scene, url)
   scene.load.once(`filecomplete-audio-${url}`, () => {
     musicTrack = scene.sound.add(url, { loop: true, volume: masterVolume() * 0.5 })
     musicTrack.play()
