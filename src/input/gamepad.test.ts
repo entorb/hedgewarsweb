@@ -31,15 +31,15 @@ function setup(pads: (ReturnType<typeof fakePad> | null)[], flags: Flags = {}) {
   return { log, poll }
 }
 
-// press and release one button per entry, `ms` apart
-function tap(pads: (ReturnType<typeof fakePad> | null)[], buttons: number[], ms = 1000) {
+// press and release one button per entry
+function tap(pads: (ReturnType<typeof fakePad> | null)[], buttons: number[]) {
   const { log, poll } = setup(pads)
-  buttons.forEach((b, i) => {
+  for (const b of buttons) {
     pads[0] = fakePad(b)
-    poll(false, (i + 1) * ms)
+    poll(false)
     pads[0] = fakePad()
-    poll(false, (i + 1) * ms + 10)
-  })
+    poll(false)
+  }
   return log.filter((e) => !e.endsWith("-"))
 }
 
@@ -99,9 +99,8 @@ describe("gamepad", () => {
         "findHog+",
       ])
     })
-    it("A: jump, double-tap = high jump", () => {
-      expect(tap([null], [0, 0, 0], 100)).toEqual(["jump+", "backjump+", "jump+"])
-      expect(tap([null], [0, 0], 1000)).toEqual(["jump+", "jump+"])
+    it("A: every press jumps (no double-tap high jump)", () => {
+      expect(tap([null], [0, 0, 0])).toEqual(["jump+", "jump+", "jump+"])
     })
     it("A puts the target while choosing one", () => {
       const pads = [fakePad(0)]

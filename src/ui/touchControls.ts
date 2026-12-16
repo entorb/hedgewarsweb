@@ -2,7 +2,6 @@
 // Cursor targeting needs no button: a tap on the world already sends `put x y` (Game.ts).
 import { i18n } from "../data/i18n.ts"
 import type { Action, ActionListener } from "../input/actions.ts"
-import { isDoubleTap } from "../input/doubleTap.ts"
 import { el } from "./dom.ts"
 
 type Pad = readonly [action: Action, label: string, text: string, area: string]
@@ -78,7 +77,6 @@ export function mountTouchControls(
 ): () => void {
   const { onPause, onTimer } = cb
   const held = new Set<Action>()
-  const jumpTap = { last: Number.NEGATIVE_INFINITY }
   const set = (action: Action, down: boolean): void => {
     if (down === held.has(action)) return
     if (down) held.add(action)
@@ -104,17 +102,7 @@ export function mountTouchControls(
     if (icon) b.innerHTML = icon // constant markup from this file
     bindHold(
       b,
-      (e) => {
-        // web addition: double-tap Jump = high jump (the original needs its own key)
-        if (action === "jump" && isDoubleTap(jumpTap.last, e.timeStamp)) {
-          jumpTap.last = Number.NEGATIVE_INFINITY
-          emit("backjump", true)
-          emit("backjump", false)
-          return
-        }
-        if (action === "jump") jumpTap.last = e.timeStamp
-        set(action, true)
-      },
+      () => set(action, true),
       () => set(action, false),
     )
     ;(groupOf[area] ? groups[groupOf[area]] : box).append(b)

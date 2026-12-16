@@ -387,11 +387,12 @@ export class Game extends Scene {
 
   // uCursor.handlePositionUpdate: held cursor keys move the target cursor while choosing a target,
   // else the camera
-  private moveCursor(delta: number): void {
+  // padMuted: overlay open or just closed, the right stick stays still like the pad buttons
+  private moveCursor(delta: number, padMuted: boolean): void {
     const cam = this.cameras.main
     const choosing = vars.isCursorVisible && humanTurn()
     const k = cursorDelta(keyVector(this.curHeld), this.precise, delta)
-    const st = cursorDelta(padStick(), this.precise, delta, true)
+    const st = padMuted ? { x: 0, y: 0 } : cursorDelta(padStick(), this.precise, delta, true)
     const d = { x: k.x + st.x, y: k.y + st.y }
     if (d.x !== 0 || d.y !== 0) {
       if (choosing) {
@@ -638,7 +639,8 @@ export class Game extends Scene {
     // local pause (pause menu, controls overlay, rules notice): engine and visual gears stand still
     const paused = isPauseOpen() || isControlsOpen() || isRulesOpen()
     // padNav may close the overlay earlier in this frame: the closing press must not reach the hog
-    this.pollPad?.(paused || this.wasPaused)
+    const padMuted = paused || this.wasPaused
+    this.pollPad?.(padMuted)
     this.wasPaused = paused
     if (!paused) this.runTicks(delta)
     const timerable = humanTurn() && (curAmmoProps() & ammoprop_Timerable) !== 0
@@ -656,7 +658,7 @@ export class Game extends Scene {
     if (!paused) ProcessVisualGears(Math.round(delta))
     this.gears.update()
     this.visuals.update()
-    this.moveCursor(delta)
+    this.moveCursor(delta, padMuted)
     if (!paused) this.edgeScroll(delta)
     if (!paused) this.volumeKeys(delta)
     if (vars.FollowGear) this.pinned = null

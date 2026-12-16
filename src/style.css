@@ -554,6 +554,7 @@ fieldset > .icon-btn {
   position: absolute;
   inset: var(--safe);
   pointer-events: none;
+  container-type: inline-size; /* narrow HUDs (small phone, big UI scale) lift the move pad */
 }
 
 /* grid cells (touchControls.ts groups) stay in flow, the rest is placed absolutely */
@@ -617,6 +618,14 @@ fieldset > .icon-btn {
     "t ."
     "a u"
     "f d";
+}
+
+/* move (2 x 56 px) and aim (2 x 56 px) groups no longer fit side by side: move goes above the
+   3-row aim group */
+@container (max-width: 280px) {
+  .pad-move {
+    bottom: 212px;
+  }
 }
 
 .pad-tools {

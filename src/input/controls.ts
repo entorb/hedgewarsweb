@@ -52,7 +52,7 @@ const tabs: readonly (readonly [string, readonly RowDef[]])[] = [
     [
       ["Walk", ["left", "right"], "Left stick"],
       ["Jump", ["jump"], "A"],
-      ["Back jump", ["backjump"], "Double-tap A"],
+      ["Back jump", ["backjump"]],
       ["Switch hedgehog", ["switch"], "Select"],
     ],
   ],

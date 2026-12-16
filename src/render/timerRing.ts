@@ -15,6 +15,10 @@ export function timerRing(turnMs: number, readyMs: number, total: number): Timer
   if (!ready && (turnMs === 0 || turnMs >= HIDE_AT_MS)) return null
   const left = ready ? readyMs : turnMs
   const fraction = total > 0 ? Math.min(1, left / total) : 0
-  const color = ready ? "green" : left < RED_BELOW_MS ? "red" : "white"
-  return { seconds: Math.ceil(left / 1000), fraction, color }
+  return { seconds: Math.ceil(left / 1000), fraction, color: ringColor(ready, left) }
+}
+
+function ringColor(ready: boolean, left: number): TimerRing["color"] {
+  if (ready) return "green"
+  return left < RED_BELOW_MS ? "red" : "white"
 }

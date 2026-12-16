@@ -56,10 +56,15 @@ function whenLoaded(
     if (file.key !== url) return
     scene.load.off("loaderror", onError)
     scene.load.off(`filecomplete-audio-${url}`, onLoaded)
-    // the loader is still busy when loaderror fires: retry once this load is complete
-    if (retryUrl)
+    if (!retryUrl) {
+      onMissing?.()
+    } else if (scene.load.isLoading()) {
+      // retry once this load is complete
       scene.load.once("complete", () => whenLoaded(scene, retryUrl, "", start, onMissing))
-    else onMissing?.()
+    } else {
+      // late failure (Ogg fallback decode): the loader is idle, "complete" will not fire
+      whenLoaded(scene, retryUrl, "", start, onMissing)
+    }
   }
   scene.load.on("loaderror", onError)
   scene.load.once(`filecomplete-audio-${url}`, onLoaded)

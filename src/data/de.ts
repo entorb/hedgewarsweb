@@ -159,7 +159,6 @@ export const de: Readonly<Record<string, string>> = {
   Move: "Bewegen",
   Walk: "Laufen",
   "Left stick": "Linker Stick",
-  "Double-tap A": "A doppelt tippen",
   "B / D-pad ← →": "B / Steuerkreuz ← →",
   "D-pad ↑ ↓": "Steuerkreuz ↑ ↓",
   "Right-click": "Rechtsklick",

@@ -1,7 +1,5 @@
 import type { Action } from "./actions.ts"
 
-import { isDoubleTap } from "./doubleTap.ts"
-
 // raw pad layer shared with menu focus navigation (padNav); the game remaps in createGamepad
 export type PadInput =
   | Action
@@ -141,33 +139,23 @@ const presses: Partial<Record<PadInput, Press>> = {
 
 // poll once per frame; muted (menu open): only releases are sent, so no key stays held and a
 // button held while closing the menu does not fire on resume
-export function createGamepad(handlers: PadHandlers): (muted?: boolean, now?: number) => void {
+export function createGamepad(handlers: PadHandlers): (muted?: boolean) => void {
   let prev: Set<PadInput> = new Set()
   const held = new Map<PadInput, Action>() // pressed input → action to release
-  let lastJump = Number.NEGATIVE_INFINITY
-  // A: put the target while choosing one, double-tap = high jump
-  const jump = (now: number): Action => {
-    if (handlers.choosingTarget()) return "put"
-    if (!handlers.menuOpen() && isDoubleTap(lastJump, now)) {
-      lastJump = Number.NEGATIVE_INFINITY
-      return "backjump"
-    }
-    lastJump = now
-    return "jump"
-  }
-  const press = (input: PadInput, now: number): Action | undefined => {
-    if (input === "jump") return jump(now)
+  const press = (input: PadInput): Action | undefined => {
+    // A: put the target while choosing one, else jump
+    if (input === "jump") return handlers.choosingTarget() ? "put" : "jump"
     const p = presses[input]
     return p ? p(handlers) : (input as Action) // presses holds every non-Action input
   }
-  return (muted = false, now = performance.now()) => {
+  return (muted = false) => {
     const next = padsHeld()
     for (const { input, down } of padEdges(prev, next)) {
       let action: Action | undefined
       if (!down) {
         action = held.get(input)
       } else if (!muted) {
-        action = press(input, now)
+        action = press(input)
       }
       if (action === undefined) continue
       if (down) held.set(input, action)
