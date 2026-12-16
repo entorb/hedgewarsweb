@@ -246,9 +246,13 @@ function airMineFrame(g: TGear, t: number): number {
   return (g.State & gstChooseTarget) === 0 ? 15 : 3
 }
 
+// Phaser.TintModes.FILL
+const TINT_FILL = 1
+
 export class GearView {
   private readonly shown = new Map<TGear, Shown>()
   private readonly crosshair: GameObjects.Sprite
+  private readonly crosshairOutline: GameObjects.Sprite
   private readonly laser: LaserSight
   private readonly finger: FingerView
   private readonly targetMark: TargetMark
@@ -262,6 +266,12 @@ export class GearView {
   private readonly nodes: RopeNodes
 
   constructor(private readonly scene: Scene) {
+    this.crosshairOutline = scene.add
+      .sprite(0, 0, "crosshair")
+      .setDepth(5.9)
+      .setTint(0xff_ff_ff)
+      .setTintMode(TINT_FILL)
+      .setVisible(false)
     this.crosshair = scene.add.sprite(0, 0, "crosshair").setDepth(6).setVisible(false)
     this.laser = new LaserSight(scene)
     this.finger = new FingerView(scene)
@@ -634,7 +644,10 @@ export class GearView {
       (g.Message & (gmLeft | gmRight)) === 0 // web addition: hidden while walking
     this.crosshair.setVisible(show).setScale(0.75)
     this.laser.update(g, show)
-    if (!(show && g)) return
+    if (!(show && g)) {
+      this.syncOutline()
+      return
+    }
     // uGearsRender.pas:593 80 px along the aim (GetLaunchX/Y are 0), drawn 24 px of the 32 px frame
     const a = (g.Angle * Math.PI) / cMaxAngle
     const dir = g.dX.isNegative ? -1 : 1
@@ -642,6 +655,17 @@ export class GearView {
       hwRound(g.X) + dir * Math.sin(a) * 80,
       hwRound(g.Y) - Math.cos(a) * 80,
     )
+    this.syncOutline()
+  }
+
+  // white-filled, slightly larger copy behind the crosshair
+  private syncOutline(): void {
+    const c = this.crosshair
+    this.crosshairOutline
+      .setVisible(c.visible)
+      .setPosition(c.x, c.y)
+      .setScale(c.scale * 1.2)
+      .setRotation(c.rotation)
   }
 
   // uWorld.pas:1844 target cursor: girder/rubber preview, else the crosshair, at the mouse position
@@ -667,6 +691,7 @@ export class GearView {
         .setPosition(p.worldX, p.worldY)
     } else {
       this.crosshair.setVisible(true).setScale(1).setPosition(p.worldX, p.worldY)
+      this.syncOutline()
     }
   }
 

@@ -26,7 +26,7 @@ const icons: Partial<Record<Action, string>> = {
   ),
 }
 
-// grid areas: move (left), weapons + fire + aim (right), tools (top right), timers (top left)
+// grid areas: move (left), timer + weapons + fire + aim (right), tools (top right)
 const pads: readonly Pad[] = [
   ["left", "Move left", "◀", "l"],
   ["right", "Move right", "▶", "r"],
@@ -36,11 +36,7 @@ const pads: readonly Pad[] = [
   ["attack", "Fire (hold for power)", "Fire", "f"],
   ["ammoMenu", "Weapons", "Ammo", "a"],
   ["switch", "Switch hedgehog", "Switch", "s"],
-  // timers only for timer weapons (#ui.timerable), switch only while switching is possible
-  // (#ui.switchable); both set by Game.update
-  ...([1, 2, 3, 4, 5] as const).map(
-    (n): Pad => [`timer${n}`, i18n("Timer %1 seconds", n), `${n}s`, `t${n}`],
-  ),
+  // switch only while switching is possible (#ui.switchable, set by Game.update)
 ]
 
 const groupOf: Partial<Record<string, "move" | "aim" | "tools">> = {
@@ -52,6 +48,7 @@ const groupOf: Partial<Record<string, "move" | "aim" | "tools">> = {
   f: "aim",
   s: "tools",
   a: "aim",
+  t: "aim",
 }
 
 // pointer-capture hold button: onDown at the first finger, onUp when the last one leaves
@@ -77,9 +74,9 @@ const fireIcon = (): string => `${icons.attack}<span class="fire-weapon"></span>
 export function mountTouchControls(
   root: HTMLElement,
   emit: ActionListener,
-  onPause: () => void,
-  onEnergy: () => void,
+  cb: { onPause: () => void; onTimer: (step: number) => void },
 ): () => void {
+  const { onPause, onTimer } = cb
   const held = new Set<Action>()
   const jumpTap = { last: Number.NEGATIVE_INFINITY }
   const set = (action: Action, down: boolean): void => {
@@ -128,15 +125,35 @@ export function mountTouchControls(
       { type: "button", class: "touch-p", "aria-label": i18n("Pause"), onclick: onPause },
       "II",
     ),
-    el(
-      "button",
-      { type: "button", class: "touch-e", "aria-label": i18n("Team energy"), onclick: onEnergy },
-      i18n("Teams"),
-    ),
   )
+  // web addition: one fuse-timer button (label from --timer, Game.update) above Weapons; tap opens
+  // a -/+ popup (#ui.timer-open, closed by Game.update on weapon change / turn end)
+  const closePop = (): void => root.classList.remove("timer-open")
+  const popBtn = (text: string, label: string, step: number): HTMLElement =>
+    el("button", { type: "button", "aria-label": i18n(label), onclick: () => onTimer(step) }, text)
+  const timerBtn = el("button", {
+    type: "button",
+    class: "touch-t",
+    "aria-label": i18n("Timer"),
+    onclick: () => root.classList.toggle("timer-open"),
+  })
+  const pop = el(
+    "div",
+    { class: "timer-pop" },
+    popBtn("\u2212", "Timer shorter", -1),
+    popBtn("+", "Timer longer", 1),
+  )
+  groups.aim.append(timerBtn, pop)
+  const outside = (e: PointerEvent): void => {
+    if (!(e.target instanceof Node && (timerBtn.contains(e.target) || pop.contains(e.target))))
+      closePop()
+  }
+  document.addEventListener("pointerdown", outside)
   root.append(box)
   return () => {
     for (const a of [...held]) set(a, false) // NOSONAR
+    document.removeEventListener("pointerdown", outside)
+    closePop()
     box.remove()
   }
 }
@@ -162,16 +179,19 @@ export function mountHudButtons(
     () => emit("attack", true),
     () => emit("attack", false),
   )
+  const weapons = el("button", {
+    type: "button",
+    class: "touch-a hud-weapons",
+    "aria-label": i18n("Weapons"),
+    title: `${i18n("Weapons")} (${i18n("Right Shift / right-click")})`,
+    onclick: tap("ammoMenu"),
+  })
+  weapons.innerHTML = icons.ammoMenu ?? "" // constant markup from this file
   const box = el(
     "div",
     { class: "touch" },
     fire,
-    el(
-      "button",
-      { type: "button", class: "touch-a hud-weapons", onclick: tap("ammoMenu") },
-      i18n("Weapons"),
-      el("small", {}, i18n("Right Shift / right-click")),
-    ),
+    weapons,
     el(
       "button",
       { type: "button", class: "touch-p", "aria-label": i18n("Pause"), onclick: onPause },

@@ -22,19 +22,28 @@ import { HudExtras } from "../hudExtras.ts"
 import { hudSize, readSafeInsets, safeInsets } from "../hudSize.ts"
 import { MissionPanel, preloadMissionIcons } from "../missionPanel.ts"
 import { queueSprite, spriteKey } from "../spriteStore.ts"
+import { teamBarsLayout } from "../teamBarsLayout.ts"
 import { cssColor, teamColor } from "../teamColor.ts"
+import { timerRing } from "../timerRing.ts"
 import { hasHogs, turnOrder } from "../turnOrder.ts"
 import { UtilityIcons } from "../utilityIcons.ts"
 import { viewState } from "../viewState.ts"
 
 const CAPTION_MS = 2500
 const BANNER_MS = 2000
-const TIMER_X = 76 // right of the top-left pause button (60 px incl. border + 8 px margin)
-const CHIP_TOP = 78 // weapon chip below the pause button
-const CHIP_TOP_TOUCH = 100 // below the touch timer buttons (style.css .touch-t1..t5)
-const CAPTION_Y = 188 // below the weapon chip
+const TIMER_X = 8
+const RING = 56 // round timer, same size as the touch buttons
+const WIND_Y = 8
+const RING_COLORS = { white: 0xff_ff_ff, red: 0xff_30_30, green: 0x40_e0_40 }
+const RING_CSS = { white: "#fff", red: "#ff3030", green: "#40e040" }
+const CAPTION_Y = 52 // below the wind bar
 // the banner starts below the caption block instead of at height/3 on short HUDs
 const BANNER_MIN_Y = CAPTION_Y + 64
+
+function phaseKey(): string {
+  if (vars.ReadyTimeLeft !== 0) return "ready"
+  return vars.IsGetAwayTime ? "away" : "turn"
+}
 
 // uInputHandler.pas:196 Trusted: keys only drive local human hogs, bots ignore them
 export const humanTurn = (): boolean =>
@@ -67,10 +76,10 @@ interface TeamBar {
 }
 
 // Parallel scene over Game (screen space): turn timer, wind bar, captions, team health bars, ammo menu.
-const WIDE_HUD = 700 // hud px: tablets and up show the team bars permanently
-
 export class Hud extends Scene {
-  private timer!: GameObjects.Text
+  private timerGfx!: GameObjects.Graphics
+  private timerText!: GameObjects.Text
+  private phase = { key: "", total: 0 }
   private caption!: GameObjects.Text
   private windBar!: GameObjects.Image
   private windL!: GameObjects.Image
@@ -86,9 +95,6 @@ export class Hud extends Scene {
   private cinematicSteps = 0
   private fade!: GameObjects.Graphics
   private readonly teamBars = new Map<TTeam, TeamBar>()
-  private teamsOpen = true // touch "Teams" button toggles the bar chart (small screens only)
-  private wideHud = false // hud width >= WIDE_HUD: bars always shown, Teams button hidden
-  private barsTop = 0 // top of the bar stack, px above the screen bottom (negative or 0)
   private captionUntil = 0
   private banner!: GameObjects.Text
   private bannerTeam: TTeam | null = null
@@ -122,9 +128,12 @@ export class Hud extends Scene {
     this.screenFit = [0, 0, 0] // update() sets the safe-area viewport
     readSafeInsets()
     const style = { fontFamily: "sans-serif", color: "#fff", stroke: "#000", strokeThickness: 4 }
-    this.timer = this.add.text(TIMER_X, 8, "", { ...style, fontSize: "16px" })
+    this.timerGfx = this.add.graphics()
+    this.timerText = this.add
+      .text(0, 0, "", { ...style, fontSize: "22px", fontStyle: "bold" })
+      .setOrigin(0.5)
     this.caption = this.add
-      .text(hudSize(this).width / 2, CAPTION_Y, "", { ...style, fontSize: "22px" }) // below the weapon chip
+      .text(hudSize(this).width / 2, CAPTION_Y, "", { ...style, fontSize: "22px" })
       .setOrigin(0.5, 0)
     this.banner = this.add
       .text(hudSize(this).width / 2, Math.max(hudSize(this).height / 3, BANNER_MIN_Y), "", {
@@ -148,8 +157,6 @@ export class Hud extends Scene {
     this.cinema = this.add.graphics().setDepth(-1)
     this.fade = this.add.graphics().setDepth(1000)
     this.teamBars.clear()
-    this.teamsOpen = true
-    this.setWide(false)
     Object.assign(this.fadeState, {
       seen: TScreenFade.sfNone,
       mode: TScreenFade.sfNone,
@@ -158,7 +165,7 @@ export class Hud extends Scene {
     })
     this.ammoMenu = new AmmoMenu(this)
     this.utilityIcons = new UtilityIcons(this)
-    this.extras = new HudExtras(this, isTouchDevice() ? CHIP_TOP_TOUCH : CHIP_TOP)
+    this.extras = new HudExtras(this)
     this.missionPanel = new MissionPanel(this)
     this.lastAmmo = null
     const goals = goalsMission()
@@ -223,10 +230,7 @@ export class Hud extends Scene {
     this.announceWeapon()
     this.drawCinematic(delta)
     this.drawFade(delta)
-    const team = vars.CurrentTeam?.TeamName ?? ""
-    const ready =
-      vars.ReadyTimeLeft > 0 ? ` ${i18n("ready %1", Math.ceil(vars.ReadyTimeLeft / 1000))}` : ""
-    this.timer.setText(`${team}  ${Math.ceil(vars.TurnTimeLeft / 1000)}s${ready}`)
+    this.drawTimer()
     if (this.time.now > this.captionUntil) this.caption.setText("")
     this.showBanner()
     this.showHints()
@@ -360,27 +364,39 @@ export class Hud extends Scene {
     const order = turnOrder(all, vars.CurrentTeam)
     const teams = [...all.filter((t) => !order.includes(t)), ...order.reverse()]
     const cx = hudSize(this).width / 2
-    this.setWide(cx * 2 >= WIDE_HUD)
+    const nameW = Math.max(0, ...teams.filter(hasHogs).map((t) => this.teamBar(t).name.width))
+    const lay = teamBarsLayout({ cx, ...this.freeGap(), nameW, barW: cTeamHealthWidth })
     const maxHealth = Math.max(teamsState.MaxTeamHealth, 1)
     let ny = -4
     this.bars.clear()
     for (const t of teams) {
       const b = this.teamBar(t)
       b.health += (t.TeamHealth - b.health) * BAR_EASE
-      const visible = (this.teamsOpen || this.wideHud) && hasHogs(t) && viewState.ui === "all"
-      b.name.setVisible(visible)
+      const visible = hasHogs(t) && viewState.ui === "all"
+      b.name.setVisible(visible && lay.names)
       if (!visible) continue
       ny -= BAR_H + 2
       b.y = b.y === 0 ? ny : b.y + (ny - b.y) * BAR_EASE
       const y = hudSize(this).height + b.y
-      b.name.setPosition(cx - 4, y)
-      this.bars.fillStyle(0x00_00_00, 0.6).fillRect(cx, y, cTeamHealthWidth + 4, BAR_H)
-      this.bars
-        .fillStyle(teamColor(t), 1)
-        .fillRect(cx + 2, y + 2, (cTeamHealthWidth * b.health) / maxHealth, BAR_H - 4)
-      this.splitLines(t, { x: cx + 2, y: y + 2 }, (cTeamHealthWidth * b.health) / maxHealth)
+      b.name.setPosition(lay.barX - 4, y)
+      const fillW = (lay.barW * b.health) / maxHealth
+      this.bars.fillStyle(0x00_00_00, 0.6).fillRect(lay.barX, y, lay.barW + 4, BAR_H)
+      this.bars.fillStyle(teamColor(t), 1).fillRect(lay.barX + 2, y + 2, fillW, BAR_H - 4)
+      this.splitLines(t, { x: lay.barX + 2, y: y + 2 }, fillW)
     }
-    this.barsTop = ny + 4
+  }
+
+  // hud x range between the bottom touch button groups (whole width without them, e.g. desktop)
+  private freeGap(): { gapL: number; gapR: number } {
+    const z = state.settings.uiScale
+    const edge = (sel: string, side: "left" | "right"): number | null => {
+      const r = document.querySelector(sel)?.getBoundingClientRect()
+      return r?.width ? r[side] / z - safeInsets.left : null
+    }
+    return {
+      gapL: (edge(".pad-move", "right") ?? 0) + 4,
+      gapR: (edge(".pad-aim", "left") ?? hudSize(this).width) - 4,
+    }
   }
 
   // web addition: one dark line per hedgehog share, scaled to the eased bar width
@@ -397,16 +413,29 @@ export class Hud extends Scene {
     }
   }
 
-  // #ui.wide-hud hides the Teams button (style.css), also after resize or rotation
-  private setWide(wide: boolean): void {
-    if (wide === this.wideHud) return
-    this.wideHud = wide
-    document.getElementById("ui")?.classList.toggle("wide-hud", wide)
-  }
-
-  // web addition: touch "Teams" button (style.css .touch-e) shows or hides the team bar chart
-  toggleTeams(): void {
-    this.teamsOpen = !this.teamsOpen
+  // ring of the round clock (uWorld.pas shows digits): fraction of the running phase left
+  private drawTimer(): void {
+    const key = phaseKey()
+    const left = key === "ready" ? vars.ReadyTimeLeft : vars.TurnTimeLeft
+    // the phase length is not stored: ready delay is known, turn/retreat start at their first tick
+    if (key !== this.phase.key || left > this.phase.total) this.phase = { key, total: left }
+    const ring = timerRing(vars.TurnTimeLeft, vars.ReadyTimeLeft, this.phase.total)
+    this.timerGfx.clear()
+    this.timerText.setVisible(ring !== null)
+    if (!ring) return
+    const c = RING_COLORS[ring.color]
+    const cx = TIMER_X + RING / 2
+    const cy = 8 + RING / 2
+    const r = RING / 2 - 3
+    this.timerGfx.fillStyle(0x00_00_00, 0.45).fillCircle(cx, cy, RING / 2)
+    this.timerGfx.lineStyle(5, 0x00_00_00, 0.6).strokeCircle(cx, cy, r)
+    if (ring.fraction > 0) {
+      const top = -Math.PI / 2
+      this.timerGfx.lineStyle(5, c).beginPath()
+      this.timerGfx.arc(cx, cy, r, top, top + ring.fraction * Math.PI * 2, false)
+      this.timerGfx.strokePath()
+    }
+    this.timerText.setPosition(cx, cy).setText(String(ring.seconds)).setColor(RING_CSS[ring.color])
   }
 
   // uWorld.pas wind indicator; WindBarWidth eases 1 px / 10 ms to cWindSpeed * 72 / cMaxWindSpeed (vgtSmoothWindBar)
@@ -423,12 +452,10 @@ export class Hud extends Scene {
         Math.min(73, this.windWidth + Math.sign(target - this.windWidth)),
       )
     }
-    const { width, height } = hudSize(this)
-    // right of the team bars (128 px bar from the center), left of the screen edge
-    const rightOfBars = Math.floor(width / 2) + cTeamHealthWidth + 12
-    const x = Math.min(rightOfBars, width - this.windBar.width)
-    // too narrow to sit beside the bars: stack it above them at the right edge
-    const y = height - 30 + (x < rightOfBars ? this.barsTop : 0)
+    const { width } = hudSize(this)
+    // top center, clear of the bottom touch buttons
+    const x = Math.floor((width - this.windBar.width) / 2)
+    const y = WIND_Y // camera viewport already excludes the safe insets
     const w = this.windWidth
     this.windBar.setPosition(x, y)
     this.windR.setVisible(w > 0)

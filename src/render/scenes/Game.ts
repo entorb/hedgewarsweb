@@ -567,10 +567,16 @@ export class Game extends Scene {
         if (!(down && (isPauseOpen() || isControlsOpen() || isRulesOpen()))) emit(a, down)
       }
       const mount = isTouchDevice()
-        ? mountTouchControls(ui, hudEmit, pause, () => this.hud().toggleTeams())
+        ? mountTouchControls(ui, hudEmit, {
+            onPause: pause,
+            onTimer: (step) => {
+              abortReady()
+              this.padTimer(step)
+            },
+          })
         : mountHudButtons(ui, hudEmit, pause)
       this.cleanup.push(mount, () =>
-        ui.classList.remove("timerable", "switchable", "ammo-open", "weapon-icon"),
+        ui.classList.remove("timerable", "switchable", "ammo-open", "weapon-icon", "timer-open"),
       )
     }
   }
@@ -588,6 +594,17 @@ export class Game extends Scene {
     }
   }
 
+  // touch fuse button label (css counter reads --timer); popup closes on weapon change / turn end
+  private syncTimer(ui: HTMLElement | null, timerable: boolean): void {
+    if (!timerable) {
+      ui?.classList.remove("timer-open")
+      return
+    }
+    const g = vars.CurrentHedgehog?.Gear
+    const t = g ? HHGetTimerMsg(g) : MSGPARAM_INVALID
+    if (t !== MSGPARAM_INVALID) ui?.style.setProperty("--timer", String(t))
+  }
+
   // Fire button icon = selected weapon; DOM only touched on change
   private fireAmmo: TAmmoType | null = null
   private syncFireIcon(ui: HTMLElement | null): void {
@@ -596,6 +613,7 @@ export class Game extends Scene {
       : TAmmoType.amNothing
     if (!ui || ammo === this.fireAmmo) return
     this.fireAmmo = ammo
+    ui.classList.remove("timer-open")
     const url = ammoIconUrl(this, ammo)
     ui.classList.toggle("weapon-icon", url !== "")
     ui.style.setProperty("--weapon-icon", url === "" ? "none" : `url(${url})`)
@@ -626,6 +644,7 @@ export class Game extends Scene {
     const timerable = humanTurn() && (curAmmoProps() & ammoprop_Timerable) !== 0
     const ui = document.getElementById("ui")
     ui?.classList.toggle("timerable", timerable)
+    this.syncTimer(ui, timerable)
     // the switch key only acts while a switcher runs (gfSwitchHog turn start or the Switch weapon)
     ui?.classList.toggle(
       "switchable",

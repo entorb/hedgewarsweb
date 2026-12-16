@@ -1,15 +1,5 @@
 import { expect, it } from "vitest"
-import { AMMO_INFINITE } from "../engine/consts.ts"
-import { chipText, countdownSeconds, edgeArrow } from "./hudExtras.ts"
-
-it("formats the weapon chip", () => {
-  expect(chipText("Bazooka", AMMO_INFINITE, null)).toEqual({
-    name: "Bazooka",
-    count: "×∞",
-    fuse: null,
-  })
-  expect(chipText("Grenade", 2, 3000)).toEqual({ name: "Grenade", count: "×2", fuse: "3s" })
-})
+import { countdownSeconds, edgeArrow } from "./hudExtras.ts"
 
 it("counts down the last five seconds after the ready phase", () => {
   expect([6000, 5000, 1, 0].map((t) => countdownSeconds(t, 0))).toEqual([0, 5, 1, 0])

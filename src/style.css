@@ -605,22 +605,22 @@ fieldset > .icon-btn {
   left: 8px;
   bottom: 8px;
   grid-template-areas:
-    "j j"
+    "j ."
     "l r";
 }
 
-/* Weapons above Fire, aim arrows right of Fire: the thumb rocks between them */
+/* Weapons and Fire left of the Up and Down arrows, one row each */
 .pad-aim {
   right: 8px;
   bottom: 8px;
   grid-template-areas:
-    "a ."
-    "f u"
+    "t ."
+    "a u"
     "f d";
 }
 
 .pad-tools {
-  top: 8px;
+  top: 76px;
   right: 8px;
   align-items: start;
   grid-template-areas: "s";
@@ -648,9 +648,6 @@ fieldset > .icon-btn {
 
 .touch .touch-f {
   grid-area: f;
-  align-self: center;
-  min-width: 68px;
-  min-height: 68px;
 }
 
 .touch-a {
@@ -700,21 +697,9 @@ fieldset > .icon-btn {
   display: none;
 }
 
-.hud-weapons small {
-  display: block;
-  font-size: 11px;
-  opacity: 0.8;
-}
-
 .touch-p {
-  left: 8px;
+  right: 8px;
   top: 8px;
-}
-
-/* web addition: team energy toggle, above the move pads (Hud.ts drawEnergy) */
-.touch-e {
-  left: 8px;
-  bottom: 140px;
 }
 
 .controls [role="tablist"] {
@@ -731,9 +716,25 @@ fieldset > .icon-btn {
   text-align: left;
 }
 
-.touch [class^="touch-t"] {
+/* fuse timer (touchControls.ts): label = --timer set by Game.update, popup with -/+ beside it */
+.touch .touch-t {
+  grid-area: t;
   display: none;
-  top: 36px;
+  counter-reset: fuse var(--timer, 3);
+}
+
+.touch-t::after {
+  content: counter(fuse) "s";
+}
+
+.timer-pop {
+  grid-area: t;
+  display: none;
+  position: absolute;
+  right: 100%;
+  bottom: 0;
+  margin-right: 12px;
+  gap: 12px;
 }
 
 /* touch: the open weapon menu needs the screen; Ammo closes it, pause stays */
@@ -747,29 +748,12 @@ fieldset > .icon-btn {
   visibility: hidden;
 }
 
-.timerable .touch [class^="touch-t"] {
+.timerable .touch .touch-t {
   display: block;
 }
 
-/* timers sit right of the top-left pause button */
-.touch-t1 {
-  left: 76px;
-}
-
-.touch-t2 {
-  left: 140px;
-}
-
-.touch-t3 {
-  left: 204px;
-}
-
-.touch-t4 {
-  left: 268px;
-}
-
-.touch-t5 {
-  left: 332px;
+.timerable.timer-open .timer-pop {
+  display: flex;
 }
 
 .binds kbd.pad {
@@ -906,9 +890,4 @@ fieldset > .icon-btn {
   font-size: 18px;
   line-height: 1.5;
   text-align: left;
-}
-
-/* wide hud (Hud.ts setWide): the team bars are always shown */
-.wide-hud .touch-e {
-  display: none;
 }
