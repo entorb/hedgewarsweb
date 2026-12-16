@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs"
 import { expect, it } from "vitest"
 import { parseLocale, setLocale } from "../data/locale.ts"
-import { ammoName } from "../engine/ammos.ts"
 import { AMMO_INFINITE } from "../engine/consts.ts"
 import { TAmmoType } from "../engine/types.ts"
 import { setupGame } from "../testing/scenario.ts"
 import { cellBadges, menuScale, stepHighlight } from "./ammoMenu.ts"
+import { ammoName } from "./ammoName.ts"
 
 const rows = [3, 1, 2]
 

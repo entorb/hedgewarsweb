@@ -5,8 +5,6 @@ import type { GameSetup } from "../data/gameConfig.ts"
 import { i18n, LANGUAGES, lang, setLang, strings } from "../data/i18n.ts"
 import { tips } from "../data/tips.ts"
 import { statsRead } from "../data/webStats.ts"
-import { applyFps } from "../render/fps.ts"
-import { applyDampen } from "../render/sound.ts"
 import { showCredits } from "./credits.ts"
 import { button, clearUi, el, reportButton, select, show } from "./dom.ts"
 import { showInstall } from "./install.ts"
@@ -112,8 +110,6 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
   }
   void loadState(data).then(() => {
     restoreFullscreen()
-    applyDampen()
-    applyFps()
     attachMenuSounds()
     menu()
   })

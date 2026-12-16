@@ -3,15 +3,14 @@
 
 import data from "virtual:hw-data"
 import { i18n } from "../data/i18n.ts"
-import { applyVolume } from "../render/sound.ts"
+import { overlays } from "../data/overlays.ts"
+import { saveSettings, setSetting } from "../data/settings.ts"
 import { closeControls, isControlsOpen, openControls } from "./controlsOverlay.ts"
 import { button, el, input, reportButton, select } from "./dom.ts"
 import { toggleFullscreen } from "./settings.ts"
-import { saveSettings, state } from "./state.ts"
+import { state } from "./state.ts"
 
 let close: (() => void) | null = null
-
-export const isPauseOpen = (): boolean => close !== null
 
 export const closePause = (): void => close?.()
 
@@ -44,8 +43,7 @@ export function openPause(onQuit: () => void, teams: readonly PauseTeam[]): void
       i18n("Volume"),
       String(state.settings.volume),
       (v) => {
-        state.settings.volume = Number(v)
-        applyVolume()
+        setSetting("volume", Number(v))
         void saveSettings()
       },
       { type: "range", min: 0, max: 100 },
@@ -66,10 +64,12 @@ export function openPause(onQuit: () => void, teams: readonly PauseTeam[]): void
     if (e.type === "keydown" && e.key === "Escape" && !e.repeat) closePause()
   }
   for (const t of ["keydown", "keyup"] as const) globalThis.addEventListener(t, onKey, true)
+  overlays.pause = true
   close = () => {
     for (const t of ["keydown", "keyup"] as const) globalThis.removeEventListener(t, onKey, true)
     box.remove()
     close = null
+    overlays.pause = false
   }
   ui.append(box)
   resume.focus()

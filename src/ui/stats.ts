@@ -1,5 +1,5 @@
 // End-of-game statistics (QTfrontend/ui/page/pagegamestats.cpp): result, ranking, health graph, awards.
-import { i18n } from "../data/i18n.ts"
+import { formatMsg, i18n } from "../data/i18n.ts"
 import type { GameStats } from "../engine/stats.ts"
 import { button, el, show } from "./dom.ts"
 
@@ -61,7 +61,7 @@ export function showStats(o: {
     el(
       "section",
       { class: "menu wide", "aria-label": i18n("Game statistics") },
-      el("h1", {}, stats.result),
+      el("h1", {}, formatMsg(stats.result)),
       el("h2", {}, i18n("Ranking")),
       el(
         "ol",
@@ -77,7 +77,7 @@ export function showStats(o: {
       graph && el("h2", {}, i18n("Health")),
       graph,
       stats.awards.length > 0 && el("h2", {}, i18n("Details")),
-      ...stats.awards.map((a) => el("p", {}, a)),
+      ...stats.awards.map((a) => el("p", {}, formatMsg(a))),
       button(i18n("Play again"), o.onAgain),
       button(i18n("Back to menu"), o.onDone),
     ),

@@ -1,10 +1,10 @@
 import type { GameObjects, Scene } from "phaser"
+import { teamColor } from "../data/teamColor.ts"
 import { NoPointX } from "../engine/consts.ts"
 import { TAmmoType, TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { tooDark } from "./fingerView.ts"
 import { queueSprite, spriteKey } from "./spriteStore.ts"
-import { teamColor } from "./teamColor.ts"
 
 const sprites = [
   TSprite.sprTargetP,

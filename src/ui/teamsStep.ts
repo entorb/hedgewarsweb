@@ -4,8 +4,8 @@
 import type { GameSetup } from "../data/gameConfig.ts"
 import { i18n } from "../data/i18n.ts"
 import { teamColors } from "../data/presets.ts"
+import { cssColor, viewColor } from "../data/teamColor.ts"
 import { HEDGEHOGS_PER_TEAM } from "../data/teams.ts"
-import { cssColor, viewColor } from "../render/teamColor.ts"
 import { backButton, button, el, iconButton, select } from "./dom.ts"
 import { quietFocus } from "./menuAudio.ts"
 import {

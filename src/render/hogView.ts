@@ -2,6 +2,7 @@
 // shortcut: frozen/poisoned/teleport/death poses, laser sight,
 // pickhammer/blowtorch/jetpack/etc. poses (those weapons are not ported yet), "Reserved/" hats.
 import type { GameObjects, Scene } from "phaser"
+import { teamColor } from "../data/teamColor.ts"
 import { GetCurAmmoEntry } from "../engine/ammos.ts"
 import {
   ammoprop_AltUse,
@@ -26,7 +27,6 @@ import { vars } from "../engine/variables.ts"
 import { extraGearPose, ICE_FRAME, smokeAngle } from "./hogGearPoses.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 import { SpritesData } from "./sprites.ts"
-import { teamColor } from "./teamColor.ts"
 
 const HAT_DIR = "data/Graphics/Hats"
 // hats requested per scene: a failed load is not retried in this scene, a later scene retries it

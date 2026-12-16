@@ -4,6 +4,7 @@ import type { MapSettings } from "../data/gameConfig.ts"
 import { lang } from "../data/i18n.ts"
 import { defaultSchemes, defaultWeaponSets, type Scheme } from "../data/presets.ts"
 import type { WeaponSet } from "../data/rules.ts"
+import { loadSettings, settings } from "../data/settings.ts"
 import { load, save } from "../data/storage.ts"
 import {
   createNamegen,
@@ -14,30 +15,6 @@ import {
   type Team,
 } from "../data/teams.ts"
 import { TMapGen } from "../engine/types.ts"
-import type { Binds } from "../input/actions.ts"
-
-export interface Settings {
-  volume: number // 0..100
-  sound: boolean
-  music: boolean
-  halfResLand: boolean // rqBlurryLand
-  seenControls: boolean // controls overlay was auto-shown once
-  hintsShown: string[] // one-time HUD hints already shown
-  uiScale: number // 0.75..1.5, overlay CSS var + Hud camera zoom
-  colorblind: boolean // view-side Okabe-Ito team colors
-  binds?: Binds // global key map, unset = defaultBinds
-  fullscreen: boolean // last user choice, re-applied on the first gesture (browsers need one)
-  menuMusic: boolean // main_theme.ogg in the menus (QTfrontend setMusicTrack)
-  menuSounds: boolean // steps.ogg on menu focus (mouseoverfilter.cpp)
-  zoom: number // default in-game zoom factor
-  fpsLimit: number // 0 = browser rate
-  showFps: boolean
-  tagName: boolean // hog tag defaults at game start (cTagsMask)
-  tagHealth: boolean
-  tooltips: boolean
-  altDamage: boolean // cAltDamage: small damage numbers over hogs
-  dampen: boolean // quieter audio while the window has no focus
-}
 
 export interface SetupPrefs {
   map: MapSettings
@@ -52,27 +29,7 @@ export const state = {
   teams: sampleTeams(),
   schemes: structuredClone(defaultSchemes) as Scheme[],
   weaponSets: structuredClone(defaultWeaponSets) as WeaponSet[],
-  settings: {
-    volume: 100,
-    sound: true,
-    music: true,
-    halfResLand: false,
-    seenControls: false,
-    hintsShown: [],
-    uiScale: 1,
-    colorblind: false,
-    fullscreen: false,
-    menuMusic: true,
-    menuSounds: true,
-    zoom: 1,
-    fpsLimit: 0,
-    showFps: false,
-    tagName: true,
-    tagHealth: true,
-    tooltips: true,
-    altDamage: false,
-    dampen: true,
-  } as Settings,
+  settings, // shared with the view: data/settings.ts
   prefs: {
     map: {
       seed: randomSeed(),
@@ -98,12 +55,12 @@ export async function readData(path: string): Promise<string> {
 }
 
 export async function loadState(data: NameData): Promise<void> {
-  const [teams, schemes, weaponSets, settings, prefs] = await Promise.all([
+  const [teams, schemes, weaponSets, prefs] = await Promise.all([
     load<Team[]>("teams"),
     load<Scheme[]>("schemes"),
     load<WeaponSet[]>("weaponSets"),
-    load<Partial<Settings>>("settings"),
     load<Partial<SetupPrefs>>("prefs"),
+    loadSettings(),
   ])
   if (teams && teams.length > 0) {
     state.teams = teams
@@ -121,10 +78,6 @@ export async function loadState(data: NameData): Promise<void> {
   }
   if (schemes && schemes.length > 0) state.schemes = schemes
   if (weaponSets && weaponSets.length > 0) state.weaponSets = weaponSets
-  // profiles saved before the team tag removal still carry the key
-  const merged = { ...state.settings, ...settings } as Settings & { tagTeam?: boolean }
-  merged.tagTeam = undefined
-  state.settings = merged
   state.prefs = { ...state.prefs, ...prefs }
   applyUiScale()
 }
@@ -135,7 +88,6 @@ export function applyUiScale(): void {
 }
 
 export const saveTeams = (): Promise<void> => save("teams", state.teams)
-export const saveSettings = (): Promise<void> => save("settings", state.settings)
 export const savePrefs = (): Promise<void> => save("prefs", state.prefs)
 export const saveSchemes = (): Promise<void> => save("schemes", state.schemes)
 export const saveWeaponSets = (): Promise<void> => save("weaponSets", state.weaponSets)

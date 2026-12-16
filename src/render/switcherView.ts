@@ -1,10 +1,10 @@
 import type { GameObjects, Scene } from "phaser"
+import { teamColor } from "../data/teamColor.ts"
 import { hwRound } from "../engine/fixed.ts"
 import { TGearType, TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { tooDark } from "./fingerView.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
-import { teamColor } from "./teamColor.ts"
 
 // Phaser.TintModes.ADD: Pascal setTintAdd(true), the black glyph takes the tint color
 const TINT_ADD = 2

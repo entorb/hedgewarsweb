@@ -1,6 +1,7 @@
 // Game mode notice (uWorld.pas InitWorld AddGoal list, locale section 05): shown at game start and
 // while the mission key is held.
 import { tr } from "../data/locale.ts"
+import type { Mission } from "../data/mission.ts"
 import * as C from "../engine/consts.ts"
 import { landState } from "../engine/land/land.ts"
 import { vars } from "../engine/variables.ts"
@@ -86,13 +87,6 @@ function mineTimerGoal(): string[] {
   if (t === 3000) return []
   if (t === 0) return [goalText(Gid.NoMineTimer)]
   return [t < 0 ? goalText(Gid.RandomMineTimer) : goalText(Gid.MineTimer, Math.trunc(t / 1000))]
-}
-
-export interface Mission {
-  caption: string
-  subcaption: string
-  lines: string[]
-  icon: number // row in Graphics/Missions.png: 0 crown (king), 1 target
 }
 
 // null: no special rules, nothing to show

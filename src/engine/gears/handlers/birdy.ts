@@ -1,5 +1,4 @@
 // Port of uGearsHandlersMess.pas: birdy (carries the hog, lays eggs) and its eggs.
-import { i18n } from "../../../data/i18n.ts"
 import { TestCollisionYwithGear } from "../../collisions.ts"
 import {
   BIRDY_ENERGY_INFINITE,
@@ -16,7 +15,7 @@ import {
   gstMoving,
   gsttmpFlag,
 } from "../../consts.ts"
-import { emit, PlaySound, visualRandom } from "../../events.ts"
+import { emit, msg, PlaySound, visualRandom } from "../../events.ts"
 import { hwAdd, hwGt, hwLt, hwMul, hwNeg, hwRound, hwSub, int2hwFloat } from "../../fixed.ts"
 import { _0, _0_1, _0_2, _0_5, _256 } from "../../fixedConsts.ts"
 import { TGearType, TSound, TVisualGearType } from "../../types.ts"
@@ -84,7 +83,7 @@ function birdyEgg(Gear: TGear, HHGear: TGear): void {
     PlaySound(TSound.sndBirdyLay)
     Gear.FlightTime--
   }
-  emit({ type: "caption", text: i18n("Remaining: %1", Gear.FlightTime) })
+  emit({ type: "caption", text: msg("Remaining: %1", Gear.FlightTime) })
 }
 
 // uGearsHandlersMess.pas:4714 birdy is done when out of energy, hurt, drowned, out of time, landed or attack

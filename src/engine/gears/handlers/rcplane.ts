@@ -1,5 +1,4 @@
 // Port of uGearsHandlersMess.pas: RC plane (steered with left/right, drops air bombs with attack).
-import { i18n } from "../../../data/i18n.ts"
 import {
   EXPLAutoSound,
   gfInfAttack,
@@ -12,7 +11,7 @@ import {
   gstNotKickable,
   gsttmpFlag,
 } from "../../consts.ts"
-import { emit, PlayMusicSound, StopMusicSound, StopSoundChan } from "../../events.ts"
+import { emit, msg, PlayMusicSound, StopMusicSound, StopSoundChan } from "../../events.ts"
 import { AngleCos, AngleSin, hwAdd, hwMul, hwNeg, hwRound, hwSign, SignAs } from "../../fixed.ts"
 import { _0_5, _0_25, _1 } from "../../fixedConsts.ts"
 import { landState } from "../../land/land.ts"
@@ -93,7 +92,7 @@ function planeBomb(Gear: TGear, HHGear: TGear): void {
     )
     Gear.Health--
   }
-  emit({ type: "caption", text: i18n("Remaining: %1", Gear.Health) })
+  emit({ type: "caption", text: msg("Remaining: %1", Gear.Health) })
 }
 
 // uGearsHandlersMess.pas:4370 crash: explosion, 32 flames

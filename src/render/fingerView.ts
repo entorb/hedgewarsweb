@@ -1,11 +1,11 @@
 import type { GameObjects, Scene } from "phaser"
+import { teamColor } from "../data/teamColor.ts"
 import { gstHHDriven } from "../engine/consts.ts"
 import { hwRound } from "../engine/fixed.ts"
 import type { TGear } from "../engine/gears/gear.ts"
 import { TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
-import { teamColor } from "./teamColor.ts"
 
 const SCALE = 2 // web addition: the 1x arrow is small
 const FADE_MS = 300

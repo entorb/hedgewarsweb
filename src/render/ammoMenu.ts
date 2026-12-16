@@ -3,7 +3,7 @@
 // acts only through commands (`setweap`, `ammomenu`). Web addition: keyboard highlight + tooltip.
 import type { GameObjects, Scene } from "phaser"
 import { tr } from "../data/locale.ts"
-import { ammoName } from "../engine/ammos.ts"
+import { settings } from "../data/settings.ts"
 import type { TAmmo } from "../engine/ammoz.ts"
 import { ParseCommand } from "../engine/commands.ts"
 import {
@@ -16,8 +16,8 @@ import {
 import { TAmmoType, TMsgStrId, TSprite } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { effectiveBinds } from "../input/binds.ts"
-import { isTouchDevice } from "../ui/dom.ts"
-import { state } from "../ui/state.ts"
+import { isTouchDevice } from "../input/device.ts"
+import { ammoName } from "./ammoName.ts"
 import { hudSize } from "./hudSize.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 
@@ -53,7 +53,7 @@ const cellTint = (a: TAmmoType): number => {
 
 // uInputHandler.pas CheckDefaultSlotKeys: F1..F10 still select slots 1..10 for the current team
 function usesDefaultSlotKeys(): boolean {
-  const binds = effectiveBinds(state.settings.binds)
+  const binds = effectiveBinds(settings.binds)
   return Array.from({ length: 10 }, (_, i) => binds[`F${i + 1}`] === `slot${i + 1}`).every(Boolean)
 }
 
@@ -74,7 +74,7 @@ export const menuScale = (screenHeight: number, touch: boolean): number =>
 function ammoButtonSpan(): number {
   const a = document.querySelector(".pad-tools .touch-a")?.getBoundingClientRect()
   const box = document.querySelector("#ui .touch")?.getBoundingClientRect()
-  return a && box ? (box.right - a.left) / state.settings.uiScale : 72
+  return a && box ? (box.right - a.left) / settings.uiScale : 72
 }
 
 // screen margins (hud px); touch: left of the Ammo button (it stays tappable to close the menu),
@@ -293,7 +293,7 @@ export class AmmoMenu {
     this.root.setScale(scale)
     this.tooltip.setScale(scale)
     // render text at its on-screen size, else the scaling blurs it
-    const resolution = Math.ceil(scale * state.settings.uiScale)
+    const resolution = Math.ceil(scale * settings.uiScale)
     for (const o of [...this.root.list, this.tooltip])
       if (o.type === "Text") (o as GameObjects.Text).setResolution(resolution)
     this.builtWidth = hud.width

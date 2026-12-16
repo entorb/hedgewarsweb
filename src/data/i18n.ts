@@ -101,3 +101,7 @@ export const translate = (
 
 export const i18n = (en: string, ...args: (string | number)[]): string =>
   translate(strings.current.ui, en, args)
+
+// engine Msg (engine/events.ts): key + args, translated at display time
+export const formatMsg = (m: { key: string; args: readonly (string | number)[] }): string =>
+  i18n(m.key, ...m.args)

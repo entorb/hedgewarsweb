@@ -1,7 +1,10 @@
 import { type GameObjects, Scene } from "phaser"
 import type { GameSetup } from "../../data/gameConfig.ts"
 import { i18n } from "../../data/i18n.ts"
-import { ammoName } from "../../engine/ammos.ts"
+import type { Mission } from "../../data/mission.ts"
+import { overlays } from "../../data/overlays.ts"
+import { saveSettings, settings } from "../../data/settings.ts"
+import { cssColor, teamColor } from "../../data/teamColor.ts"
 import { ammoprop_Power, sfMax } from "../../engine/consts.ts"
 import { onEngineEvent } from "../../engine/events.ts"
 import { hwFloat2Float } from "../../engine/fixed.ts"
@@ -11,19 +14,17 @@ import { TAmmoType, TScreenFade, TSprite } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
 import { effectiveBinds, keysFor } from "../../input/binds.ts"
 import { keyLabel } from "../../input/controls.ts"
-import { isControlsOpen } from "../../ui/controlsOverlay.ts"
-import { isTouchDevice } from "../../ui/dom.ts"
+import { isTouchDevice } from "../../input/device.ts"
 import { setupLines } from "../../ui/rulesInfo.ts"
 import { openRules } from "../../ui/rulesNotice.ts"
-import { saveSettings, state } from "../../ui/state.ts"
 import { AmmoMenu, preloadAmmoMenu } from "../ammoMenu.ts"
-import { goalsMission, type Mission } from "../goals.ts"
+import { ammoName, captionText } from "../ammoName.ts"
+import { goalsMission } from "../goals.ts"
 import { HudExtras } from "../hudExtras.ts"
 import { hudSize, readSafeInsets, safeInsets } from "../hudSize.ts"
 import { MissionPanel, preloadMissionIcons } from "../missionPanel.ts"
 import { queueSprite, spriteKey } from "../spriteStore.ts"
 import { teamBarsLayout } from "../teamBarsLayout.ts"
-import { cssColor, teamColor } from "../teamColor.ts"
 import { timerRing } from "../timerRing.ts"
 import { hasHogs, turnOrder } from "../turnOrder.ts"
 import { UtilityIcons } from "../utilityIcons.ts"
@@ -63,7 +64,7 @@ const hintTexts = (touch: boolean) =>
 
 // the current team's weapon menu keys (global binds, else defaults) plus right-click
 function keyWeaponsHint(): string {
-  const keys = keysFor(effectiveBinds(state.settings.binds), "ammoMenu").map(keyLabel)
+  const keys = keysFor(effectiveBinds(settings.binds), "ammoMenu").map(keyLabel)
   return i18n("%1: weapons", [...keys, i18n("right-click")].join(" / "))
 }
 const cTeamHealthWidth = 128 // uConsts.pas
@@ -178,14 +179,14 @@ export class Hud extends Scene {
     this.goals = goals
     const off = onEngineEvent((e) => {
       if (e.type !== "caption") return
-      this.caption.setText(e.text)
+      this.caption.setText(captionText(e.text))
       this.captionUntil = this.time.now + CAPTION_MS
     })
     this.events.once("shutdown", off)
   }
 
   private layout(): void {
-    const z = state.settings.uiScale
+    const z = settings.uiScale
     const sw = this.scale.width
     const sh = this.scale.height
     // computed style only when the screen or UI scale changed (turning the device moves the notch)
@@ -223,7 +224,7 @@ export class Hud extends Scene {
     // UIDisplay = uiNone hides the whole HUD (hide-bars key with precise + switch)
     this.scene.setVisible(viewState.ui !== "none")
     this.missionPanel.update(delta, vars.ReadyTimeLeft > 0)
-    if (this.rulesPending && !isControlsOpen()) {
+    if (this.rulesPending && !overlays.controls) {
       openRules(this.goals, this.info)
       this.rulesPending = false
     }
@@ -330,7 +331,7 @@ export class Hud extends Scene {
 
   // shown after the current caption expired, never over an engine caption
   private hintOnce(text: string): void {
-    const shown = state.settings.hintsShown
+    const shown = settings.hintsShown
     if (this.time.now < this.captionUntil || shown.includes(text)) return
     shown.push(text)
     void saveSettings()
@@ -388,7 +389,7 @@ export class Hud extends Scene {
 
   // hud x range between the bottom touch button groups (whole width without them, e.g. desktop)
   private freeGap(): { gapL: number; gapR: number } {
-    const z = state.settings.uiScale
+    const z = settings.uiScale
     const edge = (sel: string, side: "left" | "right"): number | null => {
       const r = document.querySelector(sel)?.getBoundingClientRect()
       return r?.width ? r[side] / z - safeInsets.left : null

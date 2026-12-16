@@ -1,9 +1,8 @@
 // Port of uStats.pas (game statistics, TurnReaction taunts).
 
-import { i18n } from "../data/i18n.ts"
 import { cMaxHHIndex } from "./consts.ts"
 import { GetEventString, TEventId } from "./eventStrings.ts"
-import { AddVoice, emit, visualRandom } from "./events.ts"
+import { AddVoice, emit, type Msg, msg, visualRandom } from "./events.ts"
 import type { TClan, TGear, THedgehog, TTeam } from "./gears/gear.ts"
 import { type TAmmoType, TSound } from "./types.ts"
 import { vars } from "./variables.ts"
@@ -355,15 +354,15 @@ export interface TeamRank {
   team: string
 }
 export interface GameStats {
-  result: string // siGameResult
+  result: Msg // siGameResult
   ranks: TeamRank[] // siTeamRank + siPlayerKills
-  awards: string[] // siMaxStepDamage … siKilledHHs, as pagegamestats.cpp words them
+  awards: Msg[] // siMaxStepDamage … siKilledHHs, as pagegamestats.cpp words them
 }
 
 const hogLabel = (hh: THedgehog): string => `${hh.Name} (${hh.Team.TeamName})`
 
 // uStats.pas:452 best shot / best killer over all hogs (killer only if unique)
-function hogAwards(awards: string[]): void {
+function hogAwards(awards: Msg[]): void {
   let msd = 0
   let msdhh: THedgehog | null = null
   let msk = 0
@@ -384,9 +383,9 @@ function hogAwards(awards: string[]): void {
     }
   }
   if (msdhh)
-    awards.push(i18n("The best shot award was won by %1 with %2 pts.", hogLabel(msdhh), msd))
+    awards.push(msg("The best shot award was won by %1 with %2 pts.", hogLabel(msdhh), msd))
   if (mskcnt === 1 && mskhh)
-    awards.push(i18n("The best killer is %1 with %2 kills in a turn.", hogLabel(mskhh), msk))
+    awards.push(msg("The best killer is %1 with %2 kills in a turn.", hogLabel(mskhh), msk))
 }
 
 // uStats.pas:452 team with the strictly highest value (first one wins ties)
@@ -399,18 +398,16 @@ function maxTeam(key: keyof TTeam["stats"]): { v: number; name: string } {
 }
 
 // uStats.pas:452 team awards and hog total
-function teamAwards(awards: string[]): void {
+function teamAwards(awards: Msg[]): void {
   const tk = maxTeam("TeamKills")
   const ts = maxTeam("TurnSkips")
   const td = maxTeam("TeamDamage")
-  if (tk.v > 1) awards.push(i18n("%1 killed %2 of their own hedgehogs.", tk.name, tk.v))
-  if (ts.v > 2) awards.push(i18n("%1 was scared and skipped turn %2 times.", ts.name, ts.v))
+  if (tk.v > 1) awards.push(msg("%1 killed %2 of their own hedgehogs.", tk.name, tk.v))
+  if (ts.v > 2) awards.push(msg("%1 was scared and skipped turn %2 times.", ts.name, ts.v))
   if (td.v > 30)
-    awards.push(
-      i18n("%1 thought it's good to shoot their own hedgehogs for %2 pts.", td.name, td.v),
-    )
+    awards.push(msg("%1 thought it's good to shoot their own hedgehogs for %2 pts.", td.name, td.v))
   if (vars.KilledHHs > 0)
-    awards.push(i18n("A total of %1 hedgehog(s) were killed during this round.", vars.KilledHHs))
+    awards.push(msg("A total of %1 hedgehog(s) were killed during this round.", vars.KilledHHs))
 }
 
 const rankOf = (rank: number, t: TTeam): TeamRank => ({
@@ -439,8 +436,8 @@ function ranking(): TeamRank[] {
 }
 
 // uStats.pas:452 (graphs, siTeamStats and Lua achievements not ported)
-export function SendStats(result: string): GameStats {
-  const awards: string[] = []
+export function SendStats(result: Msg): GameStats {
+  const awards: Msg[] = []
   hogAwards(awards)
   teamAwards(awards)
   return { result, ranks: ranking(), awards }

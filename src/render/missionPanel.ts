@@ -1,7 +1,7 @@
 // Mission panel (uWorld.pas ShowMission / RenderHelpWindow, drawn at uWorld.pas:1672): icon, caption,
 // subcaption and text lines centered above the bottom. Hooks for Lua ShowMission: `show` / `hide`.
 import type { GameObjects, Scene } from "phaser"
-import type { Mission } from "./goals.ts"
+import type { Mission } from "../data/mission.ts"
 import { hudSize } from "./hudSize.ts"
 
 const MISSION_MS = 5000 // ShowMission time 0 = 5000

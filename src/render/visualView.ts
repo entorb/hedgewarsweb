@@ -1,14 +1,14 @@
 // Draws engine visual gears (render-only): explosion sprite, smoke, smoke trace, health tags.
 import type { GameObjects, Scene } from "phaser"
+import { settings } from "../data/settings.ts"
+import { teamColor } from "../data/teamColor.ts"
 import { gsttmpFlag } from "../engine/consts.ts"
 import { TSprite, TVisualGearType } from "../engine/types.ts"
 import { vars } from "../engine/variables.ts"
 import { type TVisualGear, VisualGears } from "../engine/visual/visualGears.ts"
-import { state } from "../ui/state.ts"
 import { skyOffsetOf } from "./backdrop.ts"
 import { renderSpeechBubbleTex, speechBubbleSprites } from "./speechBubble.ts"
 import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
-import { teamColor } from "./teamColor.ts"
 
 const css = (rgb: number): string => `#${(rgb & 0xff_ff_ff).toString(16).padStart(6, "0")}`
 
@@ -223,7 +223,7 @@ export class VisualView {
       case TVisualGearType.vgtSmokeTrace:
         return add.sprite(0, 0, spriteKey(TSprite.sprSmokeTrace)).setOrigin(0).setDepth(4)
       case TVisualGearType.vgtSmallDamageTag:
-        if (!state.settings.altDamage) return null
+        if (!settings.altDamage) return null
         return add
           .text(0, 0, String(g.State), {
             fontFamily: "sans-serif",

@@ -2,9 +2,9 @@
 // Files load on first use; the very first play of a sound waits for its download.
 
 import type { Scene } from "phaser"
+import { onSettingsChange, settings } from "../data/settings.ts"
 import { type EngineEvent, onEngineEvent } from "../engine/events.ts"
 import type { TSound } from "../engine/types.ts"
-import { state } from "../ui/state.ts"
 import { loadAudio } from "./oggFallback.ts"
 import { type SoundPath, Soundz } from "./sounds.ts"
 
@@ -87,19 +87,23 @@ let musicPaused = false // requested pause state, kept for a track that loads la
 const mute = { on: false } // uSound isAudioMuted, per session (mute key)
 // uSound.pas DampenAudio: volume drops by 7/9 while the window has no focus
 const focus = { lost: false }
-const dampening = (): number => (focus.lost && state.settings.dampen ? 2 / 9 : 1)
-const masterVolume = (): number => (mute.on ? 0 : (state.settings.volume / 100) * dampening())
+const dampening = (): number => (focus.lost && settings.dampen ? 2 / 9 : 1)
+const masterVolume = (): number => (mute.on ? 0 : (settings.volume / 100) * dampening())
 
 let soundMgr: Phaser.Sound.BaseSoundManager | undefined
 
 // Phaser would pause all sound on blur: with dampening the audio keeps playing, only quieter
-export function applyDampen(): void {
-  if (soundMgr) soundMgr.pauseOnBlur = !state.settings.dampen
+function applyDampen(): void {
+  if (soundMgr) soundMgr.pauseOnBlur = !settings.dampen
 }
 
 export function attachDampen(sound: Phaser.Sound.BaseSoundManager): void {
   soundMgr = sound
   applyDampen()
+  onSettingsChange(() => {
+    applyDampen()
+    applyVolume()
+  })
   const set = (lost: boolean): void => {
     focus.lost = lost
     applyVolume()
@@ -297,7 +301,7 @@ function onEvent(e: EngineEvent, scene: Scene, theme: string, defaultVoice: stri
     pauseMusic(e.type === "pauseMusic")
     return
   }
-  if (!state.settings.sound) return
+  if (!settings.sound) return
   if (e.type === "sound") {
     const opts = { theme, vp: e.voicepack ?? defaultVoice }
     if (e.queued) addVoice(scene, e, opts)
@@ -323,7 +327,7 @@ export function attachSound(scene: Scene, theme: string, defaultVoice = "Default
 
 // theme.cfg `music = X.ogg` (themeState.MusicFN) lives in data/Music
 export function playMusic(scene: Scene, file: string): () => void {
-  if (!(file && state.settings.music)) return () => undefined
+  if (!(file && settings.music)) return () => undefined
   const url = `data/Music/${file}`
   loadAudio(scene, url)
   scene.load.once(`filecomplete-audio-${url}`, () => {

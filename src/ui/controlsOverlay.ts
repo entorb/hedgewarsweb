@@ -1,9 +1,12 @@
 // Controls overlay (web addition): fixed keys from controls.ts in tabs, opened by "?",
 // the HUD "?" button and once at the first game. Game keys are blocked while it is open.
+
 import { i18n } from "../data/i18n.ts"
+import { overlays } from "../data/overlays.ts"
 import { defaultBinds } from "../input/actions.ts"
 import { type ControlTab, controlTabs } from "../input/controls.ts"
-import { el, isTouchDevice } from "./dom.ts"
+import { isTouchDevice } from "../input/device.ts"
+import { el } from "./dom.ts"
 import { state } from "./state.ts"
 
 // touch devices have no keyboard: drop the key column, keep the gamepad one
@@ -101,10 +104,12 @@ export function openControls(): void {
     if (i >= 0) onTabKey(e, i)
   }
   for (const t of ["keydown", "keyup"] as const) globalThis.addEventListener(t, onKey, true)
+  overlays.controls = true
   close = () => {
     for (const t of ["keydown", "keyup"] as const) globalThis.removeEventListener(t, onKey, true)
     box.remove()
     close = null
+    overlays.controls = false
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
   }
   select(0)

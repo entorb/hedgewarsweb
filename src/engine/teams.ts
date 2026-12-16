@@ -1,6 +1,5 @@
 // Port of uTeams.pas: teams/clans, turn switching, win check, team health.
 
-import { i18n } from "../data/i18n.ts"
 import {
   AddAmmoStore,
   ApplyAmmoChanges,
@@ -36,7 +35,7 @@ import {
   NoPointX,
 } from "./consts.ts"
 import { GetEventString, TEventId } from "./eventStrings.ts"
-import { emit, PlaySound } from "./events.ts"
+import { emit, type Msg, msg, PlaySound } from "./events.ts"
 import { hwFloat2Float, hwMul, hwMulI, hwRound, int2hwFloat } from "./fixed.ts"
 import { _0, _0_375 } from "./fixedConsts.ts"
 import { TClan, type TGear, type THedgehog, TTeam } from "./gears/gear.ts"
@@ -105,21 +104,21 @@ export function CheckForWin(): boolean {
 }
 
 // uTeams.pas:57 draw (null) or winner announcement, returns the game result text
-function announceResult(clan: TClan | null): string {
+function announceResult(clan: TClan | null): Msg {
   if (clan !== null) return announceWinner(clan)
   emit({ type: "caption", text: GetEventString(TEventId.eidRoundDraw) })
   PlaySound(TSound.sndStupid, (vars.PreviousTeam ?? vars.TeamsArray[0])?.voicepack)
-  return i18n("Round draw")
+  return msg("Round draw")
 }
 
 // uTeams.pas:107 win caption, winner state, camera
-function announceWinner(clan: TClan): string {
+function announceWinner(clan: TClan): Msg {
   const teams = clan.Teams.slice(0, clan.TeamsNumber) as TTeam[]
   const single = teams.length === 1
   const allWin = !single && (teams.length === cMaxTeams || teams.length === vars.TeamsCount)
   const text = allWin
-    ? i18n("Everyone wins!")
-    : i18n("%1 wins!", teams.map((t) => t.TeamName).join(", "))
+    ? msg("Everyone wins!")
+    : msg("%1 wins!", teams.map((t) => t.TeamName).join(", "))
   // single team: random eidRoundWin caption (synced RNG), result text stays sidWinner
   emit({
     type: "caption",
@@ -401,7 +400,7 @@ function announceReady(cur: THedgehog, team: TTeam): void {
   if (vars.TurnTimeLeft > 0 && cur.BotLevel === 0) {
     PlaySound(team.ExtDriven ? TSound.sndHmm : TSound.sndYesSir, team.voicepack)
     if (vars.cHedgehogTurnTime < 1_000_000) vars.ReadyTimeLeft = vars.cReadyDelay
-    emit({ type: "caption", text: i18n("Get ready %1!", team.TeamName) })
+    emit({ type: "caption", text: msg("Get ready %1!", team.TeamName) })
   } else {
     if (vars.TurnTimeLeft > 0) PlaySound(TSound.sndHmm, team.voicepack)
     vars.ReadyTimeLeft = 0

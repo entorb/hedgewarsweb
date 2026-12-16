@@ -1,13 +1,12 @@
 // Settings (QTfrontend/ui/page/pageoptions.cpp subset): audio, quality, fullscreen, controls.
 
 import { i18n } from "../data/i18n.ts"
+import { type Settings, saveSettings, setSetting } from "../data/settings.ts"
 import { defaultBinds } from "../input/actions.ts"
-import { applyFps } from "../render/fps.ts"
-import { applyDampen, applyVolume } from "../render/sound.ts"
 import { bindsEditor } from "./bindsEditor.ts"
 import { actionBar, backButton, button, checkbox, el, input, select, show } from "./dom.ts"
 import { applyMenuVolume, startMenuMusic, stopMenuMusic } from "./menuAudio.ts"
-import { applyUiScale, type Settings, saveSettings, state } from "./state.ts"
+import { applyUiScale, state } from "./state.ts"
 
 type BoolKey = {
   [K in keyof Required<Settings>]: Required<Settings>[K] extends boolean ? K : never
@@ -41,7 +40,7 @@ function optionsFieldset(): HTMLElement {
   const set =
     <K extends keyof typeof s>(key: K, after?: () => void) =>
     (v: (typeof s)[K]): void => {
-      s[key] = v
+      setSetting(key, v)
       after?.()
       void saveSettings()
     }
@@ -53,17 +52,15 @@ function optionsFieldset(): HTMLElement {
     el("legend", {}, i18n("Options")),
     flag(i18n("Menu music"), "menuMusic", () => (s.menuMusic ? startMenuMusic() : stopMenuMusic())),
     flag(i18n("Menu click sounds"), "menuSounds"),
-    flag(i18n("Dampen audio when losing focus"), "dampen", applyDampen),
+    flag(i18n("Dampen audio when losing focus"), "dampen"),
     input(i18n("Default zoom"), String(s.zoom), (v) => set("zoom")(Number(v)), {
       type: "range",
       min: 0.5,
       max: 2,
       step: 0.1,
     }),
-    select(i18n("FPS limit"), fpsChoices, String(s.fpsLimit), (v) =>
-      set("fpsLimit", applyFps)(Number(v)),
-    ),
-    flag(i18n("Show FPS"), "showFps", applyFps),
+    select(i18n("FPS limit"), fpsChoices, String(s.fpsLimit), (v) => set("fpsLimit")(Number(v))),
+    flag(i18n("Show FPS"), "showFps"),
     flag(i18n("Hog tags: name"), "tagName"),
     flag(i18n("Hog tags: health"), "tagHealth"),
     flag(i18n("Tooltips"), "tooltips"),
@@ -116,8 +113,7 @@ export function showSettings(onBack: () => void): void {
             i18n("Volume"),
             String(s.volume),
             (v) => {
-              s.volume = Number(v)
-              applyVolume()
+              setSetting("volume", Number(v))
               applyMenuVolume()
               changed()
             },

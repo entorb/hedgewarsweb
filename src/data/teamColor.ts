@@ -1,6 +1,6 @@
-import { teamColors } from "../data/presets.ts"
 import type { TTeam } from "../engine/gears/gear.ts"
-import { state } from "../ui/state.ts"
+import { teamColors } from "./presets.ts"
+import { settings } from "./settings.ts"
 
 // Okabe-Ito, one entry per teamColors index (red, blue, cyan, purple, pink, green, orange, brown, yellow)
 const okabeIto: readonly number[] = [
@@ -12,7 +12,7 @@ const okabeIto: readonly number[] = [
 export function viewColor(rgb: number): number {
   const c = rgb & 0xff_ff_ff
   const i = teamColors.indexOf(c)
-  return state.settings.colorblind && i >= 0 ? (okabeIto[i] ?? c) : c
+  return settings.colorblind && i >= 0 ? (okabeIto[i] ?? c) : c
 }
 
 export const teamColor = (t: TTeam | undefined): number => viewColor(t?.Clan?.Color ?? 0xff_ff_ff)

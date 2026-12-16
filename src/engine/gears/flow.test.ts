@@ -1,5 +1,6 @@
 // Game flow scenarios (testing/scenario.ts): crates, sudden death, win, switcher, ammo stores, flower.
 import { describe, expect, it } from "vitest"
+import { formatMsg } from "../../data/i18n.ts"
 import { curGear, GROUND, H, run, runUntil, setupGame, waitTurn } from "../../testing/scenario.ts"
 import { GetAmmoEntry, SetAmmo } from "../ammos.ts"
 import { ParseCommand } from "../commands.ts"
@@ -156,12 +157,14 @@ describe("win detection", () => {
     expect(gears(TGearType.gtATFinishGame)).toHaveLength(1)
     // SendStats: survivors rank 1, the dead clan next; kill total award
     const st = stats as GameStats | null
-    expect(st?.result).toBe(`${winner.TeamName} wins!`)
+    expect(st?.result && formatMsg(st.result)).toBe(`${winner.TeamName} wins!`)
     expect(st?.ranks.map((r) => [r.rank, r.team])).toEqual([
       [1, winner.TeamName],
       [2, loser.TeamName],
     ])
-    expect(st?.awards).toContain("A total of 2 hedgehog(s) were killed during this round.")
+    expect(st?.awards.map(formatMsg)).toContain(
+      "A total of 2 hedgehog(s) were killed during this round.",
+    )
     runUntil(() => vars.GameState === TGameState.gsExit, 20_000)
   })
 

@@ -3,6 +3,7 @@
 
 import type { GameObjects, Scene } from "phaser"
 import { i18n } from "../data/i18n.ts"
+import { teamColor } from "../data/teamColor.ts"
 import { GetCurAmmoEntry } from "../engine/ammos.ts"
 import {
   cMaxAngle,
@@ -48,7 +49,6 @@ import { frameIndex, queueSprite, spriteKey } from "./spriteStore.ts"
 import { SpritesData } from "./sprites.ts"
 import { preloadSwitcher, SwitcherView } from "./switcherView.ts"
 import { preloadTargetMark, TargetMark } from "./targetMark.ts"
-import { teamColor } from "./teamColor.ts"
 import { tagLines, viewState } from "./viewState.ts"
 
 const G = "data/Graphics"

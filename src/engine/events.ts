@@ -3,7 +3,22 @@ import type { TAmmo } from "./ammoz.ts"
 import type { TGear, THedgehog } from "./gears/gear.ts"
 import type { LandRect } from "./land/graphics.ts"
 import type { GameStats } from "./stats.ts"
-import type { TSound } from "./types.ts"
+import type { TAmmoType, TSound } from "./types.ts"
+
+// Untranslated text for the view: key = English text (data/i18n key), %1.. = args. The engine
+// never translates (layering); the view calls formatMsg / ammoName.
+export interface Msg {
+  key: string
+  args: readonly (string | number)[]
+}
+export const msg = (key: string, ...args: (string | number)[]): Msg => ({ key, args })
+// crate pickup: view builds "<ammo name> (+count)"
+export interface AmmoPickupText {
+  ammo: TAmmoType
+  count: string
+}
+// plain strings are GetEventString results (already final)
+export type CaptionText = string | Msg | AmmoPickupText
 
 export type EngineEvent =
   | {
@@ -23,7 +38,7 @@ export type EngineEvent =
   | { type: "shakeCamera"; amount: number }
   | { type: "landChanged"; rect: LandRect }
   | { type: "turnStart"; hogUid: number }
-  | { type: "caption"; text: string }
+  | { type: "caption"; text: CaptionText }
   | { type: "ammo"; hog: THedgehog; ammo: TAmmo }
   | { type: "gameStats"; stats: GameStats }
 

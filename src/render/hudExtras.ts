@@ -1,12 +1,12 @@
 // Web additions on the HUD: arrows to hedgehogs outside the view and a big
 // countdown for the last seconds of a turn. Reads engine state only.
 import type { GameObjects, Scene } from "phaser"
+import { settings } from "../data/settings.ts"
+import { teamColor } from "../data/teamColor.ts"
 import { hwRound } from "../engine/fixed.ts"
 import type { TGear } from "../engine/gears/gear.ts"
 import { vars } from "../engine/variables.ts"
-import { state } from "../ui/state.ts"
 import { hudSize, safeInsets } from "./hudSize.ts"
-import { teamColor } from "./teamColor.ts"
 import { viewState } from "./viewState.ts"
 
 const COUNTDOWN_MS = 5000
@@ -76,7 +76,7 @@ export class HudExtras {
 
   private drawArrow(g: TGear, color: number): void {
     const cam = this.scene.scene.get("Game").cameras.main
-    const toHud = cam.zoom / state.settings.uiScale
+    const toHud = cam.zoom / settings.uiScale
     const a = edgeArrow(
       (hwRound(g.X) - cam.worldView.x) * toHud - safeInsets.left,
       (hwRound(g.Y) - cam.worldView.y) * toHud - safeInsets.top,

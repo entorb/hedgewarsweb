@@ -2,13 +2,12 @@
 // that only an OK press closes, so players read it. Game.update pauses while it is open.
 
 import { i18n } from "../data/i18n.ts"
-import type { Mission } from "../render/goals.ts"
+import type { Mission } from "../data/mission.ts"
+import { overlays } from "../data/overlays.ts"
 import { isControlsOpen, openControls } from "./controlsOverlay.ts"
 import { button, el } from "./dom.ts"
 
 let close: (() => void) | null = null
-
-export const isRulesOpen = (): boolean => close !== null
 
 export const closeRules = (): void => close?.()
 
@@ -31,10 +30,12 @@ export function openRules(m: Mission | null, info: readonly string[] = []): void
     if (!isControlsOpen()) e.stopImmediatePropagation() // the controls overlay handles its own keys
   }
   for (const t of ["keydown", "keyup"] as const) globalThis.addEventListener(t, onKey, true)
+  overlays.rules = true
   close = () => {
     for (const t of ["keydown", "keyup"] as const) globalThis.removeEventListener(t, onKey, true)
     box.remove()
     close = null
+    overlays.rules = false
   }
   ui.append(box)
   ok.focus()

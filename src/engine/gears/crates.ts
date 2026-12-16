@@ -1,8 +1,7 @@
 // Crates: uGearsUtils.pas SpawnBoxOfSmth/GetAmmo/GetUtility/PlayBoxSpawnTaunt, uGearsHedgehog.pas
 // PickUp/AddPickup, uGearsHandlersMess.pas doStepAddAmmo (ammo type is rolled on pickup).
 
-import { i18n } from "../../data/i18n.ts"
-import { AddAmmo, ammoName } from "../ammos.ts"
+import { AddAmmo } from "../ammos.ts"
 import {
   AMMO_INFINITE,
   ammoprop_Utility,
@@ -22,7 +21,7 @@ import {
   posCaseUtility,
 } from "../consts.ts"
 import { GetEventString, TEventId } from "../eventStrings.ts"
-import { AddVoice, emit, PlaySound, visualRandom } from "../events.ts"
+import { AddVoice, emit, msg, PlaySound, visualRandom } from "../events.ts"
 import { hwAbs, hwMul, hwRound, hwSub, int2hwFloat } from "../fixed.ts"
 import { _0, _90, _360 } from "../fixedConsts.ts"
 import { landState } from "../land/land.ts"
@@ -157,9 +156,10 @@ export function AddPickup(HH: THedgehog, ammo: TAmmoType, cnt: number, crate: TG
     AddAmmo(HH, ammo, cnt)
   }
   const n = cnt === 0 ? (vars.Ammoz[ammo]?.NumberInCase ?? 0) : cnt
-  let s = i18n("Empty crate")
-  if (ammo !== TAmmoType.amNothing && n !== 0)
-    s = `${ammoName(ammo)} (+${n >= AMMO_INFINITE ? "∞" : n})`
+  const s =
+    ammo !== TAmmoType.amNothing && n !== 0
+      ? { ammo, count: n >= AMMO_INFINITE ? "∞" : String(n) }
+      : msg("Empty crate")
   emit({ type: "caption", text: s })
   if (ammo !== TAmmoType.amNothing && n !== 0) {
     const vga = AddVisualGear(hwRound(crate.X), hwRound(crate.Y), TVisualGearType.vgtAmmo)

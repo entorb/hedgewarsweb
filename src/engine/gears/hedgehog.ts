@@ -1,6 +1,5 @@
 // Port of uGearsHedgehog.pas: hog stepping, jumping, falling, aiming, ammo selection, attack, death.
 
-import { i18n } from "../../data/i18n.ts"
 import { ApplyAmmoChanges, GetCurAmmoEntry, OnUsedAmmo } from "../ammos.ts"
 import {
   AddCI,
@@ -70,7 +69,7 @@ import {
   MSGPARAM_INVALID,
 } from "../consts.ts"
 import { GetEventString, TEventId } from "../eventStrings.ts"
-import { AddVoice, emit, PlaySound, StopSound, visualRandom } from "../events.ts"
+import { AddVoice, emit, msg, PlaySound, StopSound, visualRandom } from "../events.ts"
 import {
   hw,
   hwAbs,
@@ -264,7 +263,7 @@ export function HHSetTimer(Gear: TGear): void {
     return
   if ((Gear.Message & gmPrecise) !== 0 && (CurWeapon.Propz & ammoprop_SetBounce) !== 0) {
     if (Gear.MsgParam >= 1 && Gear.MsgParam <= 5)
-      emit({ type: "caption", text: i18n("Bounciness %1", Gear.MsgParam) })
+      emit({ type: "caption", text: msg("Bounciness %1", Gear.MsgParam) })
     CurWeapon.Bounciness = bouncinessLevels[Gear.MsgParam - 1] as number
   } else if ((CurWeapon.Propz & ammoprop_Timerable) !== 0) {
     CurWeapon.Timer = 1000 * Gear.MsgParam
@@ -293,7 +292,7 @@ function afterAttackShot(hh: THedgehog, HHGear: TGear | null, a: TAmmoType): voi
   hh.MultiShootAttacks++
   const per = ammoz(a).Ammo.NumPerTurn
   if (per > 0 && !gf(gfMultiWeapon)) {
-    emit({ type: "caption", text: i18n("%1 remaining", per - hh.MultiShootAttacks + 1) })
+    emit({ type: "caption", text: msg("%1 remaining", per - hh.MultiShootAttacks + 1) })
   }
   if (per >= hh.MultiShootAttacks || gf(gfMultiWeapon)) {
     vars.isInMultiShoot = true

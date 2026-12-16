@@ -1,7 +1,10 @@
 import { type Input, Scene } from "phaser"
 import { engineConfig, type GameSetup } from "../../data/gameConfig.ts"
 import { tr } from "../../data/locale.ts"
+import { overlays } from "../../data/overlays.ts"
 import { defaultSchemes, defaultWeaponSets } from "../../data/presets.ts"
+import { saveSettings } from "../../data/settings.ts"
+import { teamColor } from "../../data/teamColor.ts"
 import { sampleTeams } from "../../data/teams.ts"
 import { statsWrite } from "../../data/webStats.ts"
 import { setThinker } from "../../engine/ai/ai.ts"
@@ -33,19 +36,15 @@ import {
 } from "../../input/actions.ts"
 import { effectiveBinds } from "../../input/binds.ts"
 import { type CursorKey, cursorDelta, edgeDir, isCursorKey, keyVector } from "../../input/cursor.ts"
+import { isTouchDevice } from "../../input/device.ts"
 import { createEdgeMouse } from "../../input/edgeMouse.ts"
 import { createGamepad, padStick } from "../../input/gamepad.ts"
 import { createWheel } from "../../input/wheel.ts"
-import {
-  attachControlsKey,
-  closeControls,
-  isControlsOpen,
-  openControls,
-} from "../../ui/controlsOverlay.ts"
-import { clearUi, isTouchDevice } from "../../ui/dom.ts"
-import { closePause, isPauseOpen, openPause, type PauseTeam } from "../../ui/pauseMenu.ts"
-import { closeRules, isRulesOpen } from "../../ui/rulesNotice.ts"
-import { saveSettings, saveTeams, state } from "../../ui/state.ts"
+import { attachControlsKey, closeControls, openControls } from "../../ui/controlsOverlay.ts"
+import { clearUi } from "../../ui/dom.ts"
+import { closePause, openPause, type PauseTeam } from "../../ui/pauseMenu.ts"
+import { closeRules } from "../../ui/rulesNotice.ts"
+import { saveTeams, state } from "../../ui/state.ts"
 import { type HealthSample, showStats } from "../../ui/stats.ts"
 import { mountHudButtons, mountTouchControls } from "../../ui/touchControls.ts"
 import { createWorkerThinker } from "../../workers/aiThinker.ts"
@@ -56,7 +55,6 @@ import { GearView, preloadGearSprites } from "../gearView.ts"
 import { buildLand, type LandBuild } from "../landLoader.ts"
 import { LandView } from "../landView.ts"
 import { applyVolume, attachSound, playMusic, toggleMute } from "../sound.ts"
-import { teamColor } from "../teamColor.ts"
 import { createTickRunner } from "../tickRunner.ts"
 import { resetViewState, rotateMask, rotateTags, tagsFromFlags, viewState } from "../viewState.ts"
 import { preloadVisualSprites, VisualView } from "../visualView.ts"
@@ -533,7 +531,7 @@ export class Game extends Scene {
     this.pollPad = createGamepad({
       emit,
       pause: () => {
-        if (!(isPauseOpen() || isControlsOpen() || isRulesOpen())) pause()
+        if (!(overlays.pause || overlays.controls || overlays.rules)) pause()
       },
       menuOpen: ammoMenuOpen,
       choosingTarget: () =>
@@ -565,7 +563,7 @@ export class Game extends Scene {
     if (ui) {
       // HUD buttons stay inert (presses only, releases pass) while pause/controls are open
       const hudEmit: typeof emit = (a, down) => {
-        if (!(down && (isPauseOpen() || isControlsOpen() || isRulesOpen()))) emit(a, down)
+        if (!(down && (overlays.pause || overlays.controls || overlays.rules))) emit(a, down)
       }
       const mount = isTouchDevice()
         ? mountTouchControls(ui, hudEmit, {
@@ -637,7 +635,7 @@ export class Game extends Scene {
       return
     }
     // local pause (pause menu, controls overlay, rules notice): engine and visual gears stand still
-    const paused = isPauseOpen() || isControlsOpen() || isRulesOpen()
+    const paused = overlays.pause || overlays.controls || overlays.rules
     // padNav may close the overlay earlier in this frame: the closing press must not reach the hog
     const padMuted = paused || this.wasPaused
     this.pollPad?.(padMuted)
