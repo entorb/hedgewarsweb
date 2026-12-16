@@ -24,7 +24,9 @@ import {
   afTrackFall,
   aiMisc,
   BadTurn,
+  beginFlight,
   CheckWrap,
+  flightHit,
   KillScore,
   RateExplosion,
   RateHammer,
@@ -32,7 +34,6 @@ import {
   RateShove,
   random,
   TestColl,
-  TestCollExcludingMe,
   TestCollExcludingObjects,
   type TTarget,
 } from "./misc.ts"
@@ -99,17 +100,19 @@ interface Flight {
 function flyRocket(Me: TGear, f: Flight, extraTime: number): void {
   const wind = aiTests.windSpeed
   const g = vars.cGravityf
-  const isCur = Me === vars.CurrentHedgehog?.Gear
-  const hogGear = Me.Hedgehog?.Gear as TGear
+  const wrap = landState.WorldEdge === TWorldEdge.weWrap
+  beginFlight(Me)
   while (true) {
-    f.x = CheckWrap(f.x) + f.dX
+    // CheckWrap is the identity unless weWrap
+    if (wrap) f.x = CheckWrap(f.x)
+    f.x += f.dX
     f.y += f.dY
     f.dX += wind
     f.dY += g
     f.t--
     const tx = Math.trunc(f.x)
     const ty = Math.trunc(f.y)
-    if (isCur ? TestColl(tx, ty, 5) : TestCollExcludingMe(hogGear, tx, ty, 5)) return
+    if (flightHit(tx, ty, 5)) return
     if (f.t < -extraTime) return
   }
 }
@@ -169,23 +172,17 @@ export function TestBazooka(Me: TGear, Targ: TTarget, Level: number, ap: TAttack
   return valueResult
 }
 
-// shared `until` of the flight loops: current hog tests plain land, others exclude their own body
-function collides(Me: TGear, x: number, y: number, r: number): boolean {
-  const hogGear = Me.Hedgehog?.Gear as TGear
-  return Me === vars.CurrentHedgehog?.Gear
-    ? TestColl(x, y, r)
-    : TestCollExcludingMe(hogGear, x, y, r)
-}
-
 // uAIAmmoTests.pas:534 fly a bomb (no wind) until it hits land or the fuse time is spent
 function flyBomb(Me: TGear, f: Flight, wrap: boolean, radius = 5): void {
+  const g = vars.cGravityf
+  beginFlight(Me)
   do {
     if (wrap) f.x = CheckWrap(f.x)
     f.x += f.dX
     f.y += f.dY
-    f.dY += vars.cGravityf
+    f.dY += g
     f.t--
-  } while (!(collides(Me, Math.trunc(f.x), Math.trunc(f.y), radius) || f.t === 0))
+  } while (!(flightHit(Math.trunc(f.x), Math.trunc(f.y), radius) || f.t === 0))
 }
 
 // uAIAmmoTests.pas:534
@@ -349,12 +346,13 @@ export function TestMortar(Me: TGear, Targ: TTarget, Level: number, ap: TAttackP
   const Vx = (Targ.Point.X - mX) / TestTime
   const Vy = vars.cGravityf * Math.trunc(TestTime / 2) - (Targ.Point.Y - mY) / TestTime
   const f: Flight = { x: mX, y: mY, dX: Vx, dY: -Vy, t: 0 }
+  beginFlight(Me)
   do {
     f.x += f.dX
     f.y += f.dY
     f.dY += vars.cGravityf
   } while (
-    !(collides(Me, Math.trunc(f.x), Math.trunc(f.y), 4) || Math.trunc(f.y) > landState.cWaterLine)
+    !(flightHit(Math.trunc(f.x), Math.trunc(f.y), 4) || Math.trunc(f.y) > landState.cWaterLine)
   )
   const Score = rateMortarHit(Me, Targ, f)
   if (Score <= 0) return BadTurn
@@ -397,10 +395,11 @@ export function TestShotgun(Me: TGear, Targ: TTarget, Level: number, ap: TAttack
   const vY = ((Targ.Point.Y - y) * 1) / 1024
   ap.Angle = DxDy2AttackAnglef(vX, -vY)
   const { LAND_WIDTH, LAND_HEIGHT } = landState
+  beginFlight(Me)
   do {
     x += vX
     y += vY
-    if (collides(Me, Math.trunc(x), Math.trunc(y), 2)) {
+    if (flightHit(Math.trunc(x), Math.trunc(y), 2)) {
       return rateShotgunHit(Me, Targ, Level, { x, y, dX: vX, dY: vY, t: 0 })
     }
   } while (
@@ -774,13 +773,17 @@ export function TestHammer(Me: TGear, _Targ: TTarget, _Level: number, ap: TAttac
 // uAIAmmoTests.pas:323 drill rocket flight until the first land hit (no timer, waterline ends it)
 function flyDrill(Me: TGear, f: Flight): void {
   const wind = aiTests.windSpeed
+  const g = vars.cGravityf
+  const wrap = landState.WorldEdge === TWorldEdge.weWrap
+  beginFlight(Me)
   do {
-    f.x = CheckWrap(f.x) + f.dX
+    if (wrap) f.x = CheckWrap(f.x)
+    f.x += f.dX
     f.y += f.dY
     f.dX += wind
-    f.dY += vars.cGravityf
+    f.dY += g
     f.t--
-  } while (!(collides(Me, Math.trunc(f.x), Math.trunc(f.y), 5) || f.y > landState.cWaterLine))
+  } while (!(flightHit(Math.trunc(f.x), Math.trunc(f.y), 5) || f.y > landState.cWaterLine))
 }
 
 // uAIAmmoTests.pas:323 follow the drill through the land towards the target; returns the remaining timer
@@ -873,11 +876,6 @@ export function TestDrillRocket(
   return valueResult
 }
 
-const beeHit = (Me: TGear, tx: number, ty: number): boolean =>
-  Me === vars.CurrentHedgehog?.Gear
-    ? TestColl(tx, ty, 5)
-    : TestCollExcludingMe(Me.Hedgehog?.Gear as TGear, tx, ty, 5)
-
 interface BeeResult {
   v: number
   eX: number
@@ -896,11 +894,12 @@ function beeParabola(Me: TGear, f: Flight): boolean {
   const waterLine = landState.cWaterLine
   let t = 500
   let hit = false
+  beginFlight(Me)
   do {
     f.x += f.dX
     f.y += f.dY
     f.dY += vars.cGravityf
-    hit = beeHit(Me, Math.trunc(f.x), Math.trunc(f.y))
+    hit = flightHit(Math.trunc(f.x), Math.trunc(f.y), 5)
     t--
   } while (t !== 0 && f.y < waterLine && !hit)
   return hit
@@ -911,6 +910,7 @@ function beeHoming(Me: TGear, f: Flight, tX: number, tY: number): boolean {
   let t = 5000
   const speed = Math.sqrt(f.dX * f.dX + f.dY * f.dY) // NOSONAR
   let hit = false
+  beginFlight(Me)
   do {
     if ((t & 0xf) === 0) {
       f.dX += 0.000_064 * (tX - f.x) // NOSONAR
@@ -921,7 +921,7 @@ function beeHoming(Me: TGear, f: Flight, tX: number, tY: number): boolean {
     }
     f.x += f.dX
     f.y += f.dY
-    hit = beeHit(Me, Math.trunc(f.x), Math.trunc(f.y))
+    hit = flightHit(Math.trunc(f.x), Math.trunc(f.y), 5)
     t--
   } while (t !== 0 && !hit)
   return hit

@@ -328,17 +328,6 @@ function CheckBounds(x: number, y: number, r: number): boolean {
   )
 }
 
-// uAIMisc.pas:357
-function TestCollWithEverything(x: number, y: number, r: number): boolean {
-  if (!CheckBounds(x, y, r)) return false
-  return (
-    landAt(x - r, y - r) !== 0 ||
-    landAt(x - r, y + r) !== 0 ||
-    landAt(x + r, y - r) !== 0 ||
-    landAt(x + r, y + r) !== 0
-  )
-}
-
 // uAIMisc.pas:371 (Pascal quirk kept: corner (x-r, y-r) tested twice, (x+r, y-r) never)
 export function TestCollExcludingObjects(x: number, y: number, r: number): boolean {
   if (!CheckBounds(x, y, r)) return false
@@ -359,15 +348,57 @@ export function TestColl(x: number, y: number, r: number): boolean {
   )
 }
 
-// uAIMisc.pas:402
-export function TestCollExcludingMe(Me: TGear, x: number, y: number, r: number): boolean {
-  if ((x & landState.LAND_WIDTH_MASK) === 0 && (y & landState.LAND_HEIGHT_MASK) === 0) {
-    const MeX = hwRound(Me.X)
-    const MeY = hwRound(Me.Y)
-    // we are still inside the hog: skip radius test
-    if (sqr(x - MeX) + sqr(y - MeY) < 256 && (landAt(x, y) & lfObjMask) === 0) return false
+// Flight `until` test, hoisted per flight (Land, masks, Me fixed while a projectile is simulated):
+// current hog → TestColl, else uAIMisc.pas:402 TestCollExcludingMe(Me.Hedgehog.Gear) with
+// :357 TestCollWithEverything inlined. Call beginFlight(Me) first.
+interface FlightColl {
+  land: Uint16Array
+  w: number
+  wm: number
+  hm: number
+  cur: boolean
+  meX: number
+  meY: number
+}
+const flight: FlightColl = {
+  land: new Uint16Array(0),
+  w: 0,
+  wm: 0,
+  hm: 0,
+  cur: false,
+  meX: 0,
+  meY: 0,
+}
+
+export function beginFlight(Me: TGear): void {
+  flight.land = landState.Land
+  flight.w = landState.LAND_WIDTH
+  flight.wm = landState.LAND_WIDTH_MASK
+  flight.hm = landState.LAND_HEIGHT_MASK
+  flight.cur = Me === vars.CurrentHedgehog?.Gear
+  if (!flight.cur) {
+    const hog = Me.Hedgehog?.Gear as TGear
+    flight.meX = hwRound(hog.X)
+    flight.meY = hwRound(hog.Y)
   }
-  return TestCollWithEverything(x, y, r)
+}
+
+export function flightHit(x: number, y: number, r: number): boolean {
+  const { land, w, wm, hm } = flight
+  // CheckBounds; passing it also puts (x, y) inside Land
+  if ((((x - r) | (x + r)) & wm) !== 0 || (((y - r) | (y + r)) & hm) !== 0) return false
+  const top = (y - r) * w
+  const bottom = (y + r) * w
+  const lb = land[bottom + x - r] as number
+  const rb = land[bottom + x + r] as number
+  const lt = land[top + x - r] as number
+  if (flight.cur) return ((lt | lb | rb) & lfNotCurHogCrate) !== 0
+  const dx = x - flight.meX
+  const dy = y - flight.meY
+  // still inside the hog: skip radius test
+  if (dx * dx + dy * dy < 256 && ((land[y * w + x] as number) & lfObjMask) === 0) return false
+  // per-cell `!== 0` (not OR-ed): a NaN coordinate reads undefined, which counts as a hit
+  return lt !== 0 || lb !== 0 || rb !== 0 || land[top + x + r] !== 0
 }
 
 // TraceFall / TraceShoveFall differ only in these constants
