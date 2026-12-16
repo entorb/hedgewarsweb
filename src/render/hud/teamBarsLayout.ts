@@ -20,5 +20,5 @@ export function teamBarsLayout(a: {
   if (cx - nameW - PAD >= gapL && cx + full <= gapR) return { barX: cx, barW, names: true }
   const free = Math.max(gapR - gapL, 0)
   const w = Math.min(full, free)
-  return { barX: (gapL + gapR) / 2 - w / 2, barW: w - PAD, names: false }
+  return { barX: (gapL + gapR) / 2 - w / 2, barW: Math.max(w - PAD, 0), names: false }
 }

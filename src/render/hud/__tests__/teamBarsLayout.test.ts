@@ -18,3 +18,8 @@ it("shrinks the bars to a narrow gap", () => {
   const l = teamBarsLayout({ ...base, gapL: 140, gapR: 240 })
   expect(l).toEqual({ barX: 140, barW: 96, names: false })
 })
+
+it("never returns a negative bar width", () => {
+  expect(teamBarsLayout({ ...base, cx: 101, gapL: 100, gapR: 102 }).barW).toBe(0)
+  expect(teamBarsLayout({ ...base, gapL: 300, gapR: 200 }).barW).toBe(0)
+})
