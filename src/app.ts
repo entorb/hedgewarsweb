@@ -1,48 +1,49 @@
-import { AUTO, Game, Scale } from "phaser"
+import type { GameSetup } from "./data/gameConfig.ts"
 import { lang } from "./data/i18n.ts"
+import { loadLocale } from "./data/locale.ts"
 import { statsFlush } from "./data/webStats.ts"
-import { attachDampen } from "./render/audio/sound.ts"
-import { attachFps } from "./render/fps.ts"
-import { Boot } from "./scenes/Boot.ts"
-import { Game as GameScene } from "./scenes/Game.ts"
-import { Hud } from "./scenes/Hud.ts"
+import { showMainMenu } from "./ui/core/menu.ts"
 import { attachPadNav } from "./ui/core/padNav.ts"
 import { captureInstallPrompt } from "./ui/core/pwa.ts"
 
 document.documentElement.lang = lang.replace("_", "-")
 captureInstallPrompt()
+void loadLocale()
 
-const game = new Game({
-  type: AUTO,
-  parent: "game-container",
-  backgroundColor: "#131252",
-  scale: { mode: Scale.RESIZE },
-  input: { activePointers: 3 },
-  // engine time = wall time: smoothing clamps delta to 16.7 ms while Phaser thinks the window is
-  // blurred (iOS Safari misses the focus event), so below 60 fps the game ran in slow motion
-  fps: { smoothStep: false },
-  scene: [Boot, GameScene, Hud],
-})
+const whenIdle = (fn: () => void, fallbackMs: number): void => {
+  if ("requestIdleCallback" in globalThis) {
+    requestIdleCallback(fn, { timeout: 5000 })
+  } else {
+    setTimeout(fn, fallbackMs)
+  }
+}
+
+// Phaser + engine + render: one lazy chunk, fetched once the menu is up (or on the first start)
+let gameChunk: Promise<typeof import("./scenes/gameChunk.ts")> | undefined
+const loadGame = (): Promise<typeof import("./scenes/gameChunk.ts")> => {
+  gameChunk ??= import("./scenes/gameChunk.ts")
+  return gameChunk
+}
+
+void showMainMenu(async (setup: GameSetup) => {
+  const { startGame } = await loadGame()
+  await startGame(setup)
+}).finally(() => whenIdle(() => void loadGame(), 500))
 
 attachPadNav()
-attachDampen(game.sound)
-attachFps(game)
 // iOS can keep a page offset after turning the phone (body is not scrollable by hand)
 globalThis.addEventListener("resize", () => globalThis.scrollTo(0, 0))
 void statsFlush()
 
-// Dev-only handle for browser debugging (Playwright `page.evaluate`).
-if (import.meta.env.DEV) {
-  ;(globalThis as unknown as { __game: Game }).__game = game
-}
-
-// Error reports only from deployed builds: dev never loads the SDK. Last, so the game starts
-// before the SDK chunk arrives.
-if (import.meta.env.PROD) {
+// Error reports only from deployed builds: dev never loads the SDK. Deferred to idle time so the
+// SDK chunk and init stay off the menu/startup path.
+async function initSentry(): Promise<void> {
   try {
-    const { init } = await import("@sentry/browser")
+    const { init, browserApiErrorsIntegration } = await import("@sentry/browser")
     init({
       dsn: "https://cbc779f7e4fcdd665e00bd3af9d9778a@o4507139041525760.ingest.de.sentry.io/4512588051054672",
+      // the default wraps every requestAnimationFrame callback, i.e. the Phaser loop each frame
+      integrations: [browserApiErrorsIntegration({ requestAnimationFrame: false })],
       // No personal data: v11 defaults collect IP/user info, cookies, headers and bodies
       dataCollection: {
         userInfo: false,
@@ -56,3 +57,5 @@ if (import.meta.env.PROD) {
     // telemetry must never keep the game from running
   }
 }
+
+if (import.meta.env.PROD) whenIdle(() => void initSentry(), 2000)

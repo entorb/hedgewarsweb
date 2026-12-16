@@ -121,12 +121,23 @@ function originalData(): Plugin {
   }
 }
 
+const gameModule = /src[\\/](engine|render|scenes)[\\/]/u
+const menuEngine = /src[\\/]engine[\\/](types|consts|fixed|sinTable|land[\\/]land)\.ts$/u
+
 export default defineConfig({
   base: "./",
   build: {
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: "phaser", test: /node_modules[\\/]phaser/u }] },
+        codeSplitting: {
+          // game modules import menu/ui modules: keep those in the startup chunk, not pulled into "game"
+          includeDependenciesRecursively: false,
+          groups: [
+            { name: "phaser", test: /node_modules[\\/]phaser/u },
+            // one lazy game chunk (scenes/gameChunk.ts); the menu's few small engine imports stay out
+            { name: "game", test: (id) => gameModule.test(id) && !menuEngine.test(id) },
+          ],
+        },
         // own folder: the service worker precaches only German, the rest on first use
         chunkFileNames: (c) =>
           c.facadeModuleId?.includes("/src/data/lang/")

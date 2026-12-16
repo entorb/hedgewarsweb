@@ -56,7 +56,7 @@ const settings = (mapgen: TMapGen, seed: string): MapSettings =>
   ({ seed, mapgen, templateFilter: 0, featureSize: 12, mazeSize: 1 }) as MapSettings
 
 describe.skipIf(!mode)("map examples", () => {
-  it("writes PNGs", () => {
+  it("writes PNGs", async () => {
     const dir = mode === "final" ? "public/map-examples" : "tmp/mapex"
     mkdirSync(dir, { recursive: true })
     for (const [name, gen] of kinds) {
@@ -64,7 +64,7 @@ describe.skipIf(!mode)("map examples", () => {
         mode === "final" ? [PICK[name] ?? "1"] : Array.from({ length: 12 }, (_, i) => String(i + 1))
       for (const seed of seeds) {
         const file = mode === "final" ? `${dir}/${name}.png` : `${dir}/${name}_${seed}.png`
-        writeFileSync(file, png(genPreview(settings(gen, seed))))
+        writeFileSync(file, png(await genPreview(settings(gen, seed))))
       }
     }
     expect(mode).toBeTruthy()

@@ -2,9 +2,7 @@
 // (hwengine.pas GenLandPreview) and draws it into a 256×128 canvas.
 
 import type { MapSettings } from "../../data/gameConfig.ts"
-import { GenPreview } from "../../engine/land/genMap.ts"
 import { landState } from "../../engine/land/land.ts"
-import { SetRandomSeed } from "../../engine/random.ts"
 import { TMapGen, TWorldEdge } from "../../engine/types.ts"
 
 export const PREVIEW_W = 256
@@ -49,7 +47,12 @@ function countLand(x0: number, y0: number, w: number, h: number): number {
 }
 
 // Same globals as the game generation (render/landLoader.ts applySetup), uLand.GenPreviewAlpha.
-export function genPreview(map: MapSettings): Uint8Array {
+// The land generator is loaded on demand: it lives in the lazy game chunk, off the menu startup path.
+export async function genPreview(map: MapSettings): Promise<Uint8Array> {
+  const [{ GenPreview }, { SetRandomSeed }] = await Promise.all([
+    import("../../engine/land/genMap.ts"),
+    import("../../engine/random.ts"),
+  ])
   SetRandomSeed(map.seed, true)
   const s = landState
   s.cMapGen = map.mapgen

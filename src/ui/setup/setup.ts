@@ -4,6 +4,7 @@
 import data from "virtual:hw-data"
 import type { GameSetup, MapSettings, PlayingTeam } from "../../data/gameConfig.ts"
 import { i18n } from "../../data/i18n.ts"
+import { loadLocale } from "../../data/locale.ts"
 import { landState } from "../../engine/land/land.ts"
 import { TMapGen } from "../../engine/types.ts"
 import { actionBar, backButton, button, el, iconButton, input, select, show } from "../core/dom.ts"
@@ -12,7 +13,6 @@ import { schemeInfo, weaponsInfo } from "../overlays/rulesInfo.ts"
 import { drawPreview, genPreview, PREVIEW_H, PREVIEW_W } from "./mapPreview.ts"
 import { showSchemeEditor } from "./schemeEditor.ts"
 import { dice, imageChooser, mapChooser, weaponForScheme } from "./setupChoosers.ts"
-import { showWeaponEditor } from "./weaponEditor.ts"
 
 const templateFilters = ["All", "Small", "Medium", "Large", "Cavern", "Wacky"].map(
   (t, i) => [String(i), i18n(t)] as const,
@@ -112,6 +112,12 @@ export function randomizeQuickRules(setup: GameSetup): void {
   }
 }
 
+// lazy: the editor's weapon table (engine ammoz) lives in the game chunk; names need the locale
+async function openWeaponEditor(onBack: () => void): Promise<void> {
+  const [{ showWeaponEditor }] = await Promise.all([import("./weaponEditor.ts"), loadLocale()])
+  showWeaponEditor(onBack)
+}
+
 // bumped on every preview refresh: a late image load must not replace a newer preview
 let previewGen = 0
 
@@ -182,10 +188,18 @@ function mapPanel(onChange: () => void): HTMLElement {
   const options = el("div", { class: "map-options" })
   const theme = el("div", {})
   const refresh = (): void => {
-    previewGen++
-    if (map.map) drawStaticPreview(canvas, map.map)
-    else drawPreview(canvas, genPreview(map))
-    onChange()
+    const gen = ++previewGen
+    if (map.map) {
+      drawStaticPreview(canvas, map.map)
+      onChange()
+      return
+    }
+    // genPreview sets landState.MaxHedgehogs, which onChange checks
+    void genPreview(map).then((alpha) => {
+      if (gen !== previewGen) return
+      drawPreview(canvas, alpha)
+      onChange()
+    })
   }
   const rebuild = (): void => {
     seedRow.hidden = Boolean(map.map) // a static map ignores the seed
@@ -284,7 +298,7 @@ function rulesPanel(again: () => void): HTMLElement[] {
       el("legend", {}, i18n("Weapons")),
       srLabel(weaponsSelect),
       weaponsText,
-      iconButton("\u270E", i18n("Edit weapons"), () => showWeaponEditor(again)),
+      iconButton("\u270E", i18n("Edit weapons"), () => void openWeaponEditor(again)),
     ),
   ]
 }

@@ -58,7 +58,8 @@ function offerUpdate(title: HTMLElement): void {
   })
 }
 
-export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void {
+// resolves once the menu is on screen
+export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): Promise<void> {
   const start = (setup: GameSetup): void => {
     stopMenuMusic()
     show(el("p", { class: "menu", role: "status" }, i18n("Generating map…")))
@@ -108,7 +109,7 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
       ),
     )
   }
-  void loadState(data).then(() => {
+  return loadState(data).then(() => {
     restoreFullscreen()
     attachMenuSounds()
     menu()

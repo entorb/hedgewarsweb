@@ -1,6 +1,8 @@
 // Locale/*.txt (uLocale.pas LoadLocale): "NN:MM=text" lines, NN = section (00 ammo names,
 // 01 messages, 03 ammo captions, 04 ammo descriptions …), MM = id in that section; "|" = line break.
 // Section 02 has several event strings per id: parseLocale keeps the last, parseEventStrings all.
+import { lang } from "./i18n.ts"
+
 const key = (section: number, id: number): number => section * 1000 + id
 
 export function parseLocale(text: string): Map<number, string> {
@@ -41,4 +43,25 @@ export const tr = (section: number, id: number): string => state.strings.get(key
 // event id's variants are replaced as a whole once the language has one (uLocale.pas first[])
 export function mergeEventStrings(en: readonly string[][], local: readonly string[][]): string[][] {
   return en.map((list, id) => (local[id]?.length ? (local[id] ?? list) : list))
+}
+
+// missing (offline, never cached) → "", i.e. English only
+const fetchText = (url: string): Promise<string> =>
+  fetch(url).then(
+    (r) => (r.ok ? r.text() : ""),
+    () => "",
+  )
+
+let loading: Promise<readonly [string, string]> | undefined
+
+// en.txt + the chosen language, fetched once and applied to tr(); returns both texts (event strings)
+export function loadLocale(): Promise<readonly [string, string]> {
+  loading ??= Promise.all([
+    fetchText("data/Locale/en.txt"),
+    lang === "en" ? "" : fetchText(`data/Locale/${lang}.txt`),
+  ]).then((texts) => {
+    setLocale(new Map([...parseLocale(texts[0]), ...parseLocale(texts[1])]))
+    return texts
+  })
+  return loading
 }
