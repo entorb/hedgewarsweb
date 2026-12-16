@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createNamegen, newTeam, rollableVoices } from "./teams.ts"
+import { createNamegen, localizedDefaultVoice, newTeam, rollableVoices } from "./teams.ts"
 
 const files: Record<string, string> = {
   "Names/crown.cfg": "royal\n",
@@ -57,4 +57,11 @@ describe("namegen", () => {
 
 it("rolls no translated copies of the default voice", () => {
   expect(rollableVoices(["Default", "Default_es", "Pirate"])).toEqual(["Default", "Pirate"])
+})
+
+it("picks the localized default voice when the pack exists", () => {
+  const voices = ["Default", "Default_de", "Pirate"]
+  expect(localizedDefaultVoice(voices, "de")).toBe("Default_de")
+  expect(localizedDefaultVoice(voices, "en")).toBe("Default")
+  expect(localizedDefaultVoice(["Default"], "de")).toBe("Default")
 })

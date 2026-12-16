@@ -7,6 +7,9 @@ import { VitePWA } from "vite-plugin-pwa"
 
 // Original assets are never committed: served from original/ in dev, copied into dist/data on build.
 const DATA_DIR = "original/share/hedgewars/Data"
+// Own additions (e.g. voice Default_de), same layout as DATA_DIR, committed; wins over DATA_DIR.
+const EXTRA_DIR = "assets/Data"
+const DATA_DIRS = [EXTRA_DIR, DATA_DIR]
 // Not needed yet: translations except English and German, Lua (Phase 9), GL shaders, CJK font.
 const DATA_EXCLUDE =
   /^(Missions|Scripts|Shaders)([\\/]|$)|^Locale[\\/](?!(?:en|de)\.txt$)|wqy-zenhei\.ttc$|CMakeLists\.txt$/u
@@ -20,10 +23,12 @@ const MIME: Record<string, string> = {
 // Browsers cannot list directories: the setup UI gets its choices from this build-time index.
 const DATA_INDEX = "virtual:hw-data"
 const listDir = (dir: string, suffix = ""): string[] =>
-  readdirSync(join(DATA_DIR, dir), { withFileTypes: true })
+  DATA_DIRS.flatMap((root) =>
+    existsSync(join(root, dir)) ? readdirSync(join(root, dir), { withFileTypes: true }) : [],
+  )
     .filter((e) => (suffix ? e.isFile() && e.name.endsWith(suffix) : e.isDirectory()))
     .map((e) => e.name.slice(0, e.name.length - suffix.length))
-    .filter((n) => !n.endsWith("@2x"))
+    .filter((n, i, all) => !n.endsWith("@2x") && all.indexOf(n) === i)
     .sort((a, b) => a.localeCompare(b))
 
 // MapModel.cpp: static maps have a map.cfg (line 1 = theme) and no map.lua (missions)
@@ -55,18 +60,21 @@ function dataIndex(): Record<string, unknown> {
   }
 }
 
-// Serves /data/* from `root`; missing files get a 404 (not the SPA fallback index.html) so
+// Serves /data/* from the first of `roots` holding the file; missing files get a 404 (not the SPA fallback index.html) so
 // the loader's AltPath retry fires like on the static production host.
 const dataMiddleware =
-  (root: string) =>
+  (...roots: string[]) =>
   (req: IncomingMessage, res: ServerResponse, next: () => void): void => {
     const rel = normalize(decodeURIComponent((req.url ?? "/").split("?")[0] ?? "/"))
-    const file = join(root, rel)
-    if (relative(root, file).startsWith("..") || DATA_EXCLUDE.test(rel.slice(1))) {
+    if (rel.startsWith("..") || DATA_EXCLUDE.test(rel.slice(1))) {
       next()
       return
     }
-    if (!(existsSync(file) && statSync(file).isFile())) {
+    const inRoot = (f: string, i: number): boolean => !relative(roots[i] ?? "", f).startsWith("..")
+    const file = roots
+      .map((root) => join(root, rel))
+      .find((f, i) => inRoot(f, i) && existsSync(f) && statSync(f).isFile())
+    if (!file) {
       res.statusCode = 404
       res.end()
       return
@@ -90,7 +98,7 @@ function originalData(): Plugin {
       }
     },
     configureServer(server) {
-      server.middlewares.use("/data", dataMiddleware(DATA_DIR))
+      server.middlewares.use("/data", dataMiddleware(...DATA_DIRS))
     },
     // preview's SPA fallback would answer missing files with index.html (200) too
     configurePreviewServer(server) {
@@ -104,7 +112,10 @@ function originalData(): Plugin {
         recursive: true,
         filter: (src) => !DATA_EXCLUDE.test(relative(DATA_DIR, src)),
       })
-      process.stdout.write(`copied ${DATA_DIR} -> ${out}\n`)
+      if (existsSync(EXTRA_DIR)) {
+        cpSync(EXTRA_DIR, out, { recursive: true })
+      }
+      process.stdout.write(`copied ${DATA_DIR}, ${EXTRA_DIR} -> ${out}\n`)
     },
   }
 }

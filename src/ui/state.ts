@@ -1,11 +1,13 @@
 // Persistent menu state: teams, settings and the last game setup (DONE.md §3.3 Persistence).
 
 import type { MapSettings } from "../data/gameConfig.ts"
+import { lang } from "../data/i18n.ts"
 import { defaultSchemes, defaultWeaponSets, type Scheme } from "../data/presets.ts"
 import type { WeaponSet } from "../data/rules.ts"
 import { load, save } from "../data/storage.ts"
 import {
   createNamegen,
+  localizedDefaultVoice,
   type NameData,
   rollableVoices,
   sampleTeams,
@@ -106,11 +108,12 @@ export async function loadState(data: NameData): Promise<void> {
   if (teams && teams.length > 0) {
     state.teams = teams
   } else {
-    // first start: random hats and hog names, and all but the first team get a random voice
+    // first start: random hats and hog names, the first team gets the localized Default voice, the rest a random one
     const namegen = createNamegen(data, readData)
     for (const [i, t] of state.teams.entries()) {
       namegen.randomTeamHats(t)
-      if (i > 0) t.voice = namegen.pick(rollableVoices(data.voices))
+      t.voice =
+        i > 0 ? namegen.pick(rollableVoices(data.voices)) : localizedDefaultVoice(data.voices, lang)
       // an unreachable name list must not keep the menu from opening
       await namegen.randomHogNames(t).catch(() => undefined) // NOSONAR
     }

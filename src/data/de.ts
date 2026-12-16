@@ -111,6 +111,8 @@ export const de: Readonly<Record<string, string>> = {
     "Hedgewars Web ist eine inoffizielle Web-Portierung und stammt nicht vom ursprünglichen Hedgewars-Team. Sie baut auf dessen großartiger Arbeit auf: ",
   ". Original authors and contributors are listed below. GPLv2, graphics and sounds under their own licenses.":
     ". Die ursprünglichen Autoren und Mitwirkenden sind unten aufgeführt. GPLv2, Grafiken und Töne unter eigenen Lizenzen.",
+  "Voice Default_de: made for this port with Piper TTS and the Thorsten voice (CC0).":
+    "Stimme Default_de: für diese Portierung erstellt mit Piper TTS und der Thorsten-Stimme (CC0).",
   "Walk left": "Nach links laufen",
   "Walk right": "Nach rechts laufen",
   "Aim up": "Nach oben zielen",

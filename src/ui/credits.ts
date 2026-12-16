@@ -31,6 +31,11 @@ export function showCredits(onBack: () => void): void {
           ". Original authors and contributors are listed below. GPLv2, graphics and sounds under their own licenses.",
         ),
       ),
+      el(
+        "p",
+        {},
+        i18n("Voice Default_de: made for this port with Piper TTS and the Thorsten voice (CC0)."),
+      ),
       creditList(),
       actionBar(backButton(onBack)),
     ),

@@ -45,6 +45,10 @@ export const sampleTeams = (): Team[] => [
 export const rollableVoices = (voices: readonly string[]): string[] =>
   voices.filter((v) => !v.startsWith("Default_"))
 
+// namegen.cpp getLocalizedDefaultVoice
+export const localizedDefaultVoice = (voices: readonly string[], lang: string): string =>
+  voices.includes(`Default_${lang}`) ? `Default_${lang}` : "Default"
+
 export interface NameData {
   hats: readonly string[]
   graves: readonly string[]
