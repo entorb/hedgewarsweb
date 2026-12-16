@@ -122,8 +122,8 @@ export function EraseLand(cpX: number, cpY: number, Obj: TSprite, Frame: number)
   const s = surfaceOf(Obj)
   const o = frameOrigin(s, Frame)
   const { Land, LandPixels, LAND_WIDTH, LAND_HEIGHT, topY, leftX, rightX } = landState
-  const outside = (x: number, y: number): boolean =>
-    y <= topY || y >= LAND_HEIGHT || x <= leftX || x >= rightX
+  const outside = (px: number, py: number): boolean =>
+    py <= topY || py >= LAND_HEIGHT || px <= leftX || px >= rightX
   for (let y = 0; y < s.h; y++) {
     for (let x = 0; x < s.w; x++) if (opaque(s, o, x, y) && outside(cpX + x, cpY + y)) return
   }

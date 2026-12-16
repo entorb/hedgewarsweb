@@ -577,7 +577,7 @@ describe("put (cursor target)", () => {
     setupGame("put")
     waitTurn()
     const hog = curGear()
-    vars.CurrentHedgehog!.CurAmmoType = TAmmoType.amTeleport
+    ;(vars.CurrentHedgehog as THedgehog).CurAmmoType = TAmmoType.amTeleport
     ParseCommand("put 100 50") // not choosing a target: ignored
     expect(vars.TargetPoint.X).toBe(NoPointX)
     hog.State |= gstChooseTarget
@@ -623,7 +623,7 @@ describe("parachute", () => {
     hog.Y = int2hwFloat(50)
     hog.State |= gstMoving
     hog.Active = true
-    vars.CurrentHedgehog!.CurAmmoType = TAmmoType.amParachute
+    ;(vars.CurrentHedgehog as THedgehog).CurAmmoType = TAmmoType.amParachute
     runUntil(() => findGear(TGearType.gtParachute) !== null)
     const p = findGear(TGearType.gtParachute) as TGear
     expect(vars.CurAmmoGear).toBe(p)

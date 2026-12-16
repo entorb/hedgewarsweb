@@ -172,10 +172,8 @@ type Drawer = (g: TGear, s: Shown, x: number, y: number) => void
 const flyerKeys = (): Record<number, string> =>
   Object.fromEntries(Object.entries(flyerSprites).map(([k, spr]) => [k, spriteKey(spr)]))
 
-const flyerDrawers = (scene: () => Scene): Record<number, Drawer> =>
-  Object.fromEntries(
-    Object.keys(flyerSprites).map((k) => [k, (g, s, x, y) => drawFlyer(scene(), g, s, x, y)]),
-  )
+const flyerDrawers = (): Record<number, Drawer> =>
+  Object.fromEntries(Object.keys(flyerSprites).map((k) => [k, drawFlyer]))
 
 const POWER_SEGMENTS = 25 // (cMaxPower * 24) div cPowerDivisor + 1
 
@@ -566,7 +564,7 @@ export class GearView {
       this.dynamiteSparks(g)
     },
     [TGearType.gtAirAttack]: (g, s, x, y) => this.drawPlane(g, s, x, y),
-    ...flyerDrawers(() => this.scene),
+    ...flyerDrawers(),
     // uGearsRender.pas:1404 DrawSpriteRotatedF(sprBee, frame (RealTicks shr 5) mod 2, DxDy2Angle(dY, dX))
     [TGearType.gtBee]: (g, s) =>
       s.sprite

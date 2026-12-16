@@ -63,12 +63,14 @@ function Push(_xl: number, _xr: number, _y: number, _dir: number): void {
 // uLandOutline.pas:69/71 expand the span to the region limits on both sides
 function expandSpan(
   row: number,
-  xl: number,
-  xr: number,
+  left: number,
+  right: number,
   border: number,
   value: number,
 ): [number, number] {
   const { Land, LAND_WIDTH } = landState
+  let xl = left
+  let xr = right
   while (xl > 0 && (Land[row + xl] as number) !== border && (Land[row + xl] as number) !== value)
     xl--
   while (
@@ -83,7 +85,7 @@ function expandSpan(
 // uLandOutline.pas:73 fill every span of the row and push the neighbouring rows
 function fillSpans(
   row: number,
-  xl: number,
+  left: number,
   xr: number,
   y: number,
   dir: number,
@@ -91,6 +93,7 @@ function fillSpans(
   value: number,
 ): void {
   const { Land } = landState
+  let xl = left
   while (xl < xr) {
     while (
       xl <= xr &&

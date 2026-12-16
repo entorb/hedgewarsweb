@@ -34,15 +34,15 @@ export function soundUrl(snd: TSound, theme: string, voicepack: string, useAlt =
 
 type Start = (url: string) => void
 
+interface LoadCallbacks {
+  start: Start
+  onMissing?: () => void
+}
+
 // runs `start(url)` once the file is cached; falls back to retryUrl, else onMissing.
 // A request for a file that is already loading joins that load: each caller keeps its own callbacks.
-function whenLoaded(
-  scene: Scene,
-  url: string,
-  retryUrl: string,
-  start: Start,
-  onMissing?: () => void,
-): void {
+function whenLoaded(scene: Scene, url: string, retryUrl: string, cb: LoadCallbacks): void {
+  const { start, onMissing } = cb
   if (scene.cache.audio.exists(url)) {
     start(url)
     return
@@ -60,10 +60,10 @@ function whenLoaded(
       onMissing?.()
     } else if (scene.load.isLoading()) {
       // retry once this load is complete
-      scene.load.once("complete", () => whenLoaded(scene, retryUrl, "", start, onMissing))
+      scene.load.once("complete", () => whenLoaded(scene, retryUrl, "", cb))
     } else {
       // late failure (Ogg fallback decode): the loader is idle, "complete" will not fire
-      whenLoaded(scene, retryUrl, "", start, onMissing)
+      whenLoaded(scene, retryUrl, "", cb)
     }
   }
   scene.load.on("loaderror", onError)
@@ -144,16 +144,10 @@ function release(snd: TSound, s: Phaser.Sound.BaseSound): void {
   for (const [c, v] of chans) if (v === s) chans.delete(c)
 }
 
-// tweens the fade factor from `from` to `to`; the volume follows it times the master volume
-function fade(
-  scene: Scene,
-  s: Phaser.Sound.BaseSound,
-  from: number,
-  to: number,
-  ms: number,
-): Promise<void> {
+// tweens the fade factor from 1 - to (fade in 0 → 1, out 1 → 0); the volume follows it times the master volume
+function fade(scene: Scene, s: Phaser.Sound.BaseSound, to: number, ms: number): Promise<void> {
   return new Promise((resolve) => {
-    const f = { v: from }
+    const f = { v: 1 - to }
     const set = (): void => {
       fades.set(s, f.v)
       applyFade(s)
@@ -219,7 +213,7 @@ function playOnce(
     if (done) s.once("destroy", done)
     s.play()
   }
-  if (url) whenLoaded(scene, url, soundUrl(e.snd, theme, vp, true), start, onMissing)
+  if (url) whenLoaded(scene, url, soundUrl(e.snd, theme, vp, true), { start, onMissing })
   else onMissing?.()
 }
 
@@ -263,14 +257,15 @@ function startLoop(
 ): void {
   const url = soundUrl(e.snd, theme, "Default")
   if (!url) return
-  whenLoaded(scene, url, soundUrl(e.snd, theme, "Default", true), (u) => {
+  const start = (u: string): void => {
     if (stoppedEarly.delete(e.chan)) return
     const s = scene.sound.add(u, { loop: true, volume: masterVolume() })
     chans.set(e.chan, s)
     track(e.snd, s)
     s.play()
-    void fade(scene, s, 0, 1, e.fadems)
-  })
+    void fade(scene, s, 1, e.fadems)
+  }
+  whenLoaded(scene, url, soundUrl(e.snd, theme, "Default", true), { start })
 }
 
 function stopChan(scene: Scene, chan: number, fadems: number): void {
@@ -280,7 +275,7 @@ function stopChan(scene: Scene, chan: number, fadems: number): void {
     return
   }
   chans.delete(chan)
-  void fade(scene, s, 1, 0, fadems).then(() => stopSound(s))
+  void fade(scene, s, 0, fadems).then(() => stopSound(s))
 }
 
 function queued(scene: Scene, key: string): boolean {

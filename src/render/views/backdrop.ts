@@ -77,12 +77,12 @@ class Parallax {
   constructor(
     scene: Scene,
     land: LandBuild,
-    names: { main: string; left: string; right: string },
-    divisor: number, // Shift = (WorldDx + LAND_WIDTH div 2) * 3 div divisor
-    depth: number,
+    // divisor: Shift = (WorldDx + LAND_WIDTH div 2) * 3 div divisor
+    names: { main: string; left: string; right: string; divisor: number; depth: number },
   ) {
+    const { depth } = names
     this.land = land
-    this.divisor = divisor
+    this.divisor = names.divisor
     const make = (name: string): GameObjects.TileSprite | undefined => {
       const k = key(land.theme, name)
       if (!scene.textures.exists(k)) return undefined
@@ -190,14 +190,20 @@ export class Backdrop {
     this.land = land
     scene.cameras.main.setBackgroundColor(land.sky)
     this.parallax = [
-      new Parallax(scene, land, { main: "Sky", left: "SkyL", right: "SkyR" }, 8, -20),
-      new Parallax(
-        scene,
-        land,
-        { main: "horizont", left: "horizontL", right: "horizontR" },
-        5,
-        -19,
-      ),
+      new Parallax(scene, land, {
+        main: "Sky",
+        left: "SkyL",
+        right: "SkyR",
+        divisor: 8,
+        depth: -20,
+      }),
+      new Parallax(scene, land, {
+        main: "horizont",
+        left: "horizontL",
+        right: "horizontR",
+        divisor: 5,
+        depth: -19,
+      }),
     ]
     this.bodies = BODIES.map((b) => scene.add.graphics().setDepth(b.depth))
     const wk = spriteKey(TSprite.sprWater)

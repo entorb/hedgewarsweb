@@ -161,7 +161,8 @@ describe("win detection", () => {
     off()
     expect(loser.TeamHealth).toBe(0)
     const winner = vars.TeamsArray.find((t) => t !== loser) as TTeam
-    for (const hh of winner.Hedgehogs) if (hh.Gear) expect(hh.Gear.State).toBe(gstWinner)
+    const states = winner.Hedgehogs.flatMap((hh) => (hh.Gear ? [hh.Gear.State] : []))
+    expect([...new Set(states)]).toEqual([gstWinner])
     expect(gears(TGearType.gtATFinishGame)).toHaveLength(1)
     // SendStats: survivors rank 1, the dead clan next; kill total award
     const st = stats as GameStats | null
@@ -256,8 +257,10 @@ describe("ammo stores", () => {
   it("gfSharedAmmo: hogs use their clan's store", () => {
     setupGame("store-clan", 45, undefined, [`e$gmflags ${gfSharedAmmo}`])
     expect(storeOf(0, 0)).toBe(storeOf(0, 1))
-    for (const t of vars.TeamsArray)
-      for (const hh of t.Hedgehogs) if (hh.Gear) expect(hh.AmmoStore).toBe(t.Clan?.ClanIndex)
+    const wrong = vars.TeamsArray.flatMap((t) =>
+      t.Hedgehogs.filter((hh) => hh.Gear && hh.AmmoStore !== t.Clan?.ClanIndex),
+    )
+    expect(wrong).toHaveLength(0)
   })
 })
 

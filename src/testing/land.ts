@@ -77,7 +77,6 @@ export function mazeProblems(filter: number): string[] {
   const solid = count(Land, (v) => v !== 0) / Land.length
   const problems: string[] = []
   if (MaxHedgehogs !== 32) problems.push(`MaxHedgehogs ${MaxHedgehogs}`)
-  // biome-ignore lint/suspicious/noUnnecessaryConditions: GenMaze sets it, biome sees only the false initializer
   if (!landState.hasGirders) problems.push("no girders")
   if (solid <= 0.1 || solid >= 0.9) problems.push(`solid share ${solid}`)
   gen("maze", TMapGen.mgMaze, filter)

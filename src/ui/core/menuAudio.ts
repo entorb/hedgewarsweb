@@ -9,14 +9,15 @@ export function applyMenuVolume(): void {
   if (music) music.volume = vol() * 0.5
 }
 
+function retry(a: HTMLAudioElement): void {
+  if (music === a && state.settings.menuMusic) void a.play().catch(() => undefined)
+}
+
 // autoplay is blocked before the first gesture: retry on it
 function play(a: HTMLAudioElement): void {
   a.play().catch(() => {
-    const retry = (): void => {
-      if (music === a && state.settings.menuMusic) void a.play().catch(() => undefined)
-    }
-    globalThis.addEventListener("pointerdown", retry, { once: true })
-    globalThis.addEventListener("keydown", retry, { once: true })
+    globalThis.addEventListener("pointerdown", () => retry(a), { once: true })
+    globalThis.addEventListener("keydown", () => retry(a), { once: true })
   })
 }
 

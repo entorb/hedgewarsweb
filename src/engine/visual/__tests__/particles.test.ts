@@ -24,7 +24,8 @@ describe("particle visual gears", () => {
     initVisualGears()
     themeState.vobCount = 10
     const flake = AddVisualGear(110, 90, TVisualGearType.vgtFlake)
-    flake!.Layer = 5
+    if (!flake) throw new Error("no flake")
+    flake.Layer = 5
     KickFlakes(50, 100, 100)
     expect(flake?.tdX).toBeGreaterThan(0)
     expect(flake?.tdY).toBeLessThan(0)

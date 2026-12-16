@@ -2,7 +2,24 @@
 // while the mission key is held.
 import { tr } from "../../data/locale.ts"
 import type { Mission } from "../../data/mission.ts"
-import * as C from "../../engine/consts.ts"
+import {
+  gfAISurvival,
+  gfArtillery,
+  gfInfAttack,
+  gfInvulnerable,
+  gfKarma,
+  gfKing,
+  gfLowGravity,
+  gfMoreWind,
+  gfPerHogAmmo,
+  gfPlaceHog,
+  gfResetHealth,
+  gfResetWeps,
+  gfSharedAmmo,
+  gfSolidLand,
+  gfTagTeam,
+  gfVampiric,
+} from "../../engine/consts.ts"
 import { landState } from "../../engine/land/land.ts"
 import { vars } from "../../engine/variables.ts"
 
@@ -65,22 +82,22 @@ const goalText = (id: Gid, arg?: number): string =>
 
 // flag-driven goals in uWorld.pas order (a flag that needs a second goal lists both)
 const flagGoals: readonly (readonly [flag: number, ...ids: Gid[]])[] = [
-  [C.gfKing, Gid.King],
-  [C.gfPlaceHog, Gid.PlaceHog],
-  [C.gfTagTeam, Gid.TagTeam],
-  [C.gfSharedAmmo, Gid.SharedAmmo],
-  [C.gfPerHogAmmo, Gid.PerHogAmmo],
-  [C.gfMoreWind, Gid.MoreWind],
-  [C.gfLowGravity, Gid.LowGravity],
-  [C.gfSolidLand, Gid.SolidLand],
-  [C.gfArtillery, Gid.Artillery],
-  [C.gfInfAttack, Gid.InfAttack],
-  [C.gfResetWeps, Gid.ResetWeps],
-  [C.gfResetHealth, Gid.ResetHealth],
-  [C.gfKarma, Gid.Karma],
-  [C.gfVampiric, Gid.Vampiric],
-  [C.gfInvulnerable, Gid.Invulnerable],
-  [C.gfAISurvival, Gid.AISurvival],
+  [gfKing, Gid.King],
+  [gfPlaceHog, Gid.PlaceHog],
+  [gfTagTeam, Gid.TagTeam],
+  [gfSharedAmmo, Gid.SharedAmmo],
+  [gfPerHogAmmo, Gid.PerHogAmmo],
+  [gfMoreWind, Gid.MoreWind],
+  [gfLowGravity, Gid.LowGravity],
+  [gfSolidLand, Gid.SolidLand],
+  [gfArtillery, Gid.Artillery],
+  [gfInfAttack, Gid.InfAttack],
+  [gfResetWeps, Gid.ResetWeps],
+  [gfResetHealth, Gid.ResetHealth],
+  [gfKarma, Gid.Karma],
+  [gfVampiric, Gid.Vampiric],
+  [gfInvulnerable, Gid.Invulnerable],
+  [gfAISurvival, Gid.AISurvival],
 ]
 
 function mineTimerGoal(): string[] {
@@ -96,7 +113,7 @@ export function goalsMission(luaGoals = ""): Mission | null {
   const lines = luaGoals === "" ? [] : luaGoals.split("|")
   for (const [flag, ...ids] of flagGoals) {
     if ((flags & flag) !== 0) lines.push(...ids.map((id) => goalText(id)))
-    if (flag === C.gfKing && (flags & C.gfKing) !== 0 && (flags & C.gfPlaceHog) === 0)
+    if (flag === gfKing && (flags & gfKing) !== 0 && (flags & gfPlaceHog) === 0)
       lines.push(goalText(Gid.PlaceKing))
   }
   if (vars.cDamagePercent !== 100) lines.push(goalText(Gid.DamageModifier, vars.cDamagePercent))
@@ -106,6 +123,6 @@ export function goalsMission(luaGoals = ""): Mission | null {
     caption: goalText(Gid.Caption),
     subcaption: goalText(Gid.SubCaption),
     lines: lines.flatMap((l) => l.split("|")),
-    icon: (flags & C.gfKing) === 0 ? 1 : 0,
+    icon: (flags & gfKing) === 0 ? 1 : 0,
   }
 }

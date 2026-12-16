@@ -47,8 +47,8 @@ function shootPortal(hh: THedgehog, color: number, angle: number): TGear {
   GetAmmoEntry(hh, TAmmoType.amPortalGun).Pos = color
   fire(TAmmoType.amPortalGun, angle, 1)
   run(1)
-  const p = gears(TGearType.gtPortal).find((g) => (g.Tag & 2) === color * 2) as TGear
-  expect(p).toBeDefined()
+  const p = gears(TGearType.gtPortal).find((g) => (g.Tag & 2) === color * 2)
+  if (!p) throw new Error("no portal")
   runUntil(() => (p.Tag & 1) === 1, 2000)
   return p
 }

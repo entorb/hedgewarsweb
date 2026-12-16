@@ -72,12 +72,12 @@ export function createFuelText(scene: Scene): GameObjects.Text {
 
 // uGearsRender.pas:1208 base sprite, thrust flames while above water, fuel text (Damage = Health / 20)
 function drawJetpack(
-  scene: Scene,
   g: TGear,
   s: FlyerShown & { tag?: GameObjects.Text },
   x: number,
   y: number,
 ): void {
+  const { scene } = s.sprite
   const f = (n: number): number => frameIndex(scene, TSprite.sprJetpack, n)
   const dry = landState.cWaterLine > y + g.Radius
   s.sprite.setFrame(f(0)).setDepth(5.5)
@@ -105,7 +105,8 @@ function drawJetpack(
 }
 
 // uGearsRender.pas:1351 body tinted with the clan color + untinted overlay, heading Angle
-function drawRCPlane(scene: Scene, g: TGear, s: FlyerShown, x: number, y: number): void {
+function drawRCPlane(g: TGear, s: FlyerShown, x: number, y: number): void {
+  const { scene } = s.sprite
   let angle = (g.Angle * 360) / 4096
   if (g.Tag < 0) angle = 360 - angle
   const f = (n: number): number => frameIndex(scene, TSprite.sprPlane, n)
@@ -147,7 +148,8 @@ function birdyAnimPos(g: TGear, x: number, y: number): { x: number; y: number; s
   }
 }
 
-function drawBirdy(scene: Scene, g: TGear, s: FlyerShown, x: number, y: number): void {
+function drawBirdy(g: TGear, s: FlyerShown, x: number, y: number): void {
+  const { scene } = s.sprite
   const ms = scene.time.now
   const wing = g.Health < 250 ? ms / 128 : ms / 256
   const frame = ((g.Pos >> 6) | Math.trunc(wing)) % 2
@@ -161,7 +163,8 @@ function drawBirdy(scene: Scene, g: TGear, s: FlyerShown, x: number, y: number):
 }
 
 // uGearsRender.pas:1554 old spot vanishes (frame Pos) while the hog appears at the new one (11 - Pos)
-function drawTeleport(scene: Scene, g: TGear, s: FlyerShown, x: number, y: number): void {
+function drawTeleport(g: TGear, s: FlyerShown, x: number, y: number): void {
+  const { scene } = s.sprite
   const hh = g.Hedgehog?.Gear
   const f = (n: number): number =>
     frameIndex(scene, TSprite.sprTeleport, Math.max(0, Math.min(11, n)))
@@ -180,15 +183,14 @@ function drawTeleport(scene: Scene, g: TGear, s: FlyerShown, x: number, y: numbe
 }
 
 export function drawFlyer(
-  scene: Scene,
   g: TGear,
   s: FlyerShown & { tag?: GameObjects.Text },
   x: number,
   y: number,
 ): void {
-  if (g.Kind === TGearType.gtRCPlane) drawRCPlane(scene, g, s, x, y)
-  else if (g.Kind === TGearType.gtJetpack) drawJetpack(scene, g, s, x, y)
-  else if (g.Kind === TGearType.gtTeleport) drawTeleport(scene, g, s, x, y)
-  else if (g.Kind === TGearType.gtBirdy) drawBirdy(scene, g, s, x, y)
-  else s.sprite.setFrame(frameIndex(scene, TSprite.sprEgg, 0)).setAngle(g.DirAngle) // egg
+  if (g.Kind === TGearType.gtRCPlane) drawRCPlane(g, s, x, y)
+  else if (g.Kind === TGearType.gtJetpack) drawJetpack(g, s, x, y)
+  else if (g.Kind === TGearType.gtTeleport) drawTeleport(g, s, x, y)
+  else if (g.Kind === TGearType.gtBirdy) drawBirdy(g, s, x, y)
+  else s.sprite.setFrame(frameIndex(s.sprite.scene, TSprite.sprEgg, 0)).setAngle(g.DirAngle) // egg
 }

@@ -557,6 +557,8 @@ function stepMachineLate(): void {
     case TStep.stNTurn:
       stepNextTurn()
       break
+    default:
+      break // earlier steps run in stepMachine
   }
 }
 

@@ -89,17 +89,20 @@ const N = 20_000
 const same = (a: hwFloat, b: hwFloat): boolean =>
   a.isNegative === b.isNegative && a.Round === b.Round && a.Frac === b.Frac
 
-function expectCompare(
+// true when hwLt/hwGt disagree with the oracle
+function compareMismatch(
   a: hwFloat,
   b: hwFloat,
   oa: ReturnType<typeof toO>,
   ob: ReturnType<typeof toO>,
-): void {
+): boolean {
   const va = oa.n ? -oa.q : oa.q
   const vb = ob.n ? -ob.q : ob.q
-  if (oa.q === 0n && ob.q === 0n) return
-  expect(hwLt(a, b)).toBe(va < vb || (va === vb && oa.n && !ob.n))
-  expect(hwGt(a, b)).toBe(va > vb || (va === vb && !oa.n && ob.n))
+  if (oa.q === 0n && ob.q === 0n) return false
+  return (
+    hwLt(a, b) !== (va < vb || (va === vb && oa.n && !ob.n)) ||
+    hwGt(a, b) !== (va > vb || (va === vb && !oa.n && ob.n))
+  )
 }
 
 describe("fixed vs BigInt oracle", () => {
@@ -113,7 +116,7 @@ describe("fixed vs BigInt oracle", () => {
       expect(same(hwSub(a, b), fromO(oSub(oa, ob)))).toBe(true)
       expect(same(hwMul(a, b), fromO(oMul(oa, ob)))).toBe(true)
       expect(same(hwSqr(a), fromO(oSqr(oa)))).toBe(true)
-      expectCompare(a, b, oa, ob)
+      expect(compareMismatch(a, b, oa, ob)).toBe(false)
     }
   })
 
@@ -121,15 +124,14 @@ describe("fixed vs BigInt oracle", () => {
     for (let i = 0; i < N; i++) {
       const a = rndF()
       const b = rndF()
-      if (b.Round !== 0 || b.Frac !== 0) {
-        expect(same(hwDiv(a, b), fromO(oDiv(toO(a), toO(b))))).toBe(true)
-      }
+      const zero = b.Round === 0 && b.Frac === 0
+      expect(zero || same(hwDiv(a, b), fromO(oDiv(toO(a), toO(b))))).toBe(true)
       const m = (rnd32() & 1 ? rnd32() & 0xff_ff : rnd32()) | 0
       const qa = toO(a).q
       const absM = BigInt(Math.abs(m))
       const neg = a.isNegative !== m < 0
       expect(same(hwMulI(a, m), fromO({ n: neg, q: (qa * absM) & M }))).toBe(true)
-      if (m !== 0) expect(same(hwDivI(a, m), fromO({ n: neg, q: qa / absM }))).toBe(true)
+      expect(m === 0 || same(hwDivI(a, m), fromO({ n: neg, q: qa / absM }))).toBe(true)
     }
   })
 

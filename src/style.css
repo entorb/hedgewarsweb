@@ -15,7 +15,9 @@ body {
   font-family: "DejaVu Sans", sans-serif;
   font-weight: bold;
   touch-action: none;
+  /* biome-ignore lint/suspicious/useBaseline: progressive, text stays selectable where unsupported */
   user-select: none;
+  /* biome-ignore lint/suspicious/useBaseline: -webkit- fallback below */
   text-size-adjust: 100%; /* iOS inflates text after turning to landscape */
   -webkit-text-size-adjust: 100%;
 }
@@ -143,6 +145,7 @@ body {
 
 /* class display rules (.row: flex) would otherwise beat the hidden attribute */
 [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: must beat class display rules */
   display: none !important;
 }
 
@@ -204,12 +207,14 @@ body {
   flex: none;
   width: 24px;
   min-height: 24px;
+  /* biome-ignore lint/suspicious/useBaseline: progressive, default color where unsupported */
   accent-color: #ffcc00;
 }
 
 .menu input[type="range"] {
   border: none;
   background: none;
+  /* biome-ignore lint/suspicious/useBaseline: progressive, default color where unsupported */
   accent-color: #ffcc00;
 }
 

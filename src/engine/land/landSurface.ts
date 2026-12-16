@@ -14,8 +14,9 @@ const hasLand = (x: number, y: number, mask: number): boolean =>
   ((landState.Land[y * landState.LAND_WIDTH + x] as number) & mask) !== 0
 
 // bottom of the land span at or above yd, minus one (uLand.pas:65-74)
-function spanBottom(x: number, yd: number, mask: number): number {
+function spanBottom(x: number, yStart: number, mask: number): number {
   const h = landState.LAND_HEIGHT
+  let yd = yStart
   while (yd > 0 && !hasLand(x, yd, mask)) yd--
   while (yd < h && hasLand(x, yd, mask)) yd++
   return yd - 1

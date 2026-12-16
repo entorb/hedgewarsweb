@@ -178,11 +178,14 @@ describe("template generator (uLand.SelectTemplate, uLandGenTemplateBased, uLand
     GenTemplated(t)
     const s = landState
     expect(s.hasBorder).toBe(true)
+    let filled = 0
     for (let y = 0; y < s.LAND_HEIGHT; y += 7) {
       for (let x = 0; x < s.LAND_WIDTH; x += 7) {
-        if (y < s.topY || x < s.leftX || x > s.rightX) expect(s.Land[y * s.LAND_WIDTH + x]).toBe(0)
+        const outside = y < s.topY || x < s.leftX || x > s.rightX
+        if (outside && s.Land[y * s.LAND_WIDTH + x] !== 0) filled++
       }
     }
+    expect(filled).toBe(0)
   })
 
   it("BezierizeEdge never exceeds cMaxEdgePoints", () => {

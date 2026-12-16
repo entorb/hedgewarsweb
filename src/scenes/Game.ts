@@ -555,7 +555,7 @@ export class Game extends Scene {
     })
     this.cleanup.push(
       attachControlsKey(),
-      attachKeyboard(window, onKey),
+      attachKeyboard(globalThis, onKey),
       closeControls,
       closePause,
       closeRules,
