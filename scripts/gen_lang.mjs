@@ -1,0 +1,149 @@
+// src/data/lang/<code>.ts for the original's languages (keys = lang/de.ts ui keys).
+//   prep [codes…]   prefill from Qt hedgewars_<qt>.ts + Locale/<code>.txt (engine captions), write
+//                   tmp/lang/prefill_<code>.json and the translator task tmp/lang/task_<code>.json
+//   write [codes…]  prefill + tmp/lang/done_<code>.json (agent output) → src/data/lang/<code>.ts,
+//                   prints placeholder/tip/name problems (exit 1)
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import process from "node:process"
+import { readOriginal, root, writeFormatted } from "./lib.mjs"
+
+const ALL = "cs da el es fi fr gd hu it ja lt nl pl pt_BR pt_PT ro ru sk sv tr uk zh_TW".split(" ")
+const QT = { tr: "tr_TR" }
+const LOC = "share/hedgewars/Data/Locale"
+const out = join(root, "tmp/lang")
+
+const { ui: de, tips: deTips } = await import(join(root, "src/data/lang/de.ts"))
+const { tips: enTips } = await import(join(root, "src/data/tips.ts"))
+
+const unescapeXml = (s) =>
+  s
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replaceAll("&amp;", "&")
+// Qt mnemonics: "&New" → "New", "&&" → "&"
+const noMnemonic = (s) => s.replaceAll("&&", "\u0000").replaceAll("&", "").replaceAll("\u0000", "&")
+const between = (s, open, close) => {
+  const a = s.indexOf(open)
+  if (a < 0) return
+  const b = s.indexOf(close, a + open.length)
+  return b < 0 ? undefined : s.slice(a + open.length, b)
+}
+
+// finished translations by source text, also lower-cased
+function parseQt(code) {
+  const map = new Map()
+  for (const msg of readOriginal(`${LOC}/hedgewars_${QT[code] ?? code}.ts`).split("<message")) {
+    const src = between(msg, "<source>", "</source>")
+    const tag = msg.indexOf("<translation")
+    if (src === undefined || tag < 0) continue
+    const head = msg.slice(tag, msg.indexOf(">", tag))
+    const text = between(msg.slice(tag), ">", "</translation>")
+    if (head.includes("type=") || !text || text.includes("<numerusform")) continue
+    const key = noMnemonic(unescapeXml(src))
+    const value = noMnemonic(unescapeXml(text))
+    map.set(key, value)
+    if (!map.has(key.toLowerCase())) map.set(key.toLowerCase(), value)
+  }
+  return map
+}
+
+// "NN:MM=text" → Map("NN:MM" → text), last wins
+function parseTxt(code) {
+  const map = new Map()
+  for (const line of readOriginal(`${LOC}/${code}.txt`).split("\n")) {
+    const s = line.trimEnd()
+    if (s[2] === ":" && s[5] === "=") map.set(s.slice(0, 5), s.slice(6))
+  }
+  return map
+}
+
+const enTxt = [...parseTxt("en")].filter(([id]) => !id.startsWith("02"))
+const lookup = (map, k) => map.get(k) ?? map.get(k.toLowerCase())
+
+function prep(code) {
+  const qt = parseQt(code)
+  const txt = parseTxt(code)
+  const ui = {}
+  for (const k of Object.keys(de)) {
+    const id = enTxt.find(([, t]) => t === k)?.[0]
+    const v = (id && txt.get(id)) || lookup(qt, k)
+    if (v) ui[k] = v
+  }
+  const missing = Object.fromEntries(
+    Object.keys(de)
+      .filter((k) => !ui[k])
+      .map((k) => [k, de[k]]),
+  )
+  const xml = join(root, "original", LOC, `tips_${code}.xml`)
+  const tipsXml = existsSync(xml)
+    ? readFileSync(xml, "utf8")
+        .split("<tip>")
+        .slice(1)
+        .map((t) => t.slice(0, t.indexOf("</tip>")).trim())
+    : []
+  writeFileSync(join(out, `prefill_${code}.json`), JSON.stringify(ui, null, 1))
+  writeFileSync(join(out, `task_${code}.json`), JSON.stringify({ missing, tipsXml }, null, 1))
+  console.log(
+    `${code}: prefilled ${Object.keys(ui).length}, missing ${Object.keys(missing).length}, xml tips ${tipsXml.length}`,
+  )
+}
+
+const placeholders = (s) =>
+  [...s.matchAll(/%\d/gu)]
+    .map((m) => m[0])
+    .sort((a, b) => a.localeCompare(b))
+    .join()
+
+function problems(ui, done) {
+  const bad = Object.keys(de).filter((k) => !ui[k] || placeholders(k) !== placeholders(ui[k]))
+  const extra = Object.keys(ui).filter((k) => !Object.hasOwn(de, k))
+  const { tips = [], names = {} } = done
+  return [
+    ...bad.map((k) => `ui ${JSON.stringify(k)} → ${JSON.stringify(ui[k])}`),
+    ...extra.map((k) => `unknown key ${JSON.stringify(k)}`),
+    tips.length === enTips.length ? "" : `tips ${tips.length} ≠ ${enTips.length}`,
+    names.adjectives?.length === 16 && names.animals?.length === 16 ? "" : "names need 16 + 16",
+  ].filter(Boolean)
+}
+
+function write(code) {
+  const prefill = JSON.parse(readFileSync(join(out, `prefill_${code}.json`), "utf8"))
+  const done = JSON.parse(readFileSync(join(out, `done_${code}.json`), "utf8"))
+  const ui = Object.fromEntries(Object.keys(de).map((k) => [k, prefill[k] || done.ui?.[k]]))
+  const errs = problems(ui, done)
+  if (errs.length > 0) {
+    console.log(`${code}: ${errs.length} problems\n  ${errs.slice(0, 20).join("\n  ")}`)
+    process.exitCode = 1
+    return
+  }
+  const json = (v) => JSON.stringify(v, null, 2)
+  writeFormatted(
+    join(root, "src/data/lang", `${code}.ts`),
+    `// Generated by scripts/gen_lang.mjs: the original's Qt and Locale translations (GPLv2), the
+// rest machine-translated. Same layout as de.ts; edit freely.
+export const ui: Readonly<Record<string, string>> = ${json(ui)}
+
+export const tips: readonly string[] = ${json(done.tips)}
+
+export const names = ${json(done.names)}
+`,
+  )
+  console.log(`${code}: written`)
+}
+
+const [cmd, ...codes] = process.argv.slice(2)
+mkdirSync(out, { recursive: true })
+if (cmd === "prep") {
+  writeFileSync(
+    join(out, "tips_en_de.json"),
+    JSON.stringify(
+      enTips.map((t, i) => [t, deTips[i]]),
+      null,
+      1,
+    ),
+  )
+}
+for (const code of codes.length > 0 ? codes : ALL) (cmd === "prep" ? prep : write)(code)
