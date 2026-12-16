@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createGamepad, heldInputs, nextSlot, padEdges } from "./gamepad.ts"
+import { createGamepad, heldInputs, padEdges, stickVector } from "./gamepad.ts"
 
 // fake pad with the given standard-mapping buttons held
 const fakePad = (...held: number[]) => ({
@@ -8,17 +8,39 @@ const fakePad = (...held: number[]) => ({
   buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: held.includes(i) })),
 })
 
-function setup(pads: (ReturnType<typeof fakePad> | null)[]) {
+interface Flags {
+  menu?: boolean
+  target?: boolean
+}
+
+function setup(pads: (ReturnType<typeof fakePad> | null)[], flags: Flags = {}) {
   vi.stubGlobal("navigator", { getGamepads: () => pads })
   const log: string[] = []
   const poll = createGamepad({
     emit: (a, down) => log.push(`${a}${down ? "+" : "-"}`),
     pause: () => log.push("pause"),
-    back: () => false,
-    curSlot: () => 0,
-    timer: () => log.push("timer"),
+    back: () => {
+      if (flags.menu) log.push("close")
+      return flags.menu === true
+    },
+    menuOpen: () => flags.menu === true,
+    choosingTarget: () => flags.target === true,
+    weapon: (step) => log.push(`weapon${step}`),
+    timer: (step) => log.push(`timer${step}`),
   })
   return { log, poll }
+}
+
+// press and release one button per entry, `ms` apart
+function tap(pads: (ReturnType<typeof fakePad> | null)[], buttons: number[], ms = 1000) {
+  const { log, poll } = setup(pads)
+  buttons.forEach((b, i) => {
+    pads[0] = fakePad(b)
+    poll(false, (i + 1) * ms)
+    pads[0] = fakePad()
+    poll(false, (i + 1) * ms + 10)
+  })
+  return log.filter((e) => !e.endsWith("-"))
 }
 
 describe("gamepad", () => {
@@ -27,8 +49,13 @@ describe("gamepad", () => {
     buttons[0] = true
     buttons[15] = true
     const held = heldInputs({ buttons, axes: [-0.9, 0.2] })
-    expect([...held].sort((a, b) => a.localeCompare(b))).toEqual(["jump", "left", "right"])
+    expect([...held].sort((a, b) => a.localeCompare(b))).toEqual(["dRight", "jump", "left"])
     expect(heldInputs({ buttons: [], axes: [0.4, -0.4] }).size).toBe(0)
+  })
+  it("scales the right stick past the deadzone", () => {
+    expect(stickVector({ buttons: [], axes: [0, 0, 0.1, -0.05] })).toEqual({ x: 0, y: 0 })
+    expect(stickVector({ buttons: [], axes: [0, 0, 1, 0] })).toEqual({ x: 1, y: 0 })
+    expect(stickVector({ buttons: [], axes: [0, 0, 0, -0.575] }).y).toBeCloseTo(-0.5)
   })
   it("reports down and up edges only", () => {
     const edges = padEdges(new Set(["left", "jump"]), new Set(["left", "attack"]))
@@ -38,30 +65,20 @@ describe("gamepad", () => {
     ])
   })
 
-  it("cycles slots from the current one", () => {
-    expect([
-      nextSlot(3, 1),
-      nextSlot(10, 1),
-      nextSlot(1, -1),
-      nextSlot(0, 1),
-      nextSlot(0, -1),
-    ]).toEqual([4, 1, 10, 1, 10])
-  })
-
   describe("several pads act as one", () => {
     afterEach(() => {
       vi.unstubAllGlobals()
     })
     it("keeps an input down while any pad holds it", () => {
-      const pads = [fakePad(14), null, fakePad(14)]
+      const pads = [fakePad(2), null, fakePad(2)]
       const { log, poll } = setup(pads)
       poll()
       pads[0] = fakePad()
       poll()
-      expect(log).toEqual(["left+"])
+      expect(log).toEqual(["attack+"])
       pads[2] = fakePad()
       poll()
-      expect(log).toEqual(["left+", "left-"])
+      expect(log).toEqual(["attack+", "attack-"])
     })
     it("muted: sends releases only", () => {
       const pads = [fakePad(6)]
@@ -72,28 +89,48 @@ describe("gamepad", () => {
       poll(true)
       expect(log).toEqual(["precise+", "precise-"])
     })
-    it("maps Select, L3 and R3", () => {
-      const pads = [fakePad(8, 10, 11)]
-      const { log, poll } = setup(pads)
-      poll()
-      expect(log.sort((a, b) => a.localeCompare(b))).toEqual(["findHog+", "switch+", "timer"])
-    })
-    it("LT + RB / LB / L3 zoom instead of slot and find hog", () => {
-      const pads = [fakePad(6)]
-      const { log, poll } = setup(pads)
-      poll()
-      for (const b of [5, 4, 10]) {
-        pads[0] = fakePad(6, b)
-        poll()
-        pads[0] = fakePad(6)
-        poll()
-      }
-      expect(log.filter((e) => e.endsWith("+"))).toEqual([
+    it("maps X, Y, LT, Back, Start, R3; RT and L3 unused", () => {
+      expect(tap([null], [2, 3, 6, 8, 9, 11, 7, 10])).toEqual([
+        "attack+",
+        "ammoMenu+",
         "precise+",
-        "zoomIn+",
-        "zoomOut+",
-        "zoomReset+",
+        "switch+",
+        "pause",
+        "findHog+",
       ])
+    })
+    it("A: jump, double-tap = high jump", () => {
+      expect(tap([null], [0, 0, 0], 100)).toEqual(["jump+", "backjump+", "jump+"])
+      expect(tap([null], [0, 0], 1000)).toEqual(["jump+", "jump+"])
+    })
+    it("A puts the target while choosing one", () => {
+      const pads = [fakePad(0)]
+      const { log, poll } = setup(pads, { target: true })
+      poll()
+      pads[0] = fakePad()
+      poll()
+      expect(log).toEqual(["put+", "put-"])
+    })
+    it("B: cycles the timer, closes the weapon menu when open", () => {
+      expect(tap([null], [1])).toEqual(["timer0"])
+      const pads = [fakePad(1)]
+      const { log, poll } = setup(pads, { menu: true })
+      poll()
+      expect(log).toEqual(["close"])
+    })
+    it("LB / RB: previous / next weapon", () => {
+      expect(tap([null], [4, 5])).toEqual(["weapon-1", "weapon1"])
+    })
+    it("d-pad: timer down / up, zoom in / out", () => {
+      expect(tap([null], [14, 15, 12, 13])).toEqual(["timer-1", "timer1", "zoomIn+", "zoomOut+"])
+    })
+    it("d-pad navigates the open weapon menu", () => {
+      const pads = [fakePad(14)]
+      const { log, poll } = setup(pads, { menu: true })
+      poll()
+      pads[0] = fakePad()
+      poll()
+      expect(log).toEqual(["left+", "left-"])
     })
   })
 })

@@ -9,17 +9,25 @@ const FRAME_MS = 1000 / 60
 export type CursorKey = "curUp" | "curDown" | "curLeft" | "curRight"
 export const isCursorKey = (a: Action): a is CursorKey => a.startsWith("cur")
 
-// screen px to move after dtMs given the held cursor keys
-export function cursorDelta(
-  held: ReadonlySet<CursorKey>,
-  precise: boolean,
-  dtMs: number,
-): { x: number; y: number } {
-  const step = (precise ? CURSOR_SPEED_SLOW : CURSOR_SPEED) * (dtMs / FRAME_MS)
-  return {
-    x: (Number(held.has("curRight")) - Number(held.has("curLeft"))) * step,
-    y: (Number(held.has("curDown")) - Number(held.has("curUp"))) * step,
-  }
+export const STICK_SPEED = 6 // px per frame at full right-stick deflection
+export const STICK_SLOW = 0.3 // factor while precise is held
+export interface Vec {
+  x: number
+  y: number
+}
+
+// digital cursor keys as a -1..1 vector
+export const keyVector = (held: ReadonlySet<CursorKey>): Vec => ({
+  x: Number(held.has("curRight")) - Number(held.has("curLeft")),
+  y: Number(held.has("curDown")) - Number(held.has("curUp")),
+})
+
+// screen px to move after dtMs for a -1..1 vector: keys (10 / 3 px per frame) or stick (analog, max 6)
+export function cursorDelta(vec: Vec, precise: boolean, dtMs: number, stick = false): Vec {
+  const fast = stick ? STICK_SPEED : CURSOR_SPEED
+  const slow = stick ? STICK_SPEED * STICK_SLOW : CURSOR_SPEED_SLOW
+  const step = (precise ? slow : fast) * (dtMs / FRAME_MS)
+  return { x: vec.x * step, y: vec.y * step }
 }
 
 // -1 / 0 / 1: cursor within `edge` px of either side of a span of `size` px

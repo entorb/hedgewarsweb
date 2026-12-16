@@ -206,8 +206,8 @@ export const tips: readonly Readonly<Record<Lang, string>>[] = [
     de: "Wenn du mit einem Schweißbrenner in ein Pulverfass rennst, wirst du eine explosive Überraschung erleben.",
   },
   {
-    en: "Press E or Right Shift, or right-click, to open the weapon menu.",
-    de: "Drücke E oder Umschalt rechts oder klicke rechts, um das Waffenmenü zu öffnen.",
+    en: "Press Right Shift or right-click, to open the weapon menu.",
+    de: "Drücke Umschalt rechts oder klicke rechts, um das Waffenmenü zu öffnen.",
   },
   {
     en: "Press ? during a game to see all controls.",

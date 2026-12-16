@@ -5,12 +5,19 @@ import { defaultSchemes, defaultWeaponSets } from "../../data/presets.ts"
 import { sampleTeams } from "../../data/teams.ts"
 import { statsWrite } from "../../data/webStats.ts"
 import { setThinker } from "../../engine/ai/ai.ts"
+import { cycleWeapon } from "../../engine/ammos.ts"
 import { ParseCommand } from "../../engine/commands.ts"
-import { ammoprop_Timerable, EXPLAutoSound } from "../../engine/consts.ts"
+import {
+  ammoprop_Timerable,
+  EXPLAutoSound,
+  gstChooseTarget,
+  MSGPARAM_INVALID,
+} from "../../engine/consts.ts"
 import { onEngineEvent } from "../../engine/events.ts"
 import { hwRound } from "../../engine/fixed.ts"
 import { applyConfig, initEngine, startGame, tick } from "../../engine/game.ts"
 import type { TGear } from "../../engine/gears/gear.ts"
+import { HHGetTimerMsg } from "../../engine/gears/hedgehog.ts"
 import { doMakeExplosion } from "../../engine/gears/utils.ts"
 import { landState } from "../../engine/land/land.ts"
 import { themeState } from "../../engine/land/theme.ts"
@@ -25,9 +32,9 @@ import {
   createActionInput,
 } from "../../input/actions.ts"
 import { effectiveBinds } from "../../input/binds.ts"
-import { type CursorKey, cursorDelta, edgeDir, isCursorKey } from "../../input/cursor.ts"
+import { type CursorKey, cursorDelta, edgeDir, isCursorKey, keyVector } from "../../input/cursor.ts"
 import { createEdgeMouse } from "../../input/edgeMouse.ts"
-import { createGamepad } from "../../input/gamepad.ts"
+import { createGamepad, padStick } from "../../input/gamepad.ts"
 import { createWheel } from "../../input/wheel.ts"
 import {
   attachControlsKey,
@@ -383,7 +390,9 @@ export class Game extends Scene {
   private moveCursor(delta: number): void {
     const cam = this.cameras.main
     const choosing = vars.isCursorVisible && humanTurn()
-    const d = cursorDelta(this.curHeld, this.precise, delta)
+    const k = cursorDelta(keyVector(this.curHeld), this.precise, delta)
+    const st = cursorDelta(padStick(), this.precise, delta, true)
+    const d = { x: k.x + st.x, y: k.y + st.y }
     if (d.x !== 0 || d.y !== 0) {
       if (choosing) {
         const c = this.cursorWorld()
@@ -441,7 +450,7 @@ export class Game extends Scene {
     const dy = edgeDir(pos.y, this.scale.height, EDGE_PX)
     if (dx === 0 && dy === 0) return
     const cam = this.cameras.main
-    const step = cursorDelta(new Set(["curRight"]), false, delta).x / cam.zoom
+    const step = cursorDelta({ x: 1, y: 0 }, false, delta).x / cam.zoom
     cam.scrollX += dx * step
     cam.scrollY += dy * step
     this.release()
@@ -495,10 +504,12 @@ export class Game extends Scene {
   }
 
   private setupInput(): void {
+    // any key but the cursor keys ends the Get Ready phase (uInputHandler readyAborter)
+    const abortReady = (): void => {
+      if (humanTurn() && vars.ReadyTimeLeft > 1) ParseCommand("gencmd R", true)
+    }
     const emit = (action: Action, down: boolean): void => {
-      // any key but the cursor keys ends the Get Ready phase (uInputHandler readyAborter)
-      if (humanTurn() && vars.ReadyTimeLeft > 1 && !isCursorKey(action))
-        ParseCommand("gencmd R", true)
+      if (!isCursorKey(action)) abortReady()
       if (this.viewAction(action, down)) return
       if (down) this.released = null // a game command: follow again
       if (down && menuKey((this.scene.get("Hud") as Hud).ammoMenu, action)) return
@@ -523,12 +534,19 @@ export class Game extends Scene {
       pause: () => {
         if (!(isPauseOpen() || isControlsOpen() || isRulesOpen())) pause()
       },
-      curSlot: () => {
-        const a = vars.CurrentHedgehog?.CurAmmoType
-        const slot = a === undefined ? 10 : (vars.Ammoz[a]?.Slot ?? 10)
-        return slot < 10 ? slot + 1 : 0
+      menuOpen: ammoMenuOpen,
+      choosingTarget: () =>
+        !vars.bShowAmmoMenu && ((vars.CurrentHedgehog?.Gear?.State ?? 0) & gstChooseTarget) !== 0,
+      weapon: (step) => {
+        abortReady()
+        const hh = vars.CurrentHedgehog
+        const a = hh && humanTurn() ? cycleWeapon(hh, step) : TAmmoType.amNothing
+        if (a !== TAmmoType.amNothing) ParseCommand(`setweap ${String.fromCodePoint(a)}`)
       },
-      timer: () => ParseCommand("timer_u", humanTurn()),
+      timer: (step) => {
+        abortReady()
+        this.padTimer(step)
+      },
       back: () => {
         if (!ammoMenuOpen()) return false
         ParseCommand("ammomenu")
@@ -554,6 +572,19 @@ export class Game extends Scene {
       this.cleanup.push(mount, () =>
         ui.classList.remove("timerable", "switchable", "ammo-open", "weapon-icon"),
       )
+    }
+  }
+
+  // gamepad fuse timer: 0 = cycle (timer_u), else step clamped to 1..5 s
+  private padTimer(step: number): void {
+    const g = vars.CurrentHedgehog?.Gear
+    if (step === 0 || !g) {
+      ParseCommand("timer_u", humanTurn())
+      return
+    }
+    const t = HHGetTimerMsg(g)
+    if (t !== MSGPARAM_INVALID) {
+      ParseCommand(`timer ${Math.min(5, Math.max(1, t + step))}`, humanTurn())
     }
   }
 

@@ -170,7 +170,7 @@ export function mountHudButtons(
       "button",
       { type: "button", class: "touch-a hud-weapons", onclick: tap("ammoMenu") },
       i18n("Weapons"),
-      el("small", {}, i18n("E / Right Shift / right-click")),
+      el("small", {}, i18n("Right Shift / right-click")),
     ),
     el(
       "button",

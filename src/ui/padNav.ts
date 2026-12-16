@@ -77,7 +77,17 @@ function move(root: HTMLElement, dir: Dir): void {
   list[pickNext(centers, from, dir)]?.focus()
 }
 
-const DIRS = new Set<PadInput>(["up", "down", "left", "right"])
+// left stick and d-pad both move focus
+const DIRS: Partial<Record<PadInput, Dir>> = {
+  up: "up",
+  down: "down",
+  left: "left",
+  right: "right",
+  dUp: "up",
+  dDown: "down",
+  dLeft: "left",
+  dRight: "right",
+}
 const REPEAT_DELAY_MS = 400
 const REPEAT_MS = 120
 
@@ -94,12 +104,13 @@ export function repeatDue(rep: Repeat | null, held: ReadonlySet<PadInput>, now: 
 }
 
 function press(root: HTMLElement, input: PadInput): void {
-  if (DIRS.has(input)) {
-    move(root, input as Dir)
+  const dir = DIRS[input]
+  if (dir) {
+    move(root, dir)
   } else if (input === "jump") {
     const active = document.activeElement
     if (active instanceof HTMLElement && root.contains(active)) active.click()
-  } else if (input === "backjump") {
+  } else if (input === "back") {
     focusables(root)
       .find((b) => BACK.has(b.getAttribute("aria-label") ?? b.textContent ?? ""))
       ?.click()
@@ -116,7 +127,7 @@ function pressEdges(
   for (const { input, down } of edges) {
     if (down) {
       press(root, input)
-      if (DIRS.has(input)) rep = { input, at: now + REPEAT_DELAY_MS }
+      if (DIRS[input]) rep = { input, at: now + REPEAT_DELAY_MS }
     }
   }
   return rep
