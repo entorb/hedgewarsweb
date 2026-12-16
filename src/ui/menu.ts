@@ -2,7 +2,7 @@
 
 import data from "virtual:hw-data"
 import type { GameSetup } from "../data/gameConfig.ts"
-import { i18n, LANGUAGES, lang, setLang } from "../data/i18n.ts"
+import { i18n, LANGUAGES, lang, setLang, strings } from "../data/i18n.ts"
 import { tips } from "../data/tips.ts"
 import { statsRead } from "../data/webStats.ts"
 import { applyFps } from "../render/fps.ts"
@@ -21,7 +21,10 @@ const canClose = (): boolean =>
   globalThis.opener !== null || globalThis.matchMedia("(display-mode: standalone)").matches
 
 // Qt PageMain::randomTip, from the curated list (data/tips.ts)
-const randomTip = (): string => tips[Math.floor(Math.random() * tips.length)]?.[lang] ?? ""
+const randomTip = (): string => {
+  const i = Math.floor(Math.random() * tips.length)
+  return strings.current.tips[i] || (tips[i] ?? "")
+}
 
 // Update notice under the title. iOS resumes a standalone PWA without re-rendering the menu, so
 // visibilitychange/pageshow re-check (throttled) while the menu title is still on screen.

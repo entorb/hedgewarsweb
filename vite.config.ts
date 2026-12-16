@@ -10,9 +10,10 @@ const DATA_DIR = "original/share/hedgewars/Data"
 // Own additions (e.g. voice Default_de), same layout as DATA_DIR, committed; wins over DATA_DIR.
 const EXTRA_DIR = "assets/Data"
 const DATA_DIRS = [EXTRA_DIR, DATA_DIR]
-// Not needed yet: translations except English and German, Lua (Phase 9), GL shaders, CJK font.
+// Not needed yet: Lua (Phase 9) and its translations, GL shaders, CJK font (system fonts used).
+// Locale keeps the engine txt files only, without the hardly translated bg, gl, ko, zh_CN.
 const DATA_EXCLUDE =
-  /^(Missions|Scripts|Shaders)([\\/]|$)|^Locale[\\/](?!(?:en|de)\.txt$)|wqy-zenhei\.ttc$|CMakeLists\.txt$/u
+  /^(Missions|Scripts|Shaders)([\\/]|$)|^Locale[\\/](?![a-z]{2}(?:_[A-Z]{2})?\.txt$)|^Locale[\\/](?:bg|gl|ko|zh_CN)\.txt$|wqy-zenhei\.ttc$|CMakeLists\.txt$/u
 const MIME: Record<string, string> = {
   ".png": "image/png",
   ".ogg": "audio/ogg",
@@ -128,6 +129,11 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules/phaser")) return "phaser"
         },
+        // own folder: the service worker precaches only German, the rest on first use
+        chunkFileNames: (c) =>
+          c.facadeModuleId?.includes("/src/data/lang/")
+            ? "assets/lang/[name]-[hash].js"
+            : "assets/[name]-[hash].js",
       },
     },
   },
@@ -172,6 +178,7 @@ export default defineConfig({
           "data/Fonts/DejaVuSans-Bold.ttf",
           "data/map_templates.yaml",
           "data/Locale/{en,de}.txt", // Boot needs it, also offline after a language switch
+          "assets/lang/de-*.js",
         ],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
@@ -183,6 +190,11 @@ export default defineConfig({
               expiration: { maxEntries: 20 },
               cacheableResponse: { statuses: [200] },
             },
+          },
+          {
+            urlPattern: /\/assets\/lang\//u,
+            handler: "CacheFirst",
+            options: { cacheName: "lang", cacheableResponse: { statuses: [200] } },
           },
           {
             urlPattern: /\/data\//u,

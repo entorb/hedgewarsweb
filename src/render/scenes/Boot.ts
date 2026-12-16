@@ -1,6 +1,6 @@
 import { Scene } from "phaser"
 import { lang } from "../../data/i18n.ts"
-import { parseEventStrings, parseLocale, setLocale } from "../../data/locale.ts"
+import { mergeEventStrings, parseEventStrings, parseLocale, setLocale } from "../../data/locale.ts"
 import { setEventStrings } from "../../engine/eventStrings.ts"
 import { showMainMenu } from "../../ui/menu.ts"
 import { state } from "../../ui/state.ts"
@@ -17,13 +17,16 @@ export class Boot extends Scene {
   preload(): void {
     this.load.image("sky", `${THEME}/Sky.png`)
     this.load.image("horizont", `${THEME}/horizont.png`)
-    this.load.text("locale", `data/Locale/${lang}.txt`)
+    this.load.text("locale-en", "data/Locale/en.txt")
+    if (lang !== "en") this.load.text("locale", `data/Locale/${lang}.txt`)
   }
 
   create(): void {
-    const locale = this.cache.text.get("locale") as string
-    setLocale(parseLocale(locale))
-    setEventStrings(parseEventStrings(locale))
+    const en = this.cache.text.get("locale-en") as string
+    // missing (offline, never cached) → English only
+    const local = (this.cache.text.get("locale") as string | undefined) ?? ""
+    setLocale(new Map([...parseLocale(en), ...parseLocale(local)]))
+    setEventStrings(mergeEventStrings(parseEventStrings(en), parseEventStrings(local)))
     // tiles horizontally only; above it the game background (theme sky color) shows
     const sky = this.add.tileSprite(0, 0, 0, 0, "sky").setOrigin(0, 1)
     const hor = this.add.tileSprite(0, 0, 0, 0, "horizont").setOrigin(0, 1)

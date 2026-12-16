@@ -36,3 +36,9 @@ export const setLocale = (strings: Map<number, string>): void => {
 
 // "" when missing (uLocale.pas leaves untranslated entries empty)
 export const tr = (section: number, id: number): string => state.strings.get(key(section, id)) ?? ""
+
+// hwengine loads en.txt, then the chosen language over it: missing lines stay English, and an
+// event id's variants are replaced as a whole once the language has one (uLocale.pas first[])
+export function mergeEventStrings(en: readonly string[][], local: readonly string[][]): string[][] {
+  return en.map((list, id) => (local[id]?.length ? (local[id] ?? list) : list))
+}

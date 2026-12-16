@@ -2,7 +2,7 @@
 // hog names and hats, random generators from namegen.cpp.
 
 import data from "virtual:hw-data"
-import { i18n, lang } from "../data/i18n.ts"
+import { i18n } from "../data/i18n.ts"
 import { uniqueName } from "../data/rules.ts"
 import { randomTeamName } from "../data/teamNames.ts"
 import {
@@ -32,7 +32,7 @@ async function randomizeNewTeam(team: Team): Promise<void> {
   }
   Object.assign(team, { ...copy, name: team.name, difficulty: team.difficulty })
   const name = uniqueName(
-    randomTeamName(lang),
+    randomTeamName(),
     state.teams.filter((t) => t !== team).map((t) => t.name),
   )
   for (const p of state.prefs.playing) if (p.name === team.name) p.name = name
@@ -142,7 +142,7 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
       nameField(team),
       dice(i18n("Randomize team name"), () => {
         const others = state.teams.filter((t) => t !== team).map((t) => t.name)
-        renameTeam(team, uniqueName(randomTeamName(lang), others), redraw)
+        renameTeam(team, uniqueName(randomTeamName(), others), redraw)
       }),
     ),
     select(i18n("Player"), difficultyNames, String(team.difficulty), (v) => {
