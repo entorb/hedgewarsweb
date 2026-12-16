@@ -60,31 +60,15 @@ function keyWeaponsHint(): string {
 const cTeamHealthWidth = 128 // uConsts.pas
 const BAR_H = 16 // Clan HealthTex height
 const BAR_EASE = 0.1 // shortcut: exponential ease instead of the linear cSorterWorkTime sorter animation
-// web addition: turn order energy list, bottom left above the wind bar (style.css .touch-e on touch)
-const ENERGY_LEFT = 8
-const ENERGY_LEFT_TOUCH = 90 // right of the .touch-e button (x 8..82, same height band)
-const ENERGY_ROW_H = 18
-const ENERGY_BOTTOM = 40
-const ENERGY_BOTTOM_TOUCH = 140 // just above the move pads and the .touch-e button
-const ENERGY_TOP_CLEAR = 190 // touch: below the weapon chip and timer buttons
-
 interface TeamBar {
   name: GameObjects.Text
   y: number // DrawHealthY
   health: number // TeamHealthBarHealth
 }
 
-// vgtTeamHealthSorter (uVisualGearsHandlers.pas): living teams by clan health, clan, team health
-const sortFactor = (t: TTeam): number =>
-  t.TeamHealth > 0
-    ? ((t.Clan?.ClanHealth ?? 0) * 8 + (t.Clan?.ClanIndex ?? 0)) * 2 ** 30 + t.TeamHealth
-    : 0
-
-// energy rows that fit between the panel bottom and the touch HUD top (last rows dropped)
-const energyFit = (bottom: number, count: number, clear: number): number =>
-  Math.max(0, Math.min(count, Math.floor((bottom - clear) / ENERGY_ROW_H)))
-
 // Parallel scene over Game (screen space): turn timer, wind bar, captions, team health bars, ammo menu.
+const WIDE_HUD = 700 // hud px: tablets and up show the team bars permanently
+
 export class Hud extends Scene {
   private timer!: GameObjects.Text
   private caption!: GameObjects.Text
@@ -102,9 +86,9 @@ export class Hud extends Scene {
   private cinematicSteps = 0
   private fade!: GameObjects.Graphics
   private readonly teamBars = new Map<TTeam, TeamBar>()
-  private readonly energyRows = new Map<TTeam, GameObjects.Text>()
-  private readonly touch = isTouchDevice()
-  private energyOpen = false
+  private teamsOpen = true // touch "Teams" button toggles the bar chart (small screens only)
+  private wideHud = false // hud width >= WIDE_HUD: bars always shown, Teams button hidden
+  private barsTop = 0 // top of the bar stack, px above the screen bottom (negative or 0)
   private captionUntil = 0
   private banner!: GameObjects.Text
   private bannerTeam: TTeam | null = null
@@ -149,7 +133,7 @@ export class Hud extends Scene {
         strokeThickness: 8,
       })
       .setOrigin(0.5)
-      .setDepth(10) // over the HUD (energy list, bars), below the weapon menu (20)
+      .setDepth(10) // over the HUD (team bars), below the weapon menu (20)
       .setVisible(false)
     this.bannerTeam = null
     const wsprite = (spr: TSprite): GameObjects.Image =>
@@ -164,8 +148,8 @@ export class Hud extends Scene {
     this.cinema = this.add.graphics().setDepth(-1)
     this.fade = this.add.graphics().setDepth(1000)
     this.teamBars.clear()
-    this.energyRows.clear()
-    this.energyOpen = false
+    this.teamsOpen = true
+    this.setWide(false)
     Object.assign(this.fadeState, {
       seen: TScreenFade.sfNone,
       mode: TScreenFade.sfNone,
@@ -248,7 +232,6 @@ export class Hud extends Scene {
     this.showHints()
     this.drawWind()
     this.drawTeams()
-    this.drawEnergy()
     this.ammoMenu.update()
     this.utilityIcons.update()
     this.extras.update(humanTurn())
@@ -372,17 +355,19 @@ export class Hud extends Scene {
 
   // uWorld.pas:990 DrawTeams: name tag left of the screen center, health bar right of it, bottom up
   private drawTeams(): void {
-    const teams = vars.TeamsArray.slice(0, vars.TeamsCount).sort(
-      (a, b) => sortFactor(a) - sortFactor(b),
-    )
+    const all = vars.TeamsArray.slice(0, vars.TeamsCount)
+    // current team on top, then in play order; teams without hogs are hidden
+    const order = turnOrder(all, vars.CurrentTeam)
+    const teams = [...all.filter((t) => !order.includes(t)), ...order.reverse()]
     const cx = hudSize(this).width / 2
+    this.setWide(cx * 2 >= WIDE_HUD)
     const maxHealth = Math.max(teamsState.MaxTeamHealth, 1)
     let ny = -4
     this.bars.clear()
     for (const t of teams) {
       const b = this.teamBar(t)
       b.health += (t.TeamHealth - b.health) * BAR_EASE
-      const visible = hasHogs(t) && viewState.ui === "all"
+      const visible = (this.teamsOpen || this.wideHud) && hasHogs(t) && viewState.ui === "all"
       b.name.setVisible(visible)
       if (!visible) continue
       ny -= BAR_H + 2
@@ -395,6 +380,7 @@ export class Hud extends Scene {
         .fillRect(cx + 2, y + 2, (cTeamHealthWidth * b.health) / maxHealth, BAR_H - 4)
       this.splitLines(t, { x: cx + 2, y: y + 2 }, (cTeamHealthWidth * b.health) / maxHealth)
     }
+    this.barsTop = ny + 4
   }
 
   // web addition: one dark line per hedgehog share, scaled to the eased bar width
@@ -411,60 +397,16 @@ export class Hud extends Scene {
     }
   }
 
-  // web addition: touch devices show the list only on demand (style.css .touch-e)
-  toggleEnergyPanel(): void {
-    this.energyOpen = !this.energyOpen
+  // #ui.wide-hud hides the Teams button (style.css), also after resize or rotation
+  private setWide(wide: boolean): void {
+    if (wide === this.wideHud) return
+    this.wideHud = wide
+    document.getElementById("ui")?.classList.toggle("wide-hud", wide)
   }
 
-  // a local player is in the game (bots only: the list has no value)
-  private anyHuman(): boolean {
-    for (const t of vars.TeamsArray.slice(0, vars.TeamsCount))
-      if (!t.ExtDriven && t.Hedgehogs.some((h) => h.BotLevel === 0 && h.Gear !== null)) return true
-    return false
-  }
-
-  private energyVisible(): boolean {
-    if (viewState.ui !== "all" || vars.CurrentTeam === null) return false
-    if (this.touch && !this.energyOpen) return false
-    return this.anyHuman()
-  }
-
-  private energyRow(t: TTeam): GameObjects.Text {
-    let row = this.energyRows.get(t)
-    if (!row) {
-      row = this.add.text(0, 0, "", {
-        fontFamily: "sans-serif",
-        fontSize: "13px",
-        color: cssColor(teamColor(t)),
-        stroke: "#000",
-        strokeThickness: 3,
-      })
-      this.energyRows.set(t, row)
-    }
-    return row
-  }
-
-  // web addition: total team energy in turn order (current team first), one row per team
-  private drawEnergy(): void {
-    const order = this.energyVisible()
-      ? turnOrder(vars.TeamsArray.slice(0, vars.TeamsCount), vars.CurrentTeam)
-      : []
-    const bottom = hudSize(this).height - (this.touch ? ENERGY_BOTTOM_TOUCH : ENERGY_BOTTOM)
-    // .touch-e spans y height-196..height-140 at x 8..82: start right of it instead of lifting
-    // the bottom, a bottom >= 196 would leave no row on 375 px tall screens
-    const left = this.touch ? ENERGY_LEFT_TOUCH : ENERGY_LEFT
-    // keep the current team and the next ones on screen: drop only the last rows
-    const shown = order.slice(0, energyFit(bottom, order.length, this.touch ? ENERGY_TOP_CLEAR : 0))
-    const top = bottom - shown.length * ENERGY_ROW_H
-    let i = 0
-    for (const t of shown) {
-      this.energyRow(t)
-        .setText(`${t.TeamName}  ${t.TeamHealth}`)
-        .setPosition(left, top + i * ENERGY_ROW_H)
-        .setVisible(true)
-      i++
-    }
-    for (const [t, row] of this.energyRows) if (!shown.includes(t)) row.setVisible(false)
+  // web addition: touch "Teams" button (style.css .touch-e) shows or hides the team bar chart
+  toggleTeams(): void {
+    this.teamsOpen = !this.teamsOpen
   }
 
   // uWorld.pas wind indicator; WindBarWidth eases 1 px / 10 ms to cWindSpeed * 72 / cMaxWindSpeed (vgtSmoothWindBar)
@@ -482,8 +424,11 @@ export class Hud extends Scene {
       )
     }
     const { width, height } = hudSize(this)
-    const x = Math.floor(width / 2) - 180
-    const y = height - 30
+    // right of the team bars (128 px bar from the center), left of the screen edge
+    const rightOfBars = Math.floor(width / 2) + cTeamHealthWidth + 12
+    const x = Math.min(rightOfBars, width - this.windBar.width)
+    // too narrow to sit beside the bars: stack it above them at the right edge
+    const y = height - 30 + (x < rightOfBars ? this.barsTop : 0)
     const w = this.windWidth
     this.windBar.setPosition(x, y)
     this.windR.setVisible(w > 0)

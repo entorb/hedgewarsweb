@@ -2,6 +2,7 @@
 // Cursor targeting needs no button: a tap on the world already sends `put x y` (Game.ts).
 import { i18n } from "../data/i18n.ts"
 import type { Action, ActionListener } from "../input/actions.ts"
+import { isDoubleTap } from "../input/doubleTap.ts"
 import { el } from "./dom.ts"
 
 type Pad = readonly [action: Action, label: string, text: string, area: string]
@@ -15,10 +16,6 @@ const icons: Partial<Record<Action, string>> = {
   jump: svg(
     '<path d="M5 25 Q13 3 25 17"/><path d="M20 17h5.5v-5.5"/><circle cx="5" cy="25" r="1.6" fill="currentColor"/><circle cx="9" cy="28" r="1.2" fill="currentColor" stroke="none"/>',
   ),
-  // backflip: loop that ends pointing back
-  backjump: svg(
-    '<path d="M24 26 C30 14 22 4 15 6 C7 8 5 18 12 21"/><path d="M8 16.5l3.8 4.6-5.6 1.6"/><circle cx="24" cy="26" r="1.6" fill="currentColor"/>',
-  ),
   // explosion burst
   attack: svg(
     '<path d="M16 3l2.6 7.2 6.9-3.4-3.4 6.9L29 16l-7.2 2.6 3.4 6.9-6.9-3.4L16 29l-2.6-7.2-6.9 3.4 3.4-6.9L3 16l7.2-2.6-3.4-6.9 6.9 3.4z"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/>',
@@ -29,12 +26,11 @@ const icons: Partial<Record<Action, string>> = {
   ),
 }
 
-// grid areas: move (left), aim + fire (right), tools (top right), timers (top left)
+// grid areas: move (left), weapons + fire + aim (right), tools (top right), timers (top left)
 const pads: readonly Pad[] = [
   ["left", "Move left", "◀", "l"],
   ["right", "Move right", "▶", "r"],
   ["jump", "Jump", "Jump", "j"],
-  ["backjump", "Back jump", "Back", "b"],
   ["up", "Aim up", "▲", "u"],
   ["down", "Aim down", "▼", "d"],
   ["attack", "Fire (hold for power)", "Fire", "f"],
@@ -49,15 +45,33 @@ const pads: readonly Pad[] = [
 
 const groupOf: Partial<Record<string, "move" | "aim" | "tools">> = {
   j: "move",
-  b: "move",
   l: "move",
   r: "move",
   u: "aim",
   d: "aim",
   f: "aim",
   s: "tools",
-  a: "tools",
+  a: "aim",
 }
+
+// pointer-capture hold button: onDown at the first finger, onUp when the last one leaves
+function bindHold(b: HTMLElement, onDown: (e: PointerEvent) => void, onUp: () => void): void {
+  const pointers = new Set<number>() // several fingers on one button: release with the last
+  b.addEventListener("pointerdown", (e) => {
+    b.setPointerCapture(e.pointerId)
+    pointers.add(e.pointerId)
+    onDown(e)
+  })
+  for (const t of ["pointerup", "pointercancel"])
+    b.addEventListener(t, (e) => {
+      pointers.delete((e as PointerEvent).pointerId)
+      if (pointers.size === 0) onUp()
+    })
+  b.addEventListener("contextmenu", (e) => e.preventDefault())
+}
+
+// attack buttons show the selected weapon (Game.update sets --weapon-icon, class weapon-icon on #ui)
+const fireIcon = (): string => `${icons.attack}<span class="fire-weapon"></span>`
 
 // returns detach function; releases held buttons on detach
 export function mountTouchControls(
@@ -67,6 +81,7 @@ export function mountTouchControls(
   onEnergy: () => void,
 ): () => void {
   const held = new Set<Action>()
+  const jumpTap = { last: Number.NEGATIVE_INFINITY }
   const set = (action: Action, down: boolean): void => {
     if (down === held.has(action)) return
     if (down) held.add(action)
@@ -88,20 +103,23 @@ export function mountTouchControls(
       { type: "button", class: `touch-${area}`, "aria-label": i18n(label) },
       icons[action] ? "" : i18n(text),
     )
-    const icon = icons[action]
+    const icon = action === "attack" ? fireIcon() : icons[action]
     if (icon) b.innerHTML = icon // constant markup from this file
-    const pointers = new Set<number>() // several fingers on one button: release with the last
-    b.addEventListener("pointerdown", (e) => {
-      b.setPointerCapture(e.pointerId)
-      pointers.add(e.pointerId)
-      set(action, true)
-    })
-    for (const t of ["pointerup", "pointercancel"])
-      b.addEventListener(t, (e) => {
-        pointers.delete((e as PointerEvent).pointerId)
-        if (pointers.size === 0) set(action, false)
-      })
-    b.addEventListener("contextmenu", (e) => e.preventDefault())
+    bindHold(
+      b,
+      (e) => {
+        // web addition: double-tap Jump = high jump (the original needs its own key)
+        if (action === "jump" && isDoubleTap(jumpTap.last, e.timeStamp)) {
+          jumpTap.last = Number.NEGATIVE_INFINITY
+          emit("backjump", true)
+          emit("backjump", false)
+          return
+        }
+        if (action === "jump") jumpTap.last = e.timeStamp
+        set(action, true)
+      },
+      () => set(action, false),
+    )
     ;(groupOf[area] ? groups[groupOf[area]] : box).append(b)
   }
   box.append(
@@ -133,9 +151,21 @@ export function mountHudButtons(
     emit(action, true)
     emit(action, false)
   }
+  const fire = el("button", {
+    type: "button",
+    class: "touch-f hud-fire",
+    "aria-label": i18n("Fire (hold for power)"),
+  })
+  fire.innerHTML = fireIcon() // constant markup from this file
+  bindHold(
+    fire,
+    () => emit("attack", true),
+    () => emit("attack", false),
+  )
   const box = el(
     "div",
     { class: "touch" },
+    fire,
     el(
       "button",
       { type: "button", class: "touch-a hud-weapons", onclick: tap("ammoMenu") },
@@ -149,5 +179,8 @@ export function mountHudButtons(
     ),
   )
   root.append(box)
-  return () => box.remove()
+  return () => {
+    emit("attack", false)
+    box.remove()
+  }
 }

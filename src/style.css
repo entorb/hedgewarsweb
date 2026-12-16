@@ -605,15 +605,16 @@ fieldset > .icon-btn {
   left: 8px;
   bottom: 8px;
   grid-template-areas:
-    "j b"
+    "j j"
     "l r";
 }
 
-/* aim arrows right of Fire: the thumb rocks between them */
+/* Weapons above Fire, aim arrows right of Fire: the thumb rocks between them */
 .pad-aim {
   right: 8px;
   bottom: 8px;
   grid-template-areas:
+    "a ."
     "f u"
     "f d";
 }
@@ -622,7 +623,7 @@ fieldset > .icon-btn {
   top: 8px;
   right: 8px;
   align-items: start;
-  grid-template-areas: "s a";
+  grid-template-areas: "s";
 }
 
 .touch-l {
@@ -635,10 +636,6 @@ fieldset > .icon-btn {
 
 .touch-j {
   grid-area: j;
-}
-
-.touch-b {
-  grid-area: b;
 }
 
 .touch-u {
@@ -676,7 +673,31 @@ fieldset > .icon-btn {
 /* desktop HUD (mountHudButtons): Weapons and help sit directly in the box */
 .touch > .touch-a {
   right: 8px;
-  top: 8px;
+  bottom: 88px;
+}
+
+.touch > .touch-f {
+  right: 8px;
+  bottom: 8px;
+  min-width: 68px;
+  min-height: 68px;
+}
+
+/* selected weapon on the Fire button (Game.update sets #ui.weapon-icon and --weapon-icon) */
+.fire-weapon {
+  display: none;
+  width: 40px;
+  height: 40px;
+  margin: auto;
+  background: var(--weapon-icon) center / contain no-repeat;
+}
+
+.weapon-icon .fire-weapon {
+  display: block;
+}
+
+.weapon-icon .touch-f svg {
+  display: none;
 }
 
 .hud-weapons small {
@@ -721,7 +742,8 @@ fieldset > .icon-btn {
 }
 
 /* desktop HUD buttons sit where the open weapon menu is */
-.ammo-open .hud-weapons {
+.ammo-open .hud-weapons,
+.ammo-open .hud-fire {
   visibility: hidden;
 }
 
@@ -884,4 +906,9 @@ fieldset > .icon-btn {
   font-size: 18px;
   line-height: 1.5;
   text-align: left;
+}
+
+/* wide hud (Hud.ts setWide): the team bars are always shown */
+.wide-hud .touch-e {
+  display: none;
 }

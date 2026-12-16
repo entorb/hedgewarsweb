@@ -15,7 +15,7 @@ import { doMakeExplosion } from "../../engine/gears/utils.ts"
 import { landState } from "../../engine/land/land.ts"
 import { themeState } from "../../engine/land/theme.ts"
 import type { GameStats } from "../../engine/stats.ts"
-import { TGameState, TGearType, TMsgStrId, TWorldEdge } from "../../engine/types.ts"
+import { TAmmoType, TGameState, TGearType, TMsgStrId, TWorldEdge } from "../../engine/types.ts"
 import { vars } from "../../engine/variables.ts"
 import { ProcessVisualGears } from "../../engine/visual/visualGears.ts"
 import {
@@ -42,6 +42,7 @@ import { saveSettings, saveTeams, state } from "../../ui/state.ts"
 import { type HealthSample, showStats } from "../../ui/stats.ts"
 import { mountHudButtons, mountTouchControls } from "../../ui/touchControls.ts"
 import { createWorkerThinker } from "../../workers/aiThinker.ts"
+import { ammoIconUrl } from "../ammoIconUrl.ts"
 import type { AmmoMenu } from "../ammoMenu.ts"
 import { Backdrop, preloadBackdrop } from "../backdrop.ts"
 import { GearView, preloadGearSprites } from "../gearView.ts"
@@ -548,10 +549,25 @@ export class Game extends Scene {
         if (!(down && (isPauseOpen() || isControlsOpen() || isRulesOpen()))) emit(a, down)
       }
       const mount = isTouchDevice()
-        ? mountTouchControls(ui, hudEmit, pause, () => this.hud().toggleEnergyPanel())
+        ? mountTouchControls(ui, hudEmit, pause, () => this.hud().toggleTeams())
         : mountHudButtons(ui, hudEmit, pause)
-      this.cleanup.push(mount, () => ui.classList.remove("timerable", "switchable", "ammo-open"))
+      this.cleanup.push(mount, () =>
+        ui.classList.remove("timerable", "switchable", "ammo-open", "weapon-icon"),
+      )
     }
+  }
+
+  // Fire button icon = selected weapon; DOM only touched on change
+  private fireAmmo: TAmmoType | null = null
+  private syncFireIcon(ui: HTMLElement | null): void {
+    const ammo = humanTurn()
+      ? (vars.CurrentHedgehog?.CurAmmoType ?? TAmmoType.amNothing)
+      : TAmmoType.amNothing
+    if (!ui || ammo === this.fireAmmo) return
+    this.fireAmmo = ammo
+    const url = ammoIconUrl(this, ammo)
+    ui.classList.toggle("weapon-icon", url !== "")
+    ui.style.setProperty("--weapon-icon", url === "" ? "none" : `url(${url})`)
   }
 
   // uWorld.pas ShakeCamera: WorldDx/Dy jump by up to amount * zoom / 2 screen px, follow eases back
@@ -585,6 +601,7 @@ export class Game extends Scene {
       humanTurn() && vars.CurAmmoGear?.Kind === TGearType.gtSwitcher,
     )
     ui?.classList.toggle("ammo-open", vars.bShowAmmoMenu)
+    this.syncFireIcon(ui)
     this.view.flush()
     if (!paused) ProcessVisualGears(Math.round(delta))
     this.gears.update()
