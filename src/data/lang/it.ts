@@ -320,7 +320,7 @@ export const ui: Readonly<Record<string, string>> = {
   "More wind": "Più vento",
   "Wind will affect almost everything.": "Il vento avrà effetto su tutte (o quasi tutte) le armi.",
   "Damage modifier %": "Modificatore danno %",
-  "Overall damage and knockback in percent": "Danni complessivi e perdite in percentuale",
+  "Overall damage and knockback in percent": "Danni complessivi e contraccolpo in percentuale",
   "Turn time (s)": "Tempo per turno (s)",
   "Turn time in seconds": "Tempo del turno in secondi",
   "Initial health": "Salute iniziale",

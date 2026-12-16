@@ -21,6 +21,9 @@ it("picks the stored language, else the browser's", () => {
   expect(detectLang("", ["zh-Hant-HK"])).toBe("zh_TW")
   expect(detectLang("", ["zh-CN", "ko", "ja-JP"])).toBe("ja")
   expect(detectLang("", ["fr-CA"])).toBe("fr")
+  expect(detectLang("", ["fil-PH", "en-US"])).toBe("en")
+  expect(detectLang("", ["fi-FI"])).toBe("fi")
+  expect(detectLang("", ["pt-Latn-PT"])).toBe("pt_PT")
 })
 
 it("fills placeholders and falls back to English", () => {

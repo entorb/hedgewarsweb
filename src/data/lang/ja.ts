@@ -282,7 +282,7 @@ export const ui: Readonly<Record<string, string>> = {
     "ゲームを始める前に、針鼠を配置します。",
   "Reset health each round": "毎ラウンド体力をリセット",
   "All (living) hedgehogs are fully restored at the end of turn":
-    "生きている針鼠はターン開始時に、完全に回復します。",
+    "生きている針鼠はターン終了時に、完全に回復します。",
   "Share ammo in clan": "クラン内で武器を共有",
   "Ammo is shared between all teams that share a colour.": "同じ色のチームは弾薬を共有します。",
   "Ammo per hedgehog": "針鼠ごとの武器",

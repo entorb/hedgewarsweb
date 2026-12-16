@@ -385,7 +385,7 @@ export const ui: Readonly<Record<string, string>> = {
   "Delete weapon set '%1'?": "¿Eliminar el set de armas '%1'?",
   "Edit weapon sets": "Editar sets de armas",
   "Weapon sets": "Sets de armas",
-  "Weapon set": "Cantidad inicial",
+  "Weapon set": "Set de armas",
   "Quantity 9 = unlimited": "Cantidad 9 = ilimitada",
   Quantity: "Cantidad",
   Probability: "Probabilidad",

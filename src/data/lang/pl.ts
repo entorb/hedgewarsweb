@@ -257,7 +257,7 @@ export const ui: Readonly<Record<string, string>> = {
   "Select a hedgehog at the beginning of a turn": "Wybierz jeża na początku tury",
   "Divide teams (two sides)": "Podziel drużyny (dwie strony)",
   "Each clan starts in its own part of the terrain.":
-    "Każda drużyna zaczyna na swojej części planszy.",
+    "Każdy klan zaczyna na swojej części planszy.",
   "Indestructible land": "Niezniszczalny teren",
   "Land can not be destroyed by most weapons.":
     "Teren nie może zostać zniszczony przez większość broni.",
@@ -293,7 +293,7 @@ export const ui: Readonly<Record<string, string>> = {
     "Wszystkie żyjące jeże mają pełne życie od następnej tury",
   "Share ammo in clan": "Wspólna amunicja w klanie",
   "Ammo is shared between all teams that share a colour.":
-    "Amunicja jest wspólna dla graczy tej samej drużyny.",
+    "Amunicja jest wspólna dla wszystkich drużyn tego samego koloru.",
   "Ammo per hedgehog": "Amunicja na jeża",
   "Each hedgehog has its own ammo. It does not share with the team.":
     "Każdy z Jeży ma własny zestaw broni. Nie są one dzielone pomiędzy członków drużyny.",

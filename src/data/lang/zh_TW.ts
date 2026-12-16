@@ -306,10 +306,10 @@ export const ui: Readonly<Record<string, string>> = {
   "How many rounds have to be played before Sudden Death begins": "意外死亡開始前有幾個回合",
   "Water rise": "水位上升",
   "How much the water rises per turn while in Sudden Death. Set to 0 along with Sudden Death Health Decrease to disable Sudden Death.":
-    "意外死亡開始每回合水上升多少",
+    "意外死亡開始每回合水上升多少。將水位上升與生命遞減都設為 0，即可停用突然死亡。",
   "Health decrease": "生命遞減",
   "How much health hedgehogs lose per turn while in Sudden Death, down to 1 health. Set to 0 along with Sudden Death Water Rise to disable Sudden Death.":
-    "意外死亡開始每個回合失去多少生命，直到剩下一點生命為止。",
+    "意外死亡開始每個回合失去多少生命，直到剩下一點生命為止。將水位上升與生命遞減都設為 0，即可停用突然死亡。",
   "Crate drop chance": "補給箱掉落機率",
   "Likelihood of a crate dropping before a turn": "每回合箱子掉落的機率",
   "Health crate chance %": "醫療箱機率 %",

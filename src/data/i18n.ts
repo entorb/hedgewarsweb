@@ -46,8 +46,9 @@ function matchLang(tag: string): Lang | undefined {
   const exact = LANGUAGES.find(([c]) => c.toLowerCase() === t)
   if (exact) return exact[0]
   if (t.startsWith("zh")) return /_(?:tw|hk|mo|hant)/u.test(t) ? "zh_TW" : undefined
-  const base = t.slice(0, 2)
-  return base === "pt" ? "pt_BR" : LANGUAGES.find(([c]) => c === base)?.[0]
+  const [base, ...rest] = t.split("_")
+  if (base === "pt") return rest.includes("pt") ? "pt_PT" : "pt_BR"
+  return LANGUAGES.find(([c]) => c === base)?.[0]
 }
 
 // stored choice, else the first supported browser language, else English

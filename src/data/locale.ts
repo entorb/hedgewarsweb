@@ -47,10 +47,9 @@ export function mergeEventStrings(en: readonly string[][], local: readonly strin
 
 // missing (offline, never cached) → "", i.e. English only
 const fetchText = (url: string): Promise<string> =>
-  fetch(url).then(
-    (r) => (r.ok ? r.text() : ""),
-    () => "",
-  )
+  fetch(url)
+    .then((r) => (r.ok ? r.text() : ""))
+    .catch(() => "")
 
 let loading: Promise<readonly [string, string]> | undefined
 

@@ -325,7 +325,7 @@ export const ui: Readonly<Record<string, string>> = {
   "More wind": "Plus de vent",
   "Wind will affect almost everything.": "Le vent affectera quasiment tout.",
   "Damage modifier %": "Modificateur de dégâts %",
-  "Overall damage and knockback in percent": "Dégâts généraux et coût en pourcent",
+  "Overall damage and knockback in percent": "Dégâts et recul en pourcentage",
   "Turn time (s)": "Durée du tour (s)",
   "Turn time in seconds": "Temps de tour en secondes",
   "Initial health": "Vie initiale",
