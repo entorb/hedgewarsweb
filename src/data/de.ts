@@ -97,7 +97,7 @@ export const de: Readonly<Record<string, string>> = {
   "Quit to menu": "Zurück zum Menü",
   Gamepad: "Gamepad",
   Close: "Schließen",
-  "Controls (?)": "Steuerung (?)",
+  Theme: "Thema",
   "Team health per turn": "Lebenspunkte der Teams pro Zug",
   "Game statistics": "Spielstatistik",
   Ranking: "Rangliste",

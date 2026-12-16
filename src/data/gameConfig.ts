@@ -51,6 +51,7 @@ export interface PlayingTeam {
 export interface GameSetup {
   map: MapSettings
   scheme: Scheme
+  weaponsName?: string // weapon set name, for the rules notice only
   ammo: string // weapon set: quantity + probability + delay + crate strings
   teams: PlayingTeam[]
 }

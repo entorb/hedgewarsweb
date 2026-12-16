@@ -1,4 +1,5 @@
 import { type GameObjects, Scene } from "phaser"
+import type { GameSetup } from "../../data/gameConfig.ts"
 import { i18n } from "../../data/i18n.ts"
 import { ammoName } from "../../engine/ammos.ts"
 import { ammoprop_Power, sfMax } from "../../engine/consts.ts"
@@ -12,6 +13,7 @@ import { effectiveBinds, keysFor } from "../../input/binds.ts"
 import { keyLabel } from "../../input/controls.ts"
 import { isControlsOpen } from "../../ui/controlsOverlay.ts"
 import { isTouchDevice } from "../../ui/dom.ts"
+import { setupLines } from "../../ui/rulesInfo.ts"
 import { openRules } from "../../ui/rulesNotice.ts"
 import { saveSettings, state } from "../../ui/state.ts"
 import { AmmoMenu, preloadAmmoMenu } from "../ammoMenu.ts"
@@ -111,7 +113,9 @@ export class Hud extends Scene {
   private screenFit = [0, 0, 0] // screen width/height and UI scale the camera viewport was set for
   missionPanel!: MissionPanel // Game holds its key, Lua ShowMission will call show()
   private lastAmmo: { hog: unknown; ammo: number } | null = null
-  private rulesPending: Mission | null = null // opens once the first-game controls overlay is closed
+  private info: string[] = []
+  private rulesPending = false // opens once the first-game controls overlay is closed
+  private goals: Mission | null = null
   private readonly hint = hintTexts(isTouchDevice())
 
   constructor() {
@@ -123,6 +127,10 @@ export class Hud extends Scene {
     preloadMissionIcons(this)
     for (const s of [TSprite.sprWindBar, TSprite.sprWindL, TSprite.sprWindR])
       queueSprite(this, s, "")
+  }
+
+  init(data: { setup?: GameSetup }): void {
+    this.info = data.setup ? setupLines(data.setup) : []
   }
 
   create(): void {
@@ -175,7 +183,8 @@ export class Hud extends Scene {
       this.missionPanel.show(goals)
       this.missionPanel.hide()
     }
-    this.rulesPending = goals
+    this.rulesPending = true
+    this.goals = goals
     const off = onEngineEvent((e) => {
       if (e.type !== "caption") return
       this.caption.setText(e.text)
@@ -224,8 +233,8 @@ export class Hud extends Scene {
     this.scene.setVisible(viewState.ui !== "none")
     this.missionPanel.update(delta, vars.ReadyTimeLeft > 0)
     if (this.rulesPending && !isControlsOpen()) {
-      openRules(this.rulesPending)
-      this.rulesPending = null
+      openRules(this.goals, this.info)
+      this.rulesPending = false
     }
     this.announceWeapon()
     this.drawCinematic(delta)

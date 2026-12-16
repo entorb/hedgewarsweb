@@ -874,6 +874,10 @@ fieldset > .icon-btn {
   background: rgb(19 18 79);
 }
 
+.rules-info {
+  opacity: 0.8;
+}
+
 .rules-notice ul {
   margin: 0;
   padding-left: 1.2em;

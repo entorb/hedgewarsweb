@@ -32,7 +32,13 @@ export function buildSetup(): GameSetup | undefined {
   const weapons =
     state.weaponSets.find((w) => w.name === state.prefs.weapons) ?? state.weaponSets[0]
   if (!(scheme && weapons)) return undefined
-  return { map: { ...state.prefs.map }, scheme, ammo: weapons.ammo, teams: playingTeams() }
+  return {
+    map: { ...state.prefs.map },
+    scheme,
+    weaponsName: weapons.name,
+    ammo: weapons.ammo,
+    teams: playingTeams(),
+  }
 }
 
 // Why the game cannot start yet, or "" when it can
@@ -100,7 +106,10 @@ export function randomizeQuickRules(setup: GameSetup): void {
   const name = weaponForScheme(scheme.name) ?? "Default"
   const weapons = state.weaponSets.find((w) => w.name === name)
   setup.scheme = scheme
-  if (weapons) setup.ammo = weapons.ammo
+  if (weapons) {
+    setup.ammo = weapons.ammo
+    setup.weaponsName = weapons.name
+  }
 }
 
 // bumped on every preview refresh: a late image load must not replace a newer preview

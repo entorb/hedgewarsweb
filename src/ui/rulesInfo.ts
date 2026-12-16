@@ -1,5 +1,6 @@
 // One-line explanations for schemes and weapon sets on the setup screen (web add-on: Qt shows none).
 
+import type { GameSetup } from "../data/gameConfig.ts"
 import { i18n } from "../data/i18n.ts"
 import { defaultWeaponSets, type Scheme } from "../data/presets.ts"
 
@@ -50,4 +51,16 @@ export function weaponsInfo(name: string, schemeNames: readonly string[]): strin
   return defaultWeaponSets.some((w) => w.name === name)
     ? i18n("Made for the game style “%1”.", name)
     : i18n("Custom weapon set.")
+}
+
+// Scheme, weapon set, map and theme names for the start-of-game notice; unknown ones are omitted.
+export function setupLines(setup: GameSetup): string[] {
+  const { map, scheme, weaponsName } = setup
+  const lines = [
+    [i18n("Scheme"), scheme.name],
+    [i18n("Weapons"), weaponsName],
+    [i18n("Map"), map.map],
+    [i18n("Theme"), map.theme],
+  ]
+  return lines.flatMap(([label, name]) => (name ? [`${label}: ${name}`] : []))
 }

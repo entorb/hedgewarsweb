@@ -225,8 +225,8 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
     "fieldset",
     {},
     el("legend", {}, i18n("Teams")),
-    hogSlider(),
     teamCount(redraw),
+    hogSlider(),
     rows,
     iconButton("\u270E", i18n("Edit teams"), () => showTeamEditor(again)),
   )

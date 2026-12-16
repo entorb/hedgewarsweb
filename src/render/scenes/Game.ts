@@ -167,7 +167,7 @@ export class Game extends Scene {
         : undefined
     const st = state.settings
     resetViewState(landState.GameFlags, tagsFromFlags(st.tagName, st.tagHealth))
-    this.scene.launch("Hud")
+    this.scene.launch("Hud", { setup: this.setup })
     this.cleanup.push(
       attachSound(this, this.land.theme),
       playMusic(this, themeState.MusicFN),
