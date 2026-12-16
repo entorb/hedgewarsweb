@@ -7,6 +7,7 @@ import {
   GetCurAmmoEntry,
   getStoreCnt,
   ResetWeapons,
+  TurnStartAmmo,
 } from "./ammos.ts"
 import { AddCI, DeleteCI } from "./collisions.ts"
 import { ParseCommand } from "./commands.ts"
@@ -381,10 +382,18 @@ export function AfterSwitchHedgehog(): void {
   if (GetCurAmmoEntry(cur).Count === 0) cur.CurAmmoType = TAmmoType.amNothing
   activateHogGear(cur)
   if (!gf(gfDisableWind)) newWind()
+  autoSelectWeapon(cur)
   ApplyAmmoChanges(cur)
   startTurnTime(cur)
   vars.IsGetAwayTime = false
   announceReady(cur, team)
+}
+
+// web addition: a human hog starts with a usable weapon (original: amNothing on turn 1 and after the
+// last one is used up). shortcut: not sent to peers, v3 with Pascal clients must send it as /setweap.
+function autoSelectWeapon(cur: THedgehog): void {
+  if (cur.BotLevel === 0 && !vars.PlacingHogs && !vars.PlacingKings)
+    cur.CurAmmoType = TurnStartAmmo(cur)
 }
 
 // uTeams.pas:331 turn start announcement and ready delay

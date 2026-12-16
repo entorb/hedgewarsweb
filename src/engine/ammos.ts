@@ -332,6 +332,29 @@ function SwitchToFirstLegalAmmo(Hedgehog: THedgehog): void {
   Hedgehog.CurAmmoType = at(Ammo, slot, ammoidx).AmmoType
 }
 
+// web addition: weapon a local hog starts its turn with: the current one if still usable, else the
+// first usable in slot order (amSkip excluded so Fire never skips the turn by surprise)
+const selectable = (e: TAmmo): boolean =>
+  e.Count !== 0 && e.AmmoType !== TAmmoType.amNothing && !notYet(e)
+
+export function TurnStartAmmo(Hedgehog: THedgehog): TAmmoType {
+  const usable = (e: TAmmo): boolean => selectable(e) && e.AmmoType !== TAmmoType.amSkip
+  const cur = GetCurAmmoEntry(Hedgehog)
+  if (usable(cur)) return cur.AmmoType
+  for (const row of Hedgehog.Ammo as THHAmmo) for (const e of row) if (usable(e)) return e.AmmoType
+  return TAmmoType.amNothing
+}
+
+// web addition (gamepad LB/RB): previous/next selectable weapon in slot order, wrapping; from none
+// (or an unusable one) next = first, previous = last
+export function cycleWeapon(Hedgehog: THedgehog, step: 1 | -1): TAmmoType {
+  const list = (Hedgehog.Ammo as THHAmmo).flat().filter(selectable)
+  if (list.length === 0) return TAmmoType.amNothing
+  const i = list.findIndex((e) => e.AmmoType === Hedgehog.CurAmmoType)
+  if (i < 0) return (step > 0 ? list[0] : list.at(-1))?.AmmoType ?? TAmmoType.amNothing
+  return list[(i + step + list.length) % list.length]?.AmmoType ?? TAmmoType.amNothing
+}
+
 // uAmmos.pas:398 (caption text is built by the view from the event)
 export function ApplyAmmoChanges(Hedgehog: THedgehog): void {
   vars.TargetPoint.X = NoPointX
