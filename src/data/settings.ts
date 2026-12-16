@@ -1,6 +1,6 @@
 // User settings: one shared object, change notifications for the view and persistence (DONE.md §3.3).
 
-import type { Binds } from "../input/actions.ts"
+import type { Binds } from "./actionTypes.ts"
 import { load, save } from "./storage.ts"
 
 export interface Settings {

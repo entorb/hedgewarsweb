@@ -1,39 +1,8 @@
 // Action layer (DONE.md §3.3): input sources (keyboard now, touch/gamepad later) emit action names;
 // mapping actions to engine commands belongs to the engine command port (DONE.md §11).
-type Digit = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+import type { Action, Binds } from "../data/actionTypes.ts"
 
-export type Action =
-  | "left"
-  | "right"
-  | "up"
-  | "down"
-  | "precise"
-  | "jump"
-  | "backjump"
-  | "attack"
-  | "switch"
-  | "ammoMenu"
-  | "zoomIn"
-  | "zoomOut"
-  | "curUp"
-  | "curDown"
-  | "curLeft"
-  | "curRight"
-  | "put"
-  | "zoomReset"
-  | "findHog"
-  | "hideBars"
-  | "rotateTags"
-  | "mute"
-  | "volUp"
-  | "volDown"
-  | "gearInfo"
-  | "mission"
-  | `slot${Digit}`
-  | `timer${1 | 2 | 3 | 4 | 5}`
-
-// KeyboardEvent.code → action, one global map (no per-team keys).
-export type Binds = Readonly<Record<string, Action>>
+export type { Action, Binds }
 
 const fKeys = Object.fromEntries(
   Array.from({ length: 10 }, (_, i) => [`F${i + 1}`, `slot${i + 1}` as Action]),

@@ -141,7 +141,7 @@ export default defineConfig({
   plugins: [
     originalData(),
     VitePWA({
-      // new version waits until the player accepts it in the main menu (ui/pwa.ts checkForUpdate)
+      // new version waits until the player accepts it in the main menu (ui/core/pwa.ts checkForUpdate)
       registerType: "prompt",
       injectRegister: "auto",
       manifest: {
