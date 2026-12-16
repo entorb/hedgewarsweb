@@ -23,6 +23,40 @@ const canClose = (): boolean =>
 // Qt PageMain::randomTip, from the curated list (data/tips.ts)
 const randomTip = (): string => tips[Math.floor(Math.random() * tips.length)]?.[lang] ?? ""
 
+// Update notice under the title. iOS resumes a standalone PWA without re-rendering the menu, so
+// visibilitychange/pageshow re-check (throttled) while the menu title is still on screen.
+const UPDATE_CHECK_MS = 60_000
+let menuTitle: HTMLElement | null = null
+let lastUpdateCheck = 0
+let resumeHooked = false
+
+function offerUpdate(title: HTMLElement): void {
+  menuTitle = title
+  lastUpdateCheck = Date.now()
+  void checkForUpdate().then((sw) => {
+    if (sw && title.isConnected && !title.nextElementSibling?.matches(".update")) {
+      title.after(
+        button(i18n("Update available, reload"), () => applyUpdate(sw), {
+          class: "primary update",
+        }),
+      )
+    }
+  })
+  if (resumeHooked) return
+  resumeHooked = true
+  const onResume = (): void => {
+    if (menuTitle?.isConnected && Date.now() - lastUpdateCheck >= UPDATE_CHECK_MS) {
+      offerUpdate(menuTitle)
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") onResume()
+  })
+  globalThis.addEventListener("pageshow", (e) => {
+    if (e.persisted) onResume()
+  })
+}
+
 export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void {
   const start = (setup: GameSetup): void => {
     stopMenuMusic()
@@ -44,13 +78,7 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): void
         )
     })
     const title = el("h1", {}, "Hedgewars")
-    void checkForUpdate().then((sw) => {
-      if (sw) {
-        title.after(
-          button(i18n("Update available, reload"), () => applyUpdate(sw), { class: "primary" }),
-        )
-      }
-    })
+    offerUpdate(title)
     show(
       el(
         "nav",

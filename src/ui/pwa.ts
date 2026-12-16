@@ -60,6 +60,10 @@ export async function checkForUpdate(): Promise<ServiceWorker | null> {
   if (!(sw && reg)) {
     return null
   }
+  // iOS may have downloaded the update while the app was suspended
+  if (sw.controller && reg.waiting) {
+    return reg.waiting
+  }
   // vite-plugin-pwa periodic-update recipe: no check offline or while one is installing
   if (navigator.onLine && !reg.installing) {
     await reg.update().catch(() => undefined)

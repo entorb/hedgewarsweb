@@ -11,27 +11,38 @@ const W = 400
 const H = 160
 const NS = "http://www.w3.org/2000/svg"
 
-// siClanHealth: one line per team, x = turn, y = team health
-function healthGraph(samples: HealthSample[]): SVGElement | null {
+type HealthLine = { team: string; color: number; points: string }
+
+// siClanHealth: one line per team, x = turn, y = team health; null when there is nothing to draw
+export function healthLines(samples: HealthSample[]): HealthLine[] | null {
   if (samples.length < 2) return null
   const max = Math.max(1, ...samples.flatMap((s) => s.map((t) => t.health)))
   const xs = (i: number): number => (i / (samples.length - 1)) * W
+  return (samples.at(-1) ?? []).map((last, ti) => ({
+    team: last.team,
+    color: last.color,
+    points: samples
+      .map((s, i) => `${xs(i).toFixed(1)},${(H - ((s[ti]?.health ?? 0) / max) * H).toFixed(1)}`)
+      .join(" "),
+  }))
+}
+
+function healthGraph(samples: HealthSample[]): SVGElement | null {
+  const lines = healthLines(samples)
+  if (!lines) return null
   const svg = document.createElementNS(NS, "svg")
   svg.setAttribute("viewBox", `-2 -2 ${W + 4} ${H + 4}`)
   svg.setAttribute("class", "health-graph")
   svg.setAttribute("role", "img")
   svg.setAttribute("aria-label", i18n("Team health per turn"))
-  for (const [ti, last] of (samples.at(-1) ?? []).entries()) {
-    const pts = samples.map(
-      (s, i) => `${xs(i).toFixed(1)},${(H - ((s[ti]?.health ?? 0) / max) * H).toFixed(1)}`,
-    )
+  for (const l of lines) {
     const line = document.createElementNS(NS, "polyline")
     line.setAttribute("fill", "none")
-    line.setAttribute("stroke", css(last.color))
+    line.setAttribute("stroke", css(l.color))
     line.setAttribute("stroke-width", "2")
-    line.setAttribute("points", pts.join(" "))
+    line.setAttribute("points", l.points)
     const title = document.createElementNS(NS, "title")
-    title.textContent = last.team
+    title.textContent = l.team
     line.append(title)
     svg.append(line)
   }

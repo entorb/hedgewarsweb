@@ -80,7 +80,7 @@ describe("update check", () => {
     const waiting = {}
     const reg = stub({}, waiting)
     await expect(checkForUpdate()).resolves.toBe(waiting)
-    expect(reg.update).toHaveBeenCalledOnce()
+    expect(reg.update).not.toHaveBeenCalled() // already downloaded (iOS background)
   })
 
   it("ignores the first install (no controller)", async () => {

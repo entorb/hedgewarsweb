@@ -762,6 +762,7 @@ fieldset > .icon-btn {
 }
 
 .health-graph {
+  flex: none; /* a flex-column svg otherwise shrinks to 0 height in the scrolling menu */
   width: 100%;
   max-height: 12rem;
   background: rgb(0 0 0 / 30%);

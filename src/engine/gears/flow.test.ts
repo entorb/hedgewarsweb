@@ -165,6 +165,18 @@ describe("win detection", () => {
     runUntil(() => vars.GameState === TGameState.gsExit, 20_000)
   })
 
+  it("turnStart fires per turn so the stats health graph gets >= 2 samples", () => {
+    setupGame("health-samples")
+    waitTurn()
+    let turns = 0
+    const off = onEngineEvent((e) => {
+      if (e.type === "turnStart") turns++
+    })
+    nextTurn()
+    off()
+    expect(turns).toBe(1)
+  })
+
   it("both clans dead at once is a draw", () => {
     setupGame("draw")
     waitTurn()
