@@ -131,5 +131,18 @@ describe("gamepad", () => {
       poll()
       expect(log).toEqual(["left+", "left-"])
     })
+    it("stick and d-pad on the same direction release it once both are up", () => {
+      const pads = [{ ...fakePad(), axes: [-1, 0, 0, 0] }]
+      const { log, poll } = setup(pads, { menu: true })
+      poll()
+      pads[0] = { ...fakePad(14), axes: [-1, 0, 0, 0] }
+      poll()
+      pads[0] = fakePad(14)
+      poll()
+      expect(log).toEqual(["left+"])
+      pads[0] = fakePad()
+      poll()
+      expect(log).toEqual(["left+", "left-"])
+    })
   })
 })

@@ -142,26 +142,30 @@ const presses: Partial<Record<PadInput, Press>> = {
 export function createGamepad(handlers: PadHandlers): (muted?: boolean) => void {
   let prev: Set<PadInput> = new Set()
   const held = new Map<PadInput, Action>() // pressed input → action to release
+  // stick and d-pad can share an action (weapon menu): emit only the first press and last release
+  const active = (a: Action): boolean => [...held.values()].includes(a)
   const press = (input: PadInput): Action | undefined => {
     // A: put the target while choosing one, else jump
     if (input === "jump") return handlers.choosingTarget() ? "put" : "jump"
     const p = presses[input]
     return p ? p(handlers) : (input as Action) // presses holds every non-Action input
   }
+  const onEdge = (input: PadInput, down: boolean, muted: boolean): void => {
+    let action: Action | undefined
+    if (!down) {
+      action = held.get(input)
+    } else if (!muted) {
+      action = press(input)
+    }
+    if (action === undefined) return
+    const was = active(action)
+    if (down) held.set(input, action)
+    else held.delete(input)
+    if (was !== active(action)) handlers.emit(action, down)
+  }
   return (muted = false) => {
     const next = padsHeld()
-    for (const { input, down } of padEdges(prev, next)) {
-      let action: Action | undefined
-      if (!down) {
-        action = held.get(input)
-      } else if (!muted) {
-        action = press(input)
-      }
-      if (action === undefined) continue
-      if (down) held.set(input, action)
-      else held.delete(input)
-      handlers.emit(action, down)
-    }
+    for (const { input, down } of padEdges(prev, next)) onEdge(input, down, muted)
     prev = next
   }
 }
