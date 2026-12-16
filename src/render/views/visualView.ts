@@ -190,7 +190,10 @@ export class VisualView {
   >()
   private readonly lines: GameObjects.Graphics
 
-  constructor(private readonly scene: Scene) {
+  private readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
     view.scene = scene
     this.lines = scene.add.graphics().setDepth(9)
   }

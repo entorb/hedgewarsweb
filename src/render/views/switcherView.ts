@@ -16,7 +16,10 @@ export class SwitcherView {
   private readonly back: GameObjects.Sprite
   private readonly front: GameObjects.Sprite
 
-  constructor(private readonly scene: Scene) {
+  private readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
     const mk = (): GameObjects.Sprite =>
       scene.add.sprite(0, 0, "__DEFAULT").setDepth(8).setVisible(false)
     this.back = mk()

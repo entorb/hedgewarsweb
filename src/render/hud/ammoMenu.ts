@@ -147,7 +147,10 @@ export class AmmoMenu {
   private cells: TAmmo[][] = [] // shown entries per row
   private hl: Cell = { row: 0, col: 0 }
 
-  constructor(private readonly scene: Scene) {
+  private readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
     this.root = scene.add.container(0, 0).setVisible(false).setDepth(20)
     this.label = scene.add.text(0, 0, "", {
       fontFamily: FONT,

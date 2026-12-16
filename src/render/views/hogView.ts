@@ -107,7 +107,7 @@ function animHandFrame(ammo: TAmmoType, g: TGear, now: number, sign: number): nu
       return Math.trunc(now / 125) % 4
   }
 }
-const airHands = new Set([
+const airHands = new Set<TAmmoType>([
   TAmmoType.amAirAttack,
   TAmmoType.amMineStrike,
   TAmmoType.amNapalm,
@@ -118,9 +118,9 @@ const wholeHog: Partial<Record<TAmmoType, [TSprite, number]>> = {
   [TAmmoType.amWhip]: [TSprite.sprWhip, 0],
   [TAmmoType.amHammer]: [TSprite.sprHammer, 1],
 }
-const batAmmo = new Set([TAmmoType.amBaseballBat])
+const batAmmo = new Set<TAmmoType>([TAmmoType.amBaseballBat])
 // whole-hog replacements drawn with DrawSpriteRotatedF in Pascal (frame 0); the air hand is not framed
-const framedHides = new Set([TSprite.sprTeleport, TSprite.sprWhip, TSprite.sprHammer])
+const framedHides = new Set<TSprite>([TSprite.sprTeleport, TSprite.sprWhip, TSprite.sprHammer])
 
 export const hogSprites = [
   ...Object.values(handSprites),
@@ -522,7 +522,7 @@ function showOverlays(scene: Scene, g: TGear, layers: HogLayers): void {
     .setAlpha(Math.min(255, 127 + Math.trunc(frozen / 800)) / 255)
 }
 
-const ALT_KINDS = new Set([TGearType.gtJetpack, TGearType.gtRope, TGearType.gtParachute])
+const ALT_KINDS = new Set<TGearType>([TGearType.gtJetpack, TGearType.gtRope, TGearType.gtParachute])
 
 // uGearsRender.pas:178 DrawSelectedWeapon: ammo icon next to the driven hog, or the alt-use icon during jetpack/rope/parachute
 function selectedIcon(

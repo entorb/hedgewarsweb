@@ -27,18 +27,19 @@ export interface LandRect {
 }
 
 // uLandGraphics.pas:26 fillType
-export enum fillType {
-  nullPixel = 0,
-  backgroundPixel = 1,
-  ebcPixel = 2,
-  icePixel = 3,
-  addNotHHObj = 4,
-  removeNotHHObj = 5,
-  addHH = 6,
-  removeHH = 7,
-  setCurrentHog = 8,
-  removeCurrentHog = 9,
-}
+export const fillType = {
+  nullPixel: 0,
+  backgroundPixel: 1,
+  ebcPixel: 2,
+  icePixel: 3,
+  addNotHHObj: 4,
+  removeNotHHObj: 5,
+  addHH: 6,
+  removeHH: 7,
+  setCurrentHog: 8,
+  removeCurrentHog: 9,
+} as const
+export type fillType = (typeof fillType)[keyof typeof fillType]
 
 // uLandGraphics.pas:181 gear collision cases of FillLandCircleLineFT (Land mask only)
 function gearFillValue(v: number, fill: fillType): number {

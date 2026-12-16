@@ -13,11 +13,10 @@ export class WrapView {
   private readonly mask: number
   private readonly skip: Set<GameObjects.GameObject>
 
-  constructor(
-    private readonly scene: Scene,
-    land: LandView,
-    skip: GameObjects.GameObject[],
-  ) {
+  private readonly scene: Scene
+
+  constructor(scene: Scene, land: LandView, skip: GameObjects.GameObject[]) {
+    this.scene = scene
     const pw = landState.playWidth
     const main = scene.cameras.main
     this.replicas = [-pw, pw].map((dx) => {

@@ -265,7 +265,10 @@ export class GearView {
   private readonly hook: GameObjects.Sprite
   private readonly nodes: RopeNodes
 
-  constructor(private readonly scene: Scene) {
+  private readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
     this.crosshairOutline = scene.add
       .sprite(0, 0, "crosshair")
       .setDepth(5.9)

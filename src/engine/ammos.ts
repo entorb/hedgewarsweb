@@ -52,7 +52,7 @@ const emptyAmmo = (): TAmmo => ({
   NumPerTurn: 0,
   Timer: 0,
   Pos: 0,
-  AmmoType: TAmmoType.amNothing,
+  AmmoType: TAmmoType.amNothing as TAmmoType,
   AttackVoice: 0,
   Bounciness: 0,
 })
@@ -60,7 +60,7 @@ const newStore = (): THHAmmo =>
   Array.from({ length: cMaxSlotIndex + 1 }, () =>
     Array.from({ length: cMaxSlotAmmoIndex + 1 }, emptyAmmo),
   )
-const ammoz = (a: TAmmoType) => vars.Ammoz[a] as (typeof vars.Ammoz)[number]
+const ammoz = (a: number) => vars.Ammoz[a] as (typeof vars.Ammoz)[number]
 const at = (Ammo: THHAmmo, slot: number, i: number): TAmmo => (Ammo[slot] as TAmmo[])[i] as TAmmo
 
 // uAmmos.pas:540 initModule
@@ -127,7 +127,7 @@ function disabledByScheme(a: TAmmoType): boolean {
 }
 
 // uAmmos.pas:80 per-type count of the new store (also updates Ammoz probability/delay/reinforcement)
-function storeCount(a: TAmmoType): { count: number; initial: number } {
+function storeCount(a: number): { count: number; initial: number } {
   if (a === TAmmoType.amNothing) return { count: AMMO_INFINITE, initial: AMMO_INFINITE }
   const z = ammoz(a)
   z.Probability = probabilityLevels[digit(state.ammoProbability, a)] as number
@@ -139,7 +139,7 @@ function storeCount(a: TAmmoType): { count: number; initial: number } {
     z.Probability = 0
   }
   if (z.NumberInCase === 0) z.Probability = 0
-  if (disabledByScheme(a)) {
+  if (disabledByScheme(a as TAmmoType)) {
     cnt = 0
     z.Probability = 0
   }

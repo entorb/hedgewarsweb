@@ -73,11 +73,12 @@ export interface TBonus {
   Radius: number
   Score: number
 }
-export enum TJumpType {
-  jmpNone = 0,
-  jmpHJump = 1,
-  jmpLJump = 2,
-}
+export const TJumpType = {
+  jmpNone: 0,
+  jmpHJump: 1,
+  jmpLJump: 2,
+} as const
+export type TJumpType = (typeof TJumpType)[keyof typeof TJumpType]
 export interface TGoInfo {
   Ticks: number
   FallPix: number
@@ -93,7 +94,7 @@ const newTarget = (): TTarget => ({
   skip: false,
   matters: false,
   dead: false,
-  Kind: TGearType.gtHedgehog,
+  Kind: TGearType.gtHedgehog as TGearType,
 })
 
 // unit globals (+1 target slot: RateExplosion adds the thinking hog at ar[Count])
@@ -187,7 +188,7 @@ function AddWalkBonus(X: number, Y: number, Radius: number, Score: number): void
   if (b.Count < div(MAXBONUS, 8)) b.ar[b.Count++] = { X, Y, Radius, Score }
 }
 
-const activityKinds = new Set([
+const activityKinds = new Set<TGearType>([
   TGearType.gtGrenade,
   TGearType.gtClusterBomb,
   TGearType.gtGasBomb,

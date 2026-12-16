@@ -278,8 +278,8 @@ export class Hud extends Scene {
   // uWorld.pas:1788 screen fade (start, Sudden Death flash, end of game), Lag = real ms.
   // Engine only requests a fade (mode + start value + speed); the view animates a local copy.
   private readonly fadeState = {
-    seen: TScreenFade.sfNone,
-    mode: TScreenFade.sfNone,
+    seen: TScreenFade.sfNone as TScreenFade,
+    mode: TScreenFade.sfNone as TScreenFade,
     value: 0,
     speed: 0,
   }

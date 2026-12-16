@@ -271,7 +271,7 @@ const layerOf: Partial<Record<TVisualGearType, number>> = {
   [TVisualGearType.vgtStraightShot]: 3,
 }
 
-const traceKinds = new Set([
+const traceKinds = new Set<TVisualGearType>([
   TVisualGearType.vgtBeeTrace,
   TVisualGearType.vgtSmokeTrace,
   TVisualGearType.vgtEvilTrace,

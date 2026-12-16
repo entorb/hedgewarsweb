@@ -34,7 +34,7 @@ export const state = {
     map: {
       seed: randomSeed(),
       theme: "Nature",
-      mapgen: TMapGen.mgRandom,
+      mapgen: TMapGen.mgRandom as TMapGen,
       templateFilter: 0,
       featureSize: 12,
       mazeSize: 0,

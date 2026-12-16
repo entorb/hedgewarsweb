@@ -144,26 +144,27 @@ import {
 } from "./utils.ts"
 
 // uGears.pas:62 step
-export enum TStep {
-  stInit = 0,
-  stDelay1 = 1,
-  stChDmg = 2,
-  stSweep = 3,
-  stTurnStats = 4,
-  stChWin1 = 5,
-  stTurnReact = 6,
-  stDelay2 = 7,
-  stChWin2 = 8,
-  stWater = 9,
-  stChWin3 = 10,
-  stChKing = 11,
-  stSuddenDeath = 12,
-  stDelay3 = 13,
-  stHealth = 14,
-  stSpawn = 15,
-  stDelay4 = 16,
-  stNTurn = 17,
-}
+export const TStep = {
+  stInit: 0,
+  stDelay1: 1,
+  stChDmg: 2,
+  stSweep: 3,
+  stTurnStats: 4,
+  stChWin1: 5,
+  stTurnReact: 6,
+  stDelay2: 7,
+  stChWin2: 8,
+  stWater: 9,
+  stChWin3: 10,
+  stChKing: 11,
+  stSuddenDeath: 12,
+  stDelay3: 13,
+  stHealth: 14,
+  stSpawn: 15,
+  stDelay4: 16,
+  stNTurn: 17,
+} as const
+export type TStep = (typeof TStep)[keyof typeof TStep]
 
 const delayInit = 50
 const delaySDStart = 1600
@@ -178,7 +179,7 @@ const fresh = () => ({
   skipFlag: false,
   delay: 0,
   delay2: 0,
-  step: TStep.stDelay1,
+  step: TStep.stDelay1 as TStep,
   NewTurnTick: 0xff_ff_ff_ff,
 })
 export const processState = fresh()

@@ -23,7 +23,11 @@ export class MissionPanel {
   private held = false // isShowMission
   private force = false // isForceMission
 
-  constructor(private readonly scene: Scene) {}
+  private readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
+  }
 
   // ms 0 = default; force: releasing the mission key does not hide it
   show(m: Mission, ms = 0, force = false): void {

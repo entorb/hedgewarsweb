@@ -89,7 +89,7 @@ function playNotes(Gear: TGear): void {
   const hh = vars.CurrentHedgehog
   const hog = hh?.Gear
   if (hog == null || (hog.Message & gmSlot) === 0) return
-  if (hog.MsgParam >= 0 && hog.MsgParam <= 8) PlaySound(TSound.sndPiano0 + hog.MsgParam)
+  if (hog.MsgParam >= 0 && hog.MsgParam <= 8) PlaySound((TSound.sndPiano0 + hog.MsgParam) as TSound)
   AddVisualGear(hwRound(Gear.X), hwRound(Gear.Y), TVisualGearType.vgtNote)
   hog.MsgParam = 0
   hog.Message &= ~gmSlot

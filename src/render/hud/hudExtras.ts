@@ -39,7 +39,10 @@ export class HudExtras {
   private readonly countdown: GameObjects.Text
   private readonly arrows: GameObjects.Graphics
 
-  constructor(private readonly scene: Scene) {
+  private readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
     const style = { fontFamily: "sans-serif", color: "#fff", stroke: "#000" }
     this.countdown = scene.add
       .text(0, 0, "", { ...style, fontSize: "96px", fontStyle: "bold", strokeThickness: 10 })

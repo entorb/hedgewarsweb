@@ -16,7 +16,9 @@ const dirs: Record<SpritePath, string> = {
   CurrTheme: "",
 }
 
-export const spriteKey = (spr: TSprite): string => `spr${Spr[spr]}`
+// generated enum: values are 0..n in key order
+const sprNames = Object.keys(Spr)
+export const spriteKey = (spr: TSprite): string => `spr${sprNames[spr]}`
 
 function url(spr: TSprite, theme: string, useAlt: boolean): string {
   const d = SpritesData[spr] as (typeof SpritesData)[number]

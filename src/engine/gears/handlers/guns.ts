@@ -99,7 +99,7 @@ export function doStepShotIdle(Gear: TGear): void {
 }
 
 // kinds a shotgun blast pushes and damages (uGearsUtils.pas ShotgunShot first case branch)
-const shotgunTargets = new Set([
+const shotgunTargets = new Set<TGearType>([
   TGearType.gtHedgehog,
   TGearType.gtMine,
   TGearType.gtSMine,

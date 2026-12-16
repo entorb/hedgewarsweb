@@ -518,7 +518,7 @@ export function doStepDroplet(Gear: TVisualGear, Steps: number): void {
   Gear.dY += vars.cGravityf * Steps
   if (CheckCoordInWater(Math.round(Gear.X), Math.round(Gear.Y))) {
     DeleteVisualGear(Gear)
-    PlaySound(TSound.sndDroplet1 + visualRandom(3))
+    PlaySound((TSound.sndDroplet1 + visualRandom(3)) as TSound)
   }
 }
 

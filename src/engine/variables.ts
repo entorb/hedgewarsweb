@@ -12,8 +12,8 @@ const cMaxWindSpeedInit = hw(false, 0, 1_073_742) // 0.00025
 // uVariables.pas:2869 initModule defaults
 const defaults = () => ({
   GameTicks: 0,
-  GameState: TGameState.gsLandGen,
-  GameType: TGameType.gmtLocal,
+  GameState: TGameState.gsLandGen as TGameState,
+  GameType: TGameType.gmtLocal as TGameType,
   InputMask: 0xff_ff_ff_ff,
   CheckSum: 0,
   OuchTauntTimer: 0,

@@ -24,7 +24,10 @@ export class UtilityIcons {
   private readonly bg: GameObjects.Graphics
   private readonly sprites: GameObjects.Sprite[]
 
-  constructor(private readonly scene: Scene) {
+  private readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
     this.bg = scene.add.graphics()
     this.sprites = ICONS.map((a) =>
       scene.add

@@ -35,12 +35,12 @@ import { AddGear, DeleteGear } from "./list.ts"
 import { CountGears, doMakeExplosion, FindPlace, HHHeal, IncHogHealth } from "./utils.ts"
 
 const HighAmmo = TAmmoType.amMinigun
-const isUtility = (a: TAmmoType): boolean =>
+const isUtility = (a: number): boolean =>
   ((vars.Ammoz[a]?.Ammo.Propz ?? 0) & ammoprop_Utility) !== 0
-const prob = (a: TAmmoType): number => vars.Ammoz[a]?.Probability ?? 0
+const prob = (a: number): number => vars.Ammoz[a]?.Probability ?? 0
 
 // weighted pick over the ammo types matching `ok` (Pascal: i starts at Low = amNothing, inc first)
-function pickWeighted(ok: (a: TAmmoType) => boolean): TAmmoType {
+function pickWeighted(ok: (a: number) => boolean): TAmmoType {
   let tot = 0
   for (let a = 0; a <= HighAmmo; a++) if (ok(a)) tot += prob(a)
   let i = TAmmoType.amNothing

@@ -124,11 +124,9 @@ function originalData(): Plugin {
 export default defineConfig({
   base: "./",
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes("node_modules/phaser")) return "phaser"
-        },
+        codeSplitting: { groups: [{ name: "phaser", test: /node_modules[\\/]phaser/u }] },
         // own folder: the service worker precaches only German, the rest on first use
         chunkFileNames: (c) =>
           c.facadeModuleId?.includes("/src/data/lang/")

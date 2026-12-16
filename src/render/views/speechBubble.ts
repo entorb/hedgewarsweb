@@ -68,7 +68,7 @@ function put(ctx: CanvasRenderingContext2D, src: CanvasImageSource, spr: TSprite
 
 // edges along the four sides; side edges are the top edge rotated clockwise (outline outwards)
 function drawEdges(ctx: CanvasRenderingContext2D, src: CanvasImageSource, d: number[]): void {
-  const [edge = 0, ew = 0, eh = 0, cw = 0, ch = 0, rw = 0, th = 0] = d
+  const [edge = 0, ew = 0, eh = 0, cw = 0, ch = 0, rw = 0, th = 0] = d as [TSprite, ...number[]]
   for (let x = cw; x < rw - cw - 1; x += ew) {
     put(ctx, src, edge, [x, 0])
     put(ctx, src, edge, [x, th + ch * 2 - eh - 1, 1, -1])

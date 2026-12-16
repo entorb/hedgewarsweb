@@ -153,7 +153,7 @@ export const ForcePlaceOnLand = (
 ): boolean =>
   TryPlaceOnLand(cpX, cpY, Obj, { ...opts, doPlace: true, outOfMap: false, force: true })
 
-const underSpriteKinds = new Set([
+const underSpriteKinds = new Set<TGearType>([
   TGearType.gtCase,
   TGearType.gtExplosives,
   TGearType.gtTarget,

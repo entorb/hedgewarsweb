@@ -23,10 +23,10 @@ export const landState = {
   hasGirders: false,
   MaxHedgehogs: 0,
   disableLandBack: false,
-  cMapGen: TMapGen.mgRandom,
+  cMapGen: TMapGen.mgRandom as TMapGen,
   cTemplateFilter: 0,
   cFeatureSize: 12,
-  WorldEdge: TWorldEdge.weNone,
+  WorldEdge: TWorldEdge.weNone as TWorldEdge,
   GameFlags: 0,
   cReducedQuality: 0,
 }

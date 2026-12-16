@@ -71,13 +71,18 @@ class Parallax {
   private readonly left?: GameObjects.TileSprite
   private readonly right?: GameObjects.TileSprite
 
+  private readonly land: LandBuild
+  private readonly divisor: number
+
   constructor(
     scene: Scene,
-    private readonly land: LandBuild,
+    land: LandBuild,
     names: { main: string; left: string; right: string },
-    private readonly divisor: number, // Shift = (WorldDx + LAND_WIDTH div 2) * 3 div divisor
+    divisor: number, // Shift = (WorldDx + LAND_WIDTH div 2) * 3 div divisor
     depth: number,
   ) {
+    this.land = land
+    this.divisor = divisor
     const make = (name: string): GameObjects.TileSprite | undefined => {
       const k = key(land.theme, name)
       if (!scene.textures.exists(k)) return undefined
@@ -177,10 +182,12 @@ export class Backdrop {
   private readonly edge?: GameObjects.Graphics
   private sdSky = false
 
-  constructor(
-    private readonly scene: Scene,
-    private readonly land: LandBuild,
-  ) {
+  private readonly scene: Scene
+  private readonly land: LandBuild
+
+  constructor(scene: Scene, land: LandBuild) {
+    this.scene = scene
+    this.land = land
     scene.cameras.main.setBackgroundColor(land.sky)
     this.parallax = [
       new Parallax(scene, land, { main: "Sky", left: "SkyL", right: "SkyR" }, 8, -20),

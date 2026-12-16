@@ -142,7 +142,7 @@ export function doStepFirePunch(Gear: TGear): void {
   Gear.dY = hwSub(_0, _0_9)
   Gear.doStep = doStepFirePunchWork
   tunnel(hwSub(HHGear.X, int2hwFloat(cHHRadius)), hwAdd(HHGear.Y, _1), cHHRadius * 4, 5)
-  PlaySound(TSound.sndFirePunch1 + GetRandom(6), hh.Team.voicepack)
+  PlaySound((TSound.sndFirePunch1 + GetRandom(6)) as TSound, hh.Team.voicepack)
 }
 
 // uGearsHandlersMess.pas:2653 doStepIdle
@@ -280,7 +280,11 @@ function hammerHit(Gear: TGear, tmp: TGear): void {
   }
 }
 
-const hammerTargets = new Set([TGearType.gtHedgehog, TGearType.gtMine, TGearType.gtExplosives])
+const hammerTargets = new Set<TGearType>([
+  TGearType.gtHedgehog,
+  TGearType.gtMine,
+  TGearType.gtExplosives,
+])
 
 // uGearsHandlersMess.pas:6028 doStepHammer
 export function doStepHammer(Gear: TGear): void {

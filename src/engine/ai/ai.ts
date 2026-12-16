@@ -289,7 +289,7 @@ function TestAmmos(Actions: TActions, Me: TGear, rareChecks: boolean): void {
     let a = aa
     do {
       if (canTest(a, i, rareChecks)) tryAmmo(c, a, targ)
-      a = a === HighAmmo ? TAmmoType.amNothing : a + 1
+      a = a === HighAmmo ? TAmmoType.amNothing : ((a + 1) as TAmmoType)
     } while (!(a === aa || (vars.CurrentHedgehog?.MultiShootAttacks ?? 0) > 0 || stopped()))
   }
 }

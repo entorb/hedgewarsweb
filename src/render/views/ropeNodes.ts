@@ -8,7 +8,11 @@ import { frameIndex, spriteKey } from "../assets/spriteStore.ts"
 export class RopeNodes {
   private readonly pool: GameObjects.Sprite[] = []
 
-  constructor(private readonly scene: Scene) {}
+  private readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
+  }
 
   get available(): boolean {
     return this.scene.textures.exists(spriteKey(TSprite.sprRopeNode))

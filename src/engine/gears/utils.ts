@@ -387,7 +387,7 @@ const pick = (a: TSound[]): TSound => a[visualRandom(a.length)] as TSound
 export function HHHurt(Hedgehog: THedgehog, Source: TDamageSource, Damage: number): void {
   if (Hedgehog.Effects[THogEffect.heFrozen] !== 0) return
   const vp = Hedgehog.Team.voicepack
-  const bump = [
+  const bump: TDamageSource[] = [
     TDamageSource.dsFall,
     TDamageSource.dsBullet,
     TDamageSource.dsShove,
@@ -1173,8 +1173,8 @@ export function AddBounceEffectForGear(_Gear: TGear): void {
   PlaySound(TSound.sndMelonImpact)
 }
 
-const dodgeKinds = new Set([TGearType.gtRope, TGearType.gtJetpack, TGearType.gtBirdy])
-const hitOrderKinds = new Set([
+const dodgeKinds = new Set<TGearType>([TGearType.gtRope, TGearType.gtJetpack, TGearType.gtBirdy])
+const hitOrderKinds = new Set<TGearType>([
   TGearType.gtDEagleShot,
   TGearType.gtSniperRifleShot,
   TGearType.gtMinigunBullet,
@@ -1183,12 +1183,12 @@ const hitOrderKinds = new Set([
   TGearType.gtWhip,
   TGearType.gtShover,
 ])
-const gunBulletKinds = new Set([
+const gunBulletKinds = new Set<TGearType>([
   TGearType.gtDEagleShot,
   TGearType.gtSniperRifleShot,
   TGearType.gtMinigunBullet,
 ])
-const shoveKinds = new Set([
+const shoveKinds = new Set<TGearType>([
   TGearType.gtHedgehog,
   TGearType.gtMine,
   TGearType.gtAirMine,

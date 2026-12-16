@@ -842,7 +842,11 @@ function drivenMoving(HHGear: TGear, hh: THedgehog): void {
   }
 }
 
-const multiShootGuns = new Set([TAmmoType.amShotgun, TAmmoType.amDEagle, TAmmoType.amSniperRifle])
+const multiShootGuns = new Set<TAmmoType>([
+  TAmmoType.amShotgun,
+  TAmmoType.amDEagle,
+  TAmmoType.amSniperRifle,
+])
 
 // uGearsHedgehog.pas:1290 AllInactive bookkeeping
 function drivenInactive(HHGear: TGear, hh: THedgehog): void {

@@ -1,26 +1,27 @@
 // uLocale.pas GetEventString/TEventId + en.txt section 02.
 import { GetRandom } from "./random.ts"
 
-export enum TEventId {
-  eidDied = 0,
-  eidDrowned = 1,
-  eidRoundStart = 2,
-  eidRoundWin = 3,
-  eidRoundDraw = 4,
-  eidNewHealthPack = 5,
-  eidNewAmmoPack = 6,
-  eidNewUtilityPack = 7,
-  eidTurnSkipped = 8,
-  eidHurtSelf = 9,
-  eidHomerun = 10,
-  eidGone = 11,
-  eidPoisoned = 12,
-  eidResurrected = 13,
-  eidKamikaze = 14,
-  eidTimeTravelEnd = 15,
-  eidTimeout = 16,
-  eidKingDied = 17,
-}
+export const TEventId = {
+  eidDied: 0,
+  eidDrowned: 1,
+  eidRoundStart: 2,
+  eidRoundWin: 3,
+  eidRoundDraw: 4,
+  eidNewHealthPack: 5,
+  eidNewAmmoPack: 6,
+  eidNewUtilityPack: 7,
+  eidTurnSkipped: 8,
+  eidHurtSelf: 9,
+  eidHomerun: 10,
+  eidGone: 11,
+  eidPoisoned: 12,
+  eidResurrected: 13,
+  eidKamikaze: 14,
+  eidTimeTravelEnd: 15,
+  eidTimeout: 16,
+  eidKingDied: 17,
+} as const
+export type TEventId = (typeof TEventId)[keyof typeof TEventId]
 
 // Variant count per id in 1.0.3 en.txt (uLocale trevt_n): GetEventString consumes the synced
 // GetRandom(n), so n must not depend on whether the view loaded the locale (eventStrings.test.ts checks it).

@@ -16,10 +16,13 @@ import { actionBar, backButton, button, el, input, show } from "../core/dom.ts"
 import { savePrefs, saveWeaponSets, state } from "../core/state.ts"
 import { openAlert, openConfirm } from "../overlays/dialog.ts"
 
+// generated enum: values are 0..n in key order
+const sidNames = Object.keys(TAmmoStrId)
+
 // as ammos.ts ammoName, but without the engine state that is only set up inside a game
 const weaponName = (type: number): string =>
   tr(0, AmmozInit[type]?.NameId ?? 0) ||
-  (TAmmoStrId[AmmozInit[type]?.NameId ?? 0]?.slice(3).replace(/([a-z])([A-Z])/gu, "$1 $2") ?? "")
+  (sidNames[AmmozInit[type]?.NameId ?? 0]?.slice(3).replace(/([a-z])([A-Z])/gu, "$1 $2") ?? "")
 
 function weaponRow(set: WeaponSet, index: number): HTMLElement {
   return el(

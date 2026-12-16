@@ -468,7 +468,9 @@ export function TestCollisionXKick(Gear: TGear, Dir: number): number {
     const c = cinfos[i] as TCollisionEntry
     const k = c.cGear
     const kickable =
-      ([TGearType.gtHedgehog, TGearType.gtMine, TGearType.gtKnife].includes(k.Kind) &&
+      (([TGearType.gtHedgehog, TGearType.gtMine, TGearType.gtKnife] as TGearType[]).includes(
+        k.Kind,
+      ) &&
         (Gear.State & gstNotKickable) === 0) ||
       (k.Kind === TGearType.gtExplosives && (k.State & gsttmpFlag) !== 0)
     if (
@@ -502,9 +504,14 @@ export function TestCollisionYKick(Gear: TGear, Dir: number): number {
       Gear !== k &&
       myr > c.Y !== Dir > 0 &&
       (Gear.State & gstNotKickable) === 0 &&
-      [TGearType.gtHedgehog, TGearType.gtMine, TGearType.gtKnife, TGearType.gtExplosives].includes(
-        k.Kind,
-      ) &&
+      (
+        [
+          TGearType.gtHedgehog,
+          TGearType.gtMine,
+          TGearType.gtKnife,
+          TGearType.gtExplosives,
+        ] as TGearType[]
+      ).includes(k.Kind) &&
       sqr(mx - c.X) + sqr(my - c.Y) <= sqr(c.Radius + Gear.Radius + 2)
     ) {
       const dX =

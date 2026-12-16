@@ -32,7 +32,10 @@ export class FingerView {
   private readonly front: GameObjects.Sprite
   private alpha = 0
 
-  constructor(private readonly scene: Scene) {
+  private readonly scene: Scene
+
+  constructor(scene: Scene) {
+    this.scene = scene
     const mk = (): GameObjects.Sprite =>
       scene.add.sprite(0, 0, "__DEFAULT").setDepth(8).setScale(SCALE).setVisible(false)
     this.back = mk()

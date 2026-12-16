@@ -6,31 +6,32 @@ import * as C from "../../engine/consts.ts"
 import { landState } from "../../engine/land/land.ts"
 import { vars } from "../../engine/variables.ts"
 
-enum Gid {
-  Caption = 0,
-  SubCaption = 1,
-  PlaceKing = 2,
-  LowGravity = 3,
-  Invulnerable = 4,
-  Vampiric = 5,
-  Karma = 6,
-  King = 7,
-  PlaceHog = 8,
-  Artillery = 9,
-  SolidLand = 10,
-  SharedAmmo = 11,
-  MineTimer = 12,
-  NoMineTimer = 13,
-  RandomMineTimer = 14,
-  DamageModifier = 15,
-  ResetHealth = 16,
-  AISurvival = 17,
-  InfAttack = 18,
-  ResetWeps = 19,
-  PerHogAmmo = 20,
-  TagTeam = 21,
-  MoreWind = 22,
-}
+const Gid = {
+  Caption: 0,
+  SubCaption: 1,
+  PlaceKing: 2,
+  LowGravity: 3,
+  Invulnerable: 4,
+  Vampiric: 5,
+  Karma: 6,
+  King: 7,
+  PlaceHog: 8,
+  Artillery: 9,
+  SolidLand: 10,
+  SharedAmmo: 11,
+  MineTimer: 12,
+  NoMineTimer: 13,
+  RandomMineTimer: 14,
+  DamageModifier: 15,
+  ResetHealth: 16,
+  AISurvival: 17,
+  InfAttack: 18,
+  ResetWeps: 19,
+  PerHogAmmo: 20,
+  TagTeam: 21,
+  MoreWind: 22,
+} as const
+type Gid = (typeof Gid)[keyof typeof Gid]
 
 // untranslated fallback (en.txt 05:NN)
 const EN: readonly string[] = [

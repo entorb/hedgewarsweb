@@ -57,25 +57,25 @@ import { DeleteGear } from "../list.ts"
 import { DxDy2Angle, WorldWrap } from "../utils.ts"
 import { spawnBulletTrail } from "./guns.ts"
 
-const noPortKinds = new Set([
+const noPortKinds = new Set<TGearType>([
   TGearType.gtPortal,
   TGearType.gtRope,
   TGearType.gtAirAttack,
   TGearType.gtIceGun,
 ])
-const bulletKinds = new Set([
+const bulletKinds = new Set<TGearType>([
   TGearType.gtShotgunShot,
   TGearType.gtDEagleShot,
   TGearType.gtSniperRifleShot,
   TGearType.gtSineGunShot,
   TGearType.gtMinigunBullet,
 ])
-const trailKinds = new Set([
+const trailKinds = new Set<TGearType>([
   TGearType.gtDEagleShot,
   TGearType.gtSniperRifleShot,
   TGearType.gtMinigunBullet,
 ])
-const noJiggleKinds = new Set([
+const noJiggleKinds = new Set<TGearType>([
   TGearType.gtPortal,
   TGearType.gtAirAttack,
   TGearType.gtKnife,

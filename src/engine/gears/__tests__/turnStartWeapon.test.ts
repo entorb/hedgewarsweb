@@ -45,7 +45,7 @@ it("cycles selectable weapons across slots, wrapping, skipping empty and delayed
   setupGame("turnweap")
   waitTurn()
   const hh = vars.CurrentHedgehog as THedgehog
-  for (let a = 1; a <= TAmmoType.amMinigun; a++) SetAmmo(hh, a, 0)
+  for (let a = 1; a <= TAmmoType.amMinigun; a++) SetAmmo(hh, a as TAmmoType, 0)
   for (const a of [TAmmoType.amBazooka, TAmmoType.amGrenade, TAmmoType.amAirAttack])
     SetAmmo(hh, a, 1)
   const air = vars.Ammoz[TAmmoType.amAirAttack] as { SkipTurns: number }
