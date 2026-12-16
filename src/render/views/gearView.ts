@@ -736,18 +736,34 @@ export class GearView {
       this.nodes.hide()
       return
     }
-    const pts = RopePoints.ar
-      .slice(0, RopePoints.Count)
-      .map((p) => ({ x: hwRound(p.X), y: hwRound(p.Y) }))
-    pts.push({ x: hwRound(g.X), y: hwRound(g.Y) }, { x: hwRound(hog.X), y: hwRound(hog.Y) })
-    if (this.nodes.available) this.nodes.draw(pts)
-    else this.drawRopeLines(pts, g.Tint >>> 8)
+    const pts = this.ropePts
+    const n = RopePoints.Count
+    for (let i = 0; i < n; i++) {
+      const p = RopePoints.ar[i]
+      if (p) this.ropePoint(i, hwRound(p.X), hwRound(p.Y))
+    }
+    this.ropePoint(n, hwRound(g.X), hwRound(g.Y))
+    this.ropePoint(n + 1, hwRound(hog.X), hwRound(hog.Y))
+    if (this.nodes.available) this.nodes.draw(pts, n + 2)
+    else this.drawRopeLines(pts, n + 2, g.Tint >>> 8)
     const first = pts[0] as { x: number; y: number }
     const angle = RopePoints.Count > 0 ? RopePoints.HookAngle : dxDy2Angle(g)
     this.hook.setPosition(first.x, first.y).setAngle(angle)
   }
 
-  private drawRopeLines(pts: readonly { x: number; y: number }[], tint: number): void {
+  // grow-only scratch polyline (valid up to the length passed along)
+  private readonly ropePts: { x: number; y: number }[] = []
+  private ropePoint(i: number, x: number, y: number): void {
+    const p = this.ropePts[i]
+    if (p) {
+      p.x = x
+      p.y = y
+    } else {
+      this.ropePts[i] = { x, y }
+    }
+  }
+
+  private drawRopeLines(pts: readonly { x: number; y: number }[], n: number, tint: number): void {
     const dark =
       (Math.trunc((tint >>> 16) / 3) << 16) |
       (Math.trunc(((tint >> 8) & 0xff) / 3) << 8) |
@@ -757,7 +773,8 @@ export class GearView {
       [2, tint],
     ] as const) {
       this.rope.lineStyle(width, color).beginPath()
-      for (const p of pts) this.rope.lineTo(p.x, p.y)
+      for (let i = 0; i < n; i++)
+        this.rope.lineTo((pts[i] as { x: number }).x, (pts[i] as { y: number }).y)
       this.rope.strokePath()
     }
   }
@@ -772,8 +789,10 @@ export class GearView {
   }
 
   // sync sprites with the engine gear list
+  private readonly seen = new Set<TGear>()
   update(): void {
-    const seen = new Set<TGear>()
+    const seen = this.seen
+    seen.clear()
     for (let g = vars.GearsList; g !== null; g = g.NextGear) {
       const s = this.shown.get(g) ?? this.create(g)
       if (!s) continue

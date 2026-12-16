@@ -72,9 +72,12 @@ export class HudExtras {
   private drawArrows(): void {
     this.arrows.clear()
     if (viewState.ui !== "all" || vars.bShowAmmoMenu) return
-    for (const team of vars.TeamsArray.slice(0, vars.TeamsCount))
+    for (let i = 0; i < vars.TeamsCount; i += 1) {
+      const team = vars.TeamsArray[i]
+      if (!team) continue
       for (const hh of team.Hedgehogs)
         if (hh.Gear && hh !== vars.CurrentHedgehog) this.drawArrow(hh.Gear, teamColor(team))
+    }
   }
 
   private drawArrow(g: TGear, color: number): void {

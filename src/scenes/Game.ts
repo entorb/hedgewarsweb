@@ -575,9 +575,11 @@ export class Game extends Scene {
             },
           })
         : mountHudButtons(ui, hudEmit, pause)
-      this.cleanup.push(mount, () =>
-        ui.classList.remove("timerable", "switchable", "ammo-open", "weapon-icon", "timer-open"),
-      )
+      this.cleanup.push(mount, () => {
+        ui.classList.remove("timerable", "switchable", "ammo-open", "weapon-icon", "timer-open")
+        this.uiEl = undefined
+        this.uiClasses.clear()
+      })
     }
   }
 
@@ -592,6 +594,31 @@ export class Game extends Scene {
     if (t !== MSGPARAM_INVALID) {
       ParseCommand(`timer ${Math.min(5, Math.max(1, t + step))}`, humanTurn())
     }
+  }
+
+  // `#ui` cached once (false = absent); class state tracked so classList is touched only on change
+  private uiEl: HTMLElement | false | undefined
+  private readonly uiClasses = new Map<string, boolean>()
+  private setUiClass(ui: HTMLElement | null, name: string, on: boolean): void {
+    if (!ui || this.uiClasses.get(name) === on) return
+    this.uiClasses.set(name, on)
+    ui.classList.toggle(name, on)
+  }
+
+  private syncUi(): void {
+    if (this.uiEl === undefined) this.uiEl = document.getElementById("ui") ?? false
+    const ui = this.uiEl || null
+    const timerable = humanTurn() && (curAmmoProps() & ammoprop_Timerable) !== 0
+    this.setUiClass(ui, "timerable", timerable)
+    this.syncTimer(ui, timerable)
+    // the switch key only acts while a switcher runs (gfSwitchHog turn start or the Switch weapon)
+    this.setUiClass(
+      ui,
+      "switchable",
+      humanTurn() && vars.CurAmmoGear?.Kind === TGearType.gtSwitcher,
+    )
+    this.setUiClass(ui, "ammo-open", vars.bShowAmmoMenu)
+    this.syncFireIcon(ui)
   }
 
   // touch fuse button label (css counter reads --timer); popup closes on weapon change / turn end
@@ -642,17 +669,7 @@ export class Game extends Scene {
     this.pollPad?.(padMuted)
     this.wasPaused = paused
     if (!paused) this.runTicks(delta)
-    const timerable = humanTurn() && (curAmmoProps() & ammoprop_Timerable) !== 0
-    const ui = document.getElementById("ui")
-    ui?.classList.toggle("timerable", timerable)
-    this.syncTimer(ui, timerable)
-    // the switch key only acts while a switcher runs (gfSwitchHog turn start or the Switch weapon)
-    ui?.classList.toggle(
-      "switchable",
-      humanTurn() && vars.CurAmmoGear?.Kind === TGearType.gtSwitcher,
-    )
-    ui?.classList.toggle("ammo-open", vars.bShowAmmoMenu)
-    this.syncFireIcon(ui)
+    this.syncUi()
     this.view.flush()
     if (!paused) ProcessVisualGears(Math.round(delta))
     this.gears.update()

@@ -80,6 +80,9 @@ interface TeamBar {
 export class Hud extends Scene {
   private timerGfx!: GameObjects.Graphics
   private timerText!: GameObjects.Text
+  // last applied timer label/color: Text.setText/setColor re-render the texture each call
+  private timerLabel = ""
+  private timerColor = ""
   private phase = { key: "", total: 0 }
   private caption!: GameObjects.Text
   private windBar!: GameObjects.Image
@@ -133,6 +136,8 @@ export class Hud extends Scene {
     this.timerText = this.add
       .text(0, 0, "", { ...style, fontSize: "22px", fontStyle: "bold" })
       .setOrigin(0.5)
+    this.timerLabel = ""
+    this.timerColor = ""
     this.caption = this.add
       .text(hudSize(this).width / 2, CAPTION_Y, "", { ...style, fontSize: "22px" })
       .setOrigin(0.5, 0)
@@ -436,7 +441,17 @@ export class Hud extends Scene {
       this.timerGfx.arc(cx, cy, r, top, top + ring.fraction * Math.PI * 2, false)
       this.timerGfx.strokePath()
     }
-    this.timerText.setPosition(cx, cy).setText(String(ring.seconds)).setColor(RING_CSS[ring.color])
+    this.timerText.setPosition(cx, cy)
+    const label = String(ring.seconds)
+    if (label !== this.timerLabel) {
+      this.timerLabel = label
+      this.timerText.setText(label)
+    }
+    const color = RING_CSS[ring.color]
+    if (color !== this.timerColor) {
+      this.timerColor = color
+      this.timerText.setColor(color)
+    }
   }
 
   // uWorld.pas wind indicator; WindBarWidth eases 1 px / 10 ms to cWindSpeed * 72 / cMaxWindSpeed (vgtSmoothWindBar)

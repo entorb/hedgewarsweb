@@ -183,12 +183,17 @@ const particles: Partial<Record<TVisualGearType, Particle>> = {
   },
 }
 
+function setFrameIfChanged(o: GameObjects.Sprite, frame: number): void {
+  if (o.frame !== o.texture.get(frame)) o.setFrame(frame)
+}
+
 export class VisualView {
   private readonly shown = new Map<
     TVisualGear,
     GameObjects.Sprite | GameObjects.Text | GameObjects.Container
   >()
   private readonly lines: GameObjects.Graphics
+  private readonly live = new Set<TVisualGear>() // reused per-frame sweep set
 
   private readonly scene: Scene
 
@@ -297,7 +302,9 @@ export class VisualView {
     if (!p) return
     const spr = p.spr(g)
     const t = Math.trunc(this.scene.time.now)
-    o.setTexture(spriteKey(spr), frameIndex(this.scene, spr, p.frame(g, t)))
+    const key = spriteKey(spr)
+    const frame = frameIndex(this.scene, spr, p.frame(g, t))
+    if (o.texture.key !== key || o.frame !== o.texture.get(frame)) o.setTexture(key, frame)
     p.style?.(o, g, t)
   }
 
@@ -306,9 +313,9 @@ export class VisualView {
     o.setPosition(Math.round(g.X), Math.round(g.Y) + (sky ? skyOffsetOf(this.scene) : 0))
     this.updateParticle(g, o)
     if (g.Kind === TVisualGearType.vgtExplosion)
-      o.setFrame(frameIndex(this.scene, TSprite.sprExplosion50, g.State))
+      setFrameIfChanged(o, frameIndex(this.scene, TSprite.sprExplosion50, g.State))
     else if (g.Kind === TVisualGearType.vgtSmoke)
-      o.setFrame(frameIndex(this.scene, TSprite.sprSmoke, 7 - g.Frame))
+      setFrameIfChanged(o, frameIndex(this.scene, TSprite.sprSmoke, 7 - g.Frame))
     else if (g.Kind === TVisualGearType.vgtSpeechBubble)
       // uVisualGears.pas:258: hidden until placed, other teams' bubbles at alpha $66
       o.setVisible(g.Angle !== 0).setAlpha(
@@ -316,14 +323,17 @@ export class VisualView {
       )
     else if (g.Kind === TVisualGearType.vgtSmokeTrace)
       // uVisualGears.pas: drawn top-left (X/Y already shifted by -16) while State < 8
-      o.setVisible(g.State < 8).setFrame(
+      setFrameIfChanged(
+        o.setVisible(g.State < 8),
         frameIndex(this.scene, TSprite.sprSmokeTrace, Math.min(g.State, 7)),
       )
   }
 
   update(): void {
     this.drawLines()
+    this.live.clear()
     for (const g of VisualGears) {
+      this.live.add(g)
       let o = this.shown.get(g)
       if (!o) {
         const made = this.create(g)
@@ -339,7 +349,7 @@ export class VisualView {
       else this.place(g, o as GameObjects.Sprite)
     }
     for (const [g, o] of this.shown)
-      if (!VisualGears.includes(g)) {
+      if (!this.live.has(g)) {
         o.destroy()
         this.shown.delete(g)
         if (g.Kind === TVisualGearType.vgtSpeechBubble) this.scene.textures.remove(`speech${g.uid}`)

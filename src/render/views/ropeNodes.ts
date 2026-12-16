@@ -18,13 +18,13 @@ export class RopeNodes {
     return this.scene.textures.exists(spriteKey(TSprite.sprRopeNode))
   }
 
-  // pts: rope polyline from the far hook point to the hog
-  draw(pts: readonly { x: number; y: number }[]): void {
+  // pts[0..n): rope polyline from the far hook point to the hog
+  draw(pts: readonly { x: number; y: number }[], n: number): void {
     const step = themeState.cRopeNodeStep
     let linesLength = 0
     let ropeLength = step
     let used = 0
-    for (let i = 0; i + 1 < pts.length; i++) {
+    for (let i = 0; i + 1 < n; i++) {
       const a = pts[i] as { x: number; y: number }
       const b = pts[i + 1] as { x: number; y: number }
       const dx = b.x - a.x
