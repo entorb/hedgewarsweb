@@ -36,6 +36,9 @@ futures-util = { version = "0.3", optional = true, default-features = false, fea
 hedgewars-network-protocol = { path = "../hedgewars-network-protocol" }
 
 [dev-dependencies]
-proptest = "1.0"
 tokio-tungstenite = "0.24"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+
+[package.metadata.cargo-shear]
+# needed by serde_derive expansion, invisible to shear
+ignored = ["serde"]

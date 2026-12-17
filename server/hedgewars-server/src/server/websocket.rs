@@ -11,7 +11,7 @@
 //! control work per address.
 
 use futures_util::{Sink, Stream};
-use log::*;
+use log::warn;
 use std::{
     io::{Error, ErrorKind},
     net::{IpAddr, SocketAddr},
@@ -97,7 +97,7 @@ impl std::str::FromStr for IpNet {
 impl WsConfig {
     fn origin_allowed(&self, origin: Option<&str>) -> bool {
         self.allowed_origins.is_empty()
-            || origin.map_or(false, |o| self.allowed_origins.iter().any(|a| a == o))
+            || origin.is_some_and(|o| self.allowed_origins.iter().any(|a| a == o))
     }
 
     /// The client's address: the peer itself, or for a trusted proxy the

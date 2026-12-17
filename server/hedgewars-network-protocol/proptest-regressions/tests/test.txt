@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0b119e3c03782ef39137e6cc4c0844139307f51f582c2b3e90828f23c49c25e0 # shrinks to ref msg = CheckedOk([])

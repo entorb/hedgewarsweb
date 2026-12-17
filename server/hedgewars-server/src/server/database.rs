@@ -292,7 +292,7 @@ impl Database {
                 }
                 "WINNERS" if idx + 1 < info.len() => {
                     let win_num = info[idx + 1].parse::<usize>().unwrap_or(0);
-                    let winners_end = (idx + 2 + win_num).min(info.len());
+                    let winners_end = (idx + 2).saturating_add(win_num).min(info.len());
                     let winners = &info[idx + 2..winners_end];
                     let _ = connection
                         .exec_drop(
@@ -365,7 +365,9 @@ impl Database {
                 }
                 "GHOST_POINTS" if idx + 1 < info.len() => {
                     let points_num = info[idx + 1].parse::<usize>().unwrap_or(0);
-                    let pts_end = (idx + 2 + 2 * points_num).min(info.len());
+                    let pts_end = (idx + 2)
+                        .saturating_add(points_num.saturating_mul(2))
+                        .min(info.len());
                     let pts: Vec<i32> = info[idx + 2..pts_end]
                         .iter()
                         .map(|s| s.parse::<i32>().unwrap_or(0))

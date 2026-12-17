@@ -49,6 +49,18 @@ impl ProtocolDecoder {
         }
     }
 
+    // Both the typed and the malformed parser can wait for "\n\n": cap the pending frame.
+    fn check_pending_size(&mut self) -> Option<HwProtocolMessage> {
+        if self.buffer.len() > 128 * 1024 {
+            self.buffer.clear();
+            Some(HwProtocolMessage::Quit(Some(
+                "Protocol violation".to_owned(),
+            )))
+        } else {
+            None
+        }
+    }
+
     fn extract_message(&mut self) -> Option<HwProtocolMessage> {
         if self.buffer.is_empty() {
             return None;
@@ -59,17 +71,7 @@ impl ProtocolDecoder {
                 self.buffer.advance(self.buffer.len() - remaining);
                 Some(message)
             }
-            Err(nom::Err::Incomplete(_)) => {
-                if self.buffer.len() > 128 * 1024 {
-                    self.buffer.clear();
-
-                    Some(HwProtocolMessage::Quit(Some(
-                        "Protocol violation".to_owned(),
-                    )))
-                } else {
-                    None
-                }
-            }
+            Err(nom::Err::Incomplete(_)) => self.check_pending_size(),
             Err(nom::Err::Failure(e) | nom::Err::Error(e)) => {
                 debug!("Invalid message: {:?}", e);
                 match malformed_message(&self.buffer[..]) {
@@ -85,7 +87,7 @@ impl ProtocolDecoder {
                         };
                         Some(HwProtocolMessage::Malformed(lines))
                     }
-                    Err(nom::Err::Incomplete(_)) => None,
+                    Err(nom::Err::Incomplete(_)) => self.check_pending_size(),
                     Err(_) => {
                         self.buffer.clear();
                         None
@@ -117,5 +119,21 @@ impl ProtocolDecoder {
                 Ok(_) => (),
             };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unterminated_malformed_frame_is_capped() {
+        let mut decoder = ProtocolDecoder::new();
+        decoder.buffer.extend_from_slice(b"GARBAGE\n");
+        decoder.buffer.extend_from_slice(&[b'x'; 129 * 1024]);
+        assert!(matches!(
+            decoder.extract_message(),
+            Some(HwProtocolMessage::Quit(_))
+        ));
     }
 }

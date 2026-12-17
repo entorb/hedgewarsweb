@@ -24,7 +24,7 @@ impl JoinsMonitor {
     /// Never limit reconnects from `host` (e.g. a LAN or a test setup where
     /// all players share one address).
     pub fn exempt(&mut self, host: IpAddr) {
-        self.exempt.insert(host);
+        self.exempt.insert(crate::utils::normalize_ip(host));
     }
 
     /// Turn the limit off for everyone (private servers where many players

@@ -16,6 +16,10 @@ pub struct ServerConfig {
 
 impl ServerConfig {
     pub fn load(server: &mut HwServer, anteroom: &mut HwAnteroom) -> Option<Self> {
+        // tests must not read or write the operator's config in the working directory
+        if cfg!(test) {
+            return None;
+        }
         Self::load_from_file(CONFIG_FILE_NAME, server, anteroom)
     }
 
@@ -194,6 +198,11 @@ pub fn load_fixed_rooms_from_file(path: &Path, server: &mut HwServer) -> usize {
         }
         Err(e) => {
             warn!("Failed to parse fixed rooms from {}: {}", path.display(), e);
+            // keep the operator's file from being overwritten by the next save
+            let bad = path.with_extension("yaml.bad");
+            if let Err(e) = fs::rename(path, &bad) {
+                warn!("Failed to move {} aside: {}", path.display(), e);
+            }
             0
         }
     }

@@ -27,11 +27,13 @@ pub fn load_ghost_points(location: &str) -> Vec<(i16, i16)> {
                 .split(',')
                 .filter_map(|s| s.trim().parse::<i32>().ok().map(|v| v as i16))
                 .collect();
-            nums.chunks_exact(2).map(|c| (c[0], c[1])).collect()
+            nums.as_chunks::<2>().0.iter().map(|&[a, b]| (a, b)).collect()
         }
         Err(_) => Vec::new(),
     }
 }
+
+const MAX_DRAWN_MAP_SIZE: u64 = 4 * 1024 * 1024;
 
 pub fn unpack_drawn_map(dm: &str) -> Vec<u8> {
     let Ok(decoded) = decode(dm) else {
@@ -40,9 +42,13 @@ pub fn unpack_drawn_map(dm: &str) -> Vec<u8> {
     if decoded.len() <= 4 {
         return Vec::new();
     }
-    let mut decoder = ZlibDecoder::new(&decoded[4..]);
+    // dm comes from clients: cap the output against zlib bombs
+    let mut decoder = ZlibDecoder::new(&decoded[4..]).take(MAX_DRAWN_MAP_SIZE + 1);
     let mut out = Vec::new();
     let _ = decoder.read_to_end(&mut out);
+    if out.len() as u64 > MAX_DRAWN_MAP_SIZE {
+        return Vec::new();
+    }
     out
 }
 
@@ -66,4 +72,16 @@ pub fn prepend_ghost_points(pts: &[(i16, i16)], dm: &str) -> String {
     }
     raw.extend_from_slice(&unpack_drawn_map(dm));
     pack_drawn_map(&raw)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drawn_map_bomb_is_rejected() {
+        let bomb = pack_drawn_map(&vec![0u8; MAX_DRAWN_MAP_SIZE as usize + 1]);
+        assert!(unpack_drawn_map(&bomb).is_empty());
+        assert_eq!(unpack_drawn_map(&pack_drawn_map(b"abc")), b"abc");
+    }
 }

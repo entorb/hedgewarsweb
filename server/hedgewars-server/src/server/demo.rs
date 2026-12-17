@@ -118,14 +118,14 @@ pub fn replay_to_demo(replay: &Replay) -> (Option<GameDetails>, Vec<String>) {
         .zip(SCHEME_PARAMS.iter())
     {
         if !name.is_empty() {
-            let val = v.parse::<i32>().unwrap_or(0) * mult;
+            let val = v.parse::<i32>().unwrap_or(0).saturating_mul(mult);
             msgs.push(em(&format!("{} {}", name, val)));
         }
     }
 
     if let Some(sp) = scheme.get(42) {
-        if sp.len() > 1 {
-            msgs.push(em(&format!("e$scriptparam {}", &sp[1..])));
+        if let Some(param) = sp.get(1..).filter(|p| !p.is_empty()) {
+            msgs.push(em(&format!("e$scriptparam {}", param)));
         }
     }
 
@@ -623,11 +623,13 @@ impl Replay {
         let mut bytes = vec![];
         file.read_to_end(&mut bytes)?;
         match super::haskell::parse(&bytes[..]) {
-            Ok((_, value)) => haskell_to_replay(value).ok_or(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Invalid replay structure",
-            )),
-            Err(_) => Err(io::Error::new(
+            Ok((rest, value)) if rest.iter().all(u8::is_ascii_whitespace) => {
+                haskell_to_replay(value).ok_or(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "Invalid replay structure",
+                ))
+            }
+            _ => Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "Unable to parse file",
             )),

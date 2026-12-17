@@ -37,6 +37,8 @@ pub fn to_engine_msg<T>(msg: T) -> String
 where
     T: Iterator<Item = u8> + Clone,
 {
+    // the length prefix is one byte: a longer payload would inject engine commands
+    let msg = msg.take(255);
     let mut tmp = Vec::new();
     tmp.push(msg.clone().count() as u8);
     tmp.extend(msg);
@@ -90,5 +92,15 @@ pub fn protocol_version_string(protocol_number: u16) -> &'static str {
         61 => "1.1.0",
         62 => "1.2.0-dev",
         _ => "Unknown",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn engine_msg_payload_is_capped_to_length_byte() {
+        let decoded = base64::decode(super::to_engine_msg([b'x'; 300].into_iter())).unwrap();
+        assert_eq!(decoded[0], 255);
+        assert_eq!(decoded.len(), 256);
     }
 }

@@ -1,0 +1,5 @@
+[advisories]
+ignore = [
+  # chrono unmaintained, no maintained successor yet; used only for ban timestamps and log lines
+  { id = "RUSTSEC-2026-0543", reason = "unmaintained, no exploitable issue" },
+]

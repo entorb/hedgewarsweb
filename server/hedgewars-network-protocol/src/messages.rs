@@ -376,6 +376,8 @@ impl HwProtocolMessage {
             SaveRoom(name) => msg!["CMD", format!("SAVEROOM {}", name)],
             LoadRoom(name) => msg!["CMD", format!("LOADROOM {}", name)],
             CheckerReady => msg!["READY"],
+            // empty: no trailing value line (parser reads "OK\n\n" as one empty value)
+            CheckedOk(args) if args.is_empty() => msg!["CHECKED", "OK"],
             CheckedOk(args) => msg!["CHECKED", "OK", args.join("\n")],
             CheckedFail(message) => msg!["CHECKED", "FAIL", message],
             Malformed(lines) => construct_message(&[], lines),

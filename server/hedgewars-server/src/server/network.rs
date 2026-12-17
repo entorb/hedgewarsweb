@@ -64,6 +64,8 @@ impl ClientUpdateSender {
     }
 }
 
+// one per connection, boxing Ws would touch every match arm of upstream code
+#[allow(clippy::large_enum_variant)]
 enum ClientStream {
     Tcp(TcpStream),
     #[cfg(feature = "tls-connections")]
@@ -233,6 +235,8 @@ impl NetworkClient {
                                 }
                             }
                             sender.send(Error(format!("{}", e)));
+                            // flushes the WebSocket Close reply after a peer-initiated close
+                            let _ = timeout(ping_timeout, self.stream.shutdown()).await;
                             break;
                         }
                     }

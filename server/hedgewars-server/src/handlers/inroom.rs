@@ -758,8 +758,6 @@ pub fn handle(
                         server_chat(loc("IP address added to room ban list.").to_string())
                             .send_self(),
                     );
-                    let not_only_2_players = has_more_than_two_team_owners(room_control.room());
-                    let is_in_game = room_control.room().game_info.is_some();
                     let matching_ids: Vec<ClientId> = room_control
                         .server()
                         .iter_clients()
@@ -768,11 +766,18 @@ pub fn handle(
                                 && c.room_id == Some(room_id)
                                 && c.host == canonical_ip
                                 && !c.has_super_power()
-                                && (!is_in_game || not_only_2_players || c.teams_in_game == 0)
                         })
                         .map(|c| c.id)
                         .collect();
                     for ban_id in matching_ids {
+                        // re-check per target: an earlier kick can leave only two team owners
+                        let room = room_control.room();
+                        if room.game_info.is_some()
+                            && !has_more_than_two_team_owners(room)
+                            && room_control.server().client(ban_id).teams_in_game > 0
+                        {
+                            continue;
+                        }
                         let ban_nick = room_control.server().client(ban_id).nick.clone();
                         info!(
                             "Client '{}' (ip: '{}') was kicked from room '{}' due to room IP ban by master '{}'",
