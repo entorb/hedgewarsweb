@@ -509,11 +509,10 @@ function attachWhileMoving(Gear: TGear, HHGear: TGear): boolean {
 // uGearsHandlersRope.pas:405 rope destroyed by a bouncy / wrapping world edge
 function hitsWorldEdge(Gear: TGear): boolean {
   const s = landState
+  if (WorldWrap(Gear) && s.WorldEdge === TWorldEdge.weWrap) return true
+  // read X after WorldWrap: a weBounce bounce has already moved it back inside
   const x = hwRound(Gear.X)
-  return (
-    (WorldWrap(Gear) && s.WorldEdge === TWorldEdge.weWrap) ||
-    (s.WorldEdge === TWorldEdge.weBounce && (x <= s.leftX || x >= s.rightX))
-  )
+  return s.WorldEdge === TWorldEdge.weBounce && (x <= s.leftX || x >= s.rightX)
 }
 
 // uGearsHandlersRope.pas:484 hook missed: too long, key released, hog hurt or turn over
