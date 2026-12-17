@@ -47,3 +47,7 @@ export function GetRandom(m: number): number {
 
 // uRandom.pas:97
 export const rndSign = (num: hwFloat): hwFloat => hw((GetNext() & 1) === 1, num.Round, num.Frac)
+
+// test/oracle only: compact hex of the generator state (index + ring buffer)
+export const randomStateDigest = (): string =>
+  `${n}:${Array.from(cirbuf, (v) => v.toString(16)).join(",")}`

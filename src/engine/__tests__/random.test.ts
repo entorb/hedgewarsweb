@@ -1,5 +1,27 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
-import { AddRandomness, GetRandom, GetRandomf, SetRandomSeed } from "../random.ts"
+import { int2hwFloat } from "../fixed.ts"
+import { AddRandomness, GetRandom, GetRandomf, rndSign, SetRandomSeed } from "../random.ts"
+
+const golden = JSON.parse(
+  readFileSync(new URL("fixtures/golden.json", import.meta.url), "utf8"),
+) as { random: (string | number)[][] }
+
+const mods = [1_000_000, 2, 7, 360, 2_147_483_647, 4_294_967_295, 1, 100]
+
+// mirror of randomCase in tmp/golden/golden.pas
+function randomCase(seed: string, drop: boolean): number[] {
+  SetRandomSeed(seed, drop)
+  const out = Array.from({ length: 16 }, (_, i) => GetRandom(mods[i & 7] as number))
+  AddRandomness(12_345)
+  for (let i = 0; i < 4; i++) out.push(GetRandom(1 << 30))
+  for (let i = 0; i < 3; i++) {
+    const f = GetRandomf()
+    out.push(Number(f.isNegative), f.Round, f.Frac)
+  }
+  for (let i = 0; i < 3; i++) out.push(Number(rndSign(int2hwFloat(1)).isNegative))
+  return out
+}
 
 const seq = (seed: string, drop = false, len = 8): number[] => {
   SetRandomSeed(seed, drop)
@@ -38,8 +60,11 @@ describe("uRandom", () => {
     }
   })
 
-  // regression snapshot of the ported generator (no reference engine yet, see DONE.md §9)
-  it("matches snapshot", () => {
-    expect(seq("{5b6bd2a2-2d41-4b48-a8e3-0a2a31e2a2f4}")).toMatchSnapshot()
-  })
+  // golden values from the original uRandom.pas (scripts/golden_build.sh, randomCase in golden.pas)
+  it.each(golden.random.map((c) => [c[0], c[1], c]))(
+    "matches Pascal for %j drop=%i",
+    (seed, drop, c) => {
+      expect(randomCase(seed as string, drop === 1)).toEqual(c.slice(2))
+    },
+  )
 })
