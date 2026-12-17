@@ -7,6 +7,7 @@ import { defaultBinds } from "../../input/actions.ts"
 import { type ControlTab, controlTabs } from "../../input/controls.ts"
 import { isTouchDevice } from "../../input/device.ts"
 import { el } from "../core/dom.ts"
+import { quietFocus } from "../core/menuAudio.ts"
 import { state } from "../core/state.ts"
 
 // touch devices have no keyboard: drop the key column, keep the gamepad one
@@ -110,11 +111,11 @@ export function openControls(): void {
     box.remove()
     close = null
     overlays.controls = false
-    if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    if (opener instanceof HTMLElement && opener.isConnected) quietFocus(opener)
   }
   select(0)
   ui.append(box)
-  tabs[0]?.focus()
+  quietFocus(tabs[0])
 }
 
 // "?" by KeyboardEvent.key, not code: on German layouts "?" is Shift+Minus (= zoom out)

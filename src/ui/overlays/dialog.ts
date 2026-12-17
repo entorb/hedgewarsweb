@@ -3,6 +3,7 @@
 
 import { i18n } from "../../data/i18n.ts"
 import { button, el } from "../core/dom.ts"
+import { quietFocus } from "../core/menuAudio.ts"
 
 export interface ConfirmOptions {
   title: string
@@ -64,7 +65,7 @@ function openDialog(c: DialogContent): void {
     for (const t of ["keydown", "keyup"] as const) globalThis.removeEventListener(t, onKey, true)
     box.remove()
     current = null
-    if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    if (opener instanceof HTMLElement && opener.isConnected) quietFocus(opener)
   }
   function onKey(e: KeyboardEvent): void {
     e.stopImmediatePropagation()
@@ -75,7 +76,7 @@ function openDialog(c: DialogContent): void {
   for (const t of ["keydown", "keyup"] as const) globalThis.addEventListener(t, onKey, true)
   current = { box, close }
   ui.append(box)
-  ok.focus()
+  quietFocus(ok)
 }
 
 export function openConfirm(c: ConfirmOptions, onOk: () => void): void {

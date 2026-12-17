@@ -225,6 +225,12 @@ body {
   outline: 2px solid #fff;
 }
 
+/* select opened with the pad (padNav.ts): options shown as a list */
+.menu select.pad-open option:checked {
+  background: #ffcc00;
+  color: #1d1c6b;
+}
+
 .menu .primary {
   flex: 1;
 }

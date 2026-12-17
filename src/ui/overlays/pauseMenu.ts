@@ -6,6 +6,7 @@ import { i18n } from "../../data/i18n.ts"
 import { overlays } from "../../data/overlays.ts"
 import { saveSettings, setSetting } from "../../data/settings.ts"
 import { button, el, input, reportButton, select } from "../core/dom.ts"
+import { quietFocus } from "../core/menuAudio.ts"
 import { toggleFullscreen } from "../core/settings.ts"
 import { state } from "../core/state.ts"
 import { closeControls, isControlsOpen, openControls } from "./controlsOverlay.ts"
@@ -72,5 +73,5 @@ export function openPause(onQuit: () => void, teams: readonly PauseTeam[]): void
     overlays.pause = false
   }
   ui.append(box)
-  resume.focus()
+  quietFocus(resume)
 }

@@ -1,4 +1,5 @@
-// Gamepad navigation for DOM menus (web addition): d-pad/stick moves focus, A clicks, B = Back.
+// Gamepad navigation for DOM menus (web addition): d-pad/stick moves focus, A/X click (or open a
+// select as a list: up/down pick, A/X keep, B cancel), B = Back.
 // Runs only while a `.menu` is in #ui; in game the pad goes through Game.update (gamepad.ts).
 import { i18n } from "../../data/i18n.ts"
 import { type PadInput, padEdges, padsHeld } from "../../input/gamepad.ts"
@@ -46,20 +47,14 @@ const menuRoot = (): HTMLElement | undefined =>
 const focusables = (root: HTMLElement): HTMLElement[] =>
   [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((e) => e.offsetParent !== null)
 
-// range/select: left/right change the value instead of moving focus
+export const clampStep = (i: number, step: number, n: number): number =>
+  Math.max(0, Math.min(n - 1, i + step))
+
+// range: left/right change the value instead of moving focus (selects open with A/X instead)
 function adjust(target: Element | null, dir: Dir): boolean {
   if (dir !== "left" && dir !== "right") return false
-  const step = dir === "right" ? 1 : -1
-  if (target instanceof HTMLInputElement && target.type === "range") {
-    target.stepUp(step)
-  } else if (target instanceof HTMLSelectElement) {
-    target.selectedIndex = Math.max(
-      0,
-      Math.min(target.options.length - 1, target.selectedIndex + step),
-    )
-  } else {
-    return false
-  }
+  if (!(target instanceof HTMLInputElement && target.type === "range")) return false
+  target.stepUp(dir === "right" ? 1 : -1)
   target.dispatchEvent(new Event("input", { bubbles: true }))
   target.dispatchEvent(new Event("change", { bubbles: true }))
   return true
@@ -103,13 +98,65 @@ export function repeatDue(rep: Repeat | null, held: ReadonlySet<PadInput>, now: 
   return true
 }
 
+// the native select popup ignores the pad: an opened select shows its options as a list (size)
+let openSel: { sel: HTMLSelectElement; old: number } | null = null
+const MAX_LIST_ROWS = 8
+
+function openSelect(sel: HTMLSelectElement): void {
+  openSel = { sel, old: sel.selectedIndex }
+  sel.size = Math.min(MAX_LIST_ROWS, Math.max(2, sel.options.length))
+  sel.classList.add("pad-open")
+}
+
+function closeSelect(keep: boolean): void {
+  if (!openSel) return
+  const { sel, old } = openSel
+  openSel = null
+  sel.removeAttribute("size")
+  sel.classList.remove("pad-open")
+  if (!keep) {
+    sel.selectedIndex = old
+  } else if (sel.selectedIndex !== old) {
+    sel.dispatchEvent(new Event("change", { bubbles: true }))
+  }
+}
+
+// true when an open select took the input
+function selectPress(input: PadInput): boolean {
+  if (!openSel) return false
+  const { sel } = openSel
+  if (!sel.isConnected || document.activeElement !== sel) {
+    closeSelect(false)
+    return false
+  }
+  const dir = DIRS[input]
+  if (dir === "up" || dir === "down") {
+    sel.selectedIndex = clampStep(sel.selectedIndex, dir === "down" ? 1 : -1, sel.options.length)
+  } else if (input === "jump" || input === "attack") {
+    closeSelect(true)
+  } else if (input === "back") {
+    closeSelect(false)
+  }
+  return true
+}
+
+function activate(root: HTMLElement): void {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement && root.contains(active))) return
+  if (active instanceof HTMLSelectElement) {
+    openSelect(active)
+  } else {
+    active.click()
+  }
+}
+
 function press(root: HTMLElement, input: PadInput): void {
+  if (selectPress(input)) return
   const dir = DIRS[input]
   if (dir) {
     move(root, dir)
-  } else if (input === "jump") {
-    const active = document.activeElement
-    if (active instanceof HTMLElement && root.contains(active)) active.click()
+  } else if (input === "jump" || input === "attack") {
+    activate(root)
   } else if (input === "back") {
     focusables(root)
       .find((b) => BACK.has(b.getAttribute("aria-label") ?? b.textContent ?? ""))

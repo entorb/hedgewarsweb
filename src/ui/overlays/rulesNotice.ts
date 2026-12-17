@@ -5,6 +5,7 @@ import { i18n } from "../../data/i18n.ts"
 import type { Mission } from "../../data/mission.ts"
 import { overlays } from "../../data/overlays.ts"
 import { button, el } from "../core/dom.ts"
+import { quietFocus } from "../core/menuAudio.ts"
 import { isControlsOpen, openControls } from "./controlsOverlay.ts"
 
 let close: (() => void) | null = null
@@ -38,5 +39,5 @@ export function openRules(m: Mission | null, info: readonly string[] = []): void
     overlays.rules = false
   }
   ui.append(box)
-  ok.focus()
+  quietFocus(ok)
 }

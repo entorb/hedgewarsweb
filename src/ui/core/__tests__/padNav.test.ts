@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pickNext, type Repeat, repeatDue } from "../padNav.ts"
+import { clampStep, pickNext, type Repeat, repeatDue } from "../padNav.ts"
 
 describe("padNav", () => {
   const grid = [
@@ -30,5 +30,8 @@ describe("padNav", () => {
       repeatDue(rep, new Set(), 900),
       repeatDue(null, held, 900),
     ]).toEqual([false, true, false, true, false, false])
+  })
+  it("steps an open select within its options", () => {
+    expect([clampStep(0, -1, 3), clampStep(1, 1, 3), clampStep(2, 1, 3)]).toEqual([0, 2, 2])
   })
 })
