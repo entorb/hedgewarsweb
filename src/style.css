@@ -356,6 +356,11 @@ body {
   padding: 0;
 }
 
+/* horizontal drags move the thumb, never pan a sideways-overflowing menu */
+input[type="range"] {
+  touch-action: pan-y;
+}
+
 fieldset > .slider .slider-label {
   position: static;
   width: auto;
