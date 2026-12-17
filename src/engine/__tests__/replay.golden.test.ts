@@ -12,7 +12,14 @@ const replay = (name: keyof typeof demos): string | null => {
 }
 
 describe("demo replay matches hwengine 1.0.3 per turn", () => {
-  for (const name of ["r1", "w_mines", "m_maze", "f_lowgrav_vamp", "w_grenade"] as const) {
+  for (const name of [
+    "r1",
+    "w_mines",
+    "m_maze",
+    "f_lowgrav_vamp",
+    "w_grenade",
+    "r_rope",
+  ] as const) {
     it(name, () => {
       expect(replay(name)).toBeNull()
     }, 30_000)
