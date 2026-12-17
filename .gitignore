@@ -1,6 +1,7 @@
 .codegraph/
 .DS_Store
 .vitest/
+coverage/
 dist/
 node_modules/
 original/

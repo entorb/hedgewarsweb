@@ -10,7 +10,7 @@ const DATA_DIR = "original/share/hedgewars/Data"
 // Own additions (e.g. voice Default_de), same layout as DATA_DIR, committed; wins over DATA_DIR.
 const EXTRA_DIR = "assets/Data"
 const DATA_DIRS = [EXTRA_DIR, DATA_DIR]
-// Not needed yet: Lua (Phase 9) and its translations, GL shaders, CJK font (system fonts used).
+// Not needed yet: Lua (Phase 11) and its translations, GL shaders, CJK font (system fonts used).
 // Locale keeps the engine txt files only, without the hardly translated bg, gl, ko, zh_CN.
 const DATA_EXCLUDE = [
   /^(Missions|Scripts|Shaders)([\\/]|$)/u,

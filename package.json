@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:cov": "vitest run --coverage --coverage.include=src/engine/** --coverage.exclude=src/engine/visual/** --coverage.exclude=**/*.test.ts --coverage.reporter=text-summary --coverage.reporter=json",
     "lint": "biome check --write --reporter=concise"
   },
   "license": "GPL-2.0-only",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
     "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "knip": "^6.52.0",
     "playwright-core": "1.65.1",
     "typescript": "^7.0.2",
