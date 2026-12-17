@@ -44,7 +44,7 @@ import { FindPlace } from "./gears/utils.ts"
 import { landState } from "./land/land.ts"
 import { GetRandomf, rndSign } from "./random.ts"
 import { SendStats, statsState, TurnStats, TurnStatsReset } from "./stats.ts"
-import { TAmmoType, TGearType, THogEffect, TSound, TVisualGearType } from "./types.ts"
+import { TAmmoType, TGameType, TGearType, THogEffect, TSound, TVisualGearType } from "./types.ts"
 import { vars } from "./variables.ts"
 import { AddVisualGear } from "./visual/visualGears.ts"
 
@@ -389,9 +389,15 @@ export function AfterSwitchHedgehog(): void {
 }
 
 // web addition: a human hog starts with a usable weapon (original: amNothing on turn 1 and after the
-// last one is used up). shortcut: not sent to peers, v3 with Pascal clients must send it as /setweap.
+// last one is used up). Local games only: demos and net games replay Pascal inputs (amNothing).
+// shortcut: v3 local teams don't get it, send it as /setweap if wanted there.
 function autoSelectWeapon(cur: THedgehog): void {
-  if (cur.BotLevel === 0 && !vars.PlacingHogs && !vars.PlacingKings)
+  if (
+    vars.GameType === TGameType.gmtLocal &&
+    cur.BotLevel === 0 &&
+    !vars.PlacingHogs &&
+    !vars.PlacingKings
+  )
     cur.CurAmmoType = TurnStartAmmo(cur)
 }
 
