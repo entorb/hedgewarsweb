@@ -700,6 +700,18 @@ fieldset > .icon-btn {
   min-height: 68px;
 }
 
+/* desktop HUD fuse timer: left of Fire (68 px + 12 px gap), its -/+ popup left of it */
+.touch > .touch-t {
+  right: 88px;
+  bottom: 14px;
+}
+
+.touch > .timer-pop {
+  right: 156px;
+  bottom: 14px;
+  margin-right: 0;
+}
+
 /* selected weapon on the Fire button (Game.update sets #ui.weapon-icon and --weapon-icon) */
 .fire-weapon {
   display: none;

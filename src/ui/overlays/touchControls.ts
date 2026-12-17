@@ -69,11 +69,51 @@ function bindHold(b: HTMLElement, onDown: (e: PointerEvent) => void, onUp: () =>
 // attack buttons show the selected weapon (Game.update sets --weapon-icon, class weapon-icon on #ui)
 const fireIcon = (): string => `${icons.attack}<span class="fire-weapon"></span>`
 
+interface HudCallbacks {
+  onPause: () => void
+  onTimer: (step: number) => void
+}
+
+// web addition: one fuse-timer button (label from --timer, Game.update); tap opens a -/+ popup
+// (#ui.timer-open, closed by Game.update on weapon change / turn end)
+function timerControl(
+  root: HTMLElement,
+  onTimer: (step: number) => void,
+): { nodes: HTMLElement[]; dispose: () => void } {
+  const closePop = (): void => root.classList.remove("timer-open")
+  const popBtn = (text: string, label: string, step: number): HTMLElement =>
+    el("button", { type: "button", "aria-label": i18n(label), onclick: () => onTimer(step) }, text)
+  const timerBtn = el("button", {
+    type: "button",
+    class: "touch-t",
+    "aria-label": i18n("Timer"),
+    onclick: () => root.classList.toggle("timer-open"),
+  })
+  const pop = el(
+    "div",
+    { class: "timer-pop" },
+    popBtn("\u2212", "Timer shorter", -1),
+    popBtn("+", "Timer longer", 1),
+  )
+  const outside = (e: PointerEvent): void => {
+    if (!(e.target instanceof Node && (timerBtn.contains(e.target) || pop.contains(e.target))))
+      closePop()
+  }
+  document.addEventListener("pointerdown", outside)
+  return {
+    nodes: [timerBtn, pop],
+    dispose: () => {
+      document.removeEventListener("pointerdown", outside)
+      closePop()
+    },
+  }
+}
+
 // returns detach function; releases held buttons on detach
 export function mountTouchControls(
   root: HTMLElement,
   emit: ActionListener,
-  cb: { onPause: () => void; onTimer: (step: number) => void },
+  cb: HudCallbacks,
 ): () => void {
   const { onPause, onTimer } = cb
   const held = new Set<Action>()
@@ -114,44 +154,25 @@ export function mountTouchControls(
       "II",
     ),
   )
-  // web addition: one fuse-timer button (label from --timer, Game.update) above Weapons; tap opens
-  // a -/+ popup (#ui.timer-open, closed by Game.update on weapon change / turn end)
-  const closePop = (): void => root.classList.remove("timer-open")
-  const popBtn = (text: string, label: string, step: number): HTMLElement =>
-    el("button", { type: "button", "aria-label": i18n(label), onclick: () => onTimer(step) }, text)
-  const timerBtn = el("button", {
-    type: "button",
-    class: "touch-t",
-    "aria-label": i18n("Timer"),
-    onclick: () => root.classList.toggle("timer-open"),
-  })
-  const pop = el(
-    "div",
-    { class: "timer-pop" },
-    popBtn("\u2212", "Timer shorter", -1),
-    popBtn("+", "Timer longer", 1),
-  )
-  groups.aim.append(timerBtn, pop)
-  const outside = (e: PointerEvent): void => {
-    if (!(e.target instanceof Node && (timerBtn.contains(e.target) || pop.contains(e.target))))
-      closePop()
-  }
-  document.addEventListener("pointerdown", outside)
+  // fuse timer above Weapons
+  const timer = timerControl(root, onTimer)
+  groups.aim.append(...timer.nodes)
   root.append(box)
   return () => {
     for (const a of [...held]) set(a, false) // NOSONAR
-    document.removeEventListener("pointerdown", outside)
-    closePop()
+    timer.dispose()
     box.remove()
   }
 }
 
-// web addition: desktop HUD buttons for the weapon menu (original: right-click only) and pause
+// web addition: desktop HUD buttons for the weapon menu (original: right-click only), fuse timer
+// (original: digit keys only) and pause
 export function mountHudButtons(
   root: HTMLElement,
   emit: ActionListener,
-  onPause: () => void,
+  cb: HudCallbacks,
 ): () => void {
+  const { onPause, onTimer } = cb
   const tap = (action: Action) => (): void => {
     emit(action, true)
     emit(action, false)
@@ -175,11 +196,13 @@ export function mountHudButtons(
     onclick: tap("ammoMenu"),
   })
   weapons.innerHTML = icons.ammoMenu ?? "" // constant markup from this file
+  const timer = timerControl(root, onTimer)
   const box = el(
     "div",
     { class: "touch" },
     fire,
     weapons,
+    ...timer.nodes,
     el(
       "button",
       { type: "button", class: "touch-p", "aria-label": i18n("Pause"), onclick: onPause },
@@ -189,6 +212,7 @@ export function mountHudButtons(
   root.append(box)
   return () => {
     emit("attack", false)
+    timer.dispose()
     box.remove()
   }
 }

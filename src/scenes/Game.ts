@@ -566,15 +566,16 @@ export class Game extends Scene {
       const hudEmit: typeof emit = (a, down) => {
         if (!(down && (overlays.pause || overlays.controls || overlays.rules))) emit(a, down)
       }
+      const hudCb = {
+        onPause: pause,
+        onTimer: (step: number) => {
+          abortReady()
+          this.padTimer(step)
+        },
+      }
       const mount = isTouchDevice()
-        ? mountTouchControls(ui, hudEmit, {
-            onPause: pause,
-            onTimer: (step) => {
-              abortReady()
-              this.padTimer(step)
-            },
-          })
-        : mountHudButtons(ui, hudEmit, pause)
+        ? mountTouchControls(ui, hudEmit, hudCb)
+        : mountHudButtons(ui, hudEmit, hudCb)
       this.cleanup.push(mount, () => {
         ui.classList.remove("timerable", "switchable", "ammo-open", "weapon-icon", "timer-open")
         this.uiEl = undefined
