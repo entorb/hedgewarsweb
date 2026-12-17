@@ -191,9 +191,10 @@
                       "**/input/**",
                       "**/workers/**",
                       "**/scenes/**",
+                      "**/net/**",
                       "phaser"
                     ],
-                    "message": "engine is pure: no data/render/ui/input/workers/scenes/phaser"
+                    "message": "engine is pure: no data/render/ui/input/workers/scenes/net/phaser"
                   }
                 ]
               }
@@ -218,9 +219,10 @@
                       "**/input/**",
                       "**/workers/**",
                       "**/scenes/**",
+                      "**/net/**",
                       "phaser"
                     ],
-                    "message": "data must not import render/ui/input/workers/scenes/phaser"
+                    "message": "data must not import render/ui/input/workers/scenes/net/phaser"
                   }
                 ]
               }
@@ -239,8 +241,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/render/**", "**/ui/**", "**/scenes/**"],
-                    "message": "input must not import render/ui/scenes"
+                    "group": ["**/render/**", "**/ui/**", "**/scenes/**", "**/net/**"],
+                    "message": "input must not import render/ui/scenes/net"
                   }
                 ]
               }
@@ -259,8 +261,36 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/ui/**", "**/scenes/**"],
-                    "message": "render must not import ui/scenes"
+                    "group": ["**/ui/**", "**/scenes/**", "**/net/**"],
+                    "message": "render must not import ui/scenes/net"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/net/**", "!**/__tests__/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**/engine/**",
+                      "**/render/**",
+                      "**/ui/**",
+                      "**/input/**",
+                      "**/workers/**",
+                      "**/scenes/**",
+                      "phaser"
+                    ],
+                    "message": "net imports only data/ and itself"
                   }
                 ]
               }

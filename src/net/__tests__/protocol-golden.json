@@ -1,0 +1,370 @@
+{
+  "client": [
+    { "msg": { "type": "Ping", "args": [] }, "raw": "PING\n\n" },
+    { "msg": { "type": "Pong", "args": [] }, "raw": "PONG\n\n" },
+    { "msg": { "type": "Quit", "args": [null] }, "raw": "QUIT\n\n" },
+    { "msg": { "type": "Quit", "args": ["bye now"] }, "raw": "QUIT\nbye now\n\n" },
+    { "msg": { "type": "Global", "args": ["hello all"] }, "raw": "CMD\nGLOBAL hello all\n\n" },
+    { "msg": { "type": "Watch", "args": [12345] }, "raw": "CMD\nWATCH 12345\n\n" },
+    {
+      "msg": { "type": "ToggleServerRegisteredOnly", "args": [] },
+      "raw": "CMD\nREGISTERED_ONLY\n\n"
+    },
+    { "msg": { "type": "SuperPower", "args": [] }, "raw": "CMD\nSUPER_POWER\n\n" },
+    { "msg": { "type": "Info", "args": ["bob"] }, "raw": "CMD\nINFO bob\n\n" },
+    { "msg": { "type": "Help", "args": [] }, "raw": "CMD\nHELP\n\n" },
+    { "msg": { "type": "Nick", "args": ["it's me", null] }, "raw": "NICK\nit's me\n\n" },
+    { "msg": { "type": "Nick", "args": ["me", "tok123"] }, "raw": "NICK\nme\ntok123\n\n" },
+    { "msg": { "type": "Proto", "args": [60] }, "raw": "PROTO\n60\n\n" },
+    { "msg": { "type": "Password", "args": ["hash", "salt"] }, "raw": "PASSWORD\nhash\nsalt\n\n" },
+    { "msg": { "type": "LegacyPassword", "args": ["pw"] }, "raw": "PASSWORD\npw\n\n" },
+    {
+      "msg": { "type": "Checker", "args": [60, "checker", "pw"] },
+      "raw": "CHECKER\n60\nchecker\npw\n\n"
+    },
+    { "msg": { "type": "List", "args": [] }, "raw": "LIST\n\n" },
+    { "msg": { "type": "Chat", "args": ["hello, world"] }, "raw": "CHAT\nhello, world\n\n" },
+    { "msg": { "type": "Chat", "args": ["ünïcödé 🦔"] }, "raw": "CHAT\nünïcödé 🦔\n\n" },
+    {
+      "msg": { "type": "CreateRoom", "args": ["my room", null] },
+      "raw": "CREATE_ROOM\nmy room\n\n"
+    },
+    {
+      "msg": { "type": "CreateRoom", "args": ["secret", "pass"] },
+      "raw": "CREATE_ROOM\nsecret\npass\n\n"
+    },
+    { "msg": { "type": "JoinRoom", "args": ["my room", null] }, "raw": "JOIN_ROOM\nmy room\n\n" },
+    {
+      "msg": { "type": "JoinRoom", "args": ["secret", "pass"] },
+      "raw": "JOIN_ROOM\nsecret\npass\n\n"
+    },
+    { "msg": { "type": "Follow", "args": ["bob"] }, "raw": "FOLLOW\nbob\n\n" },
+    { "msg": { "type": "Rnd", "args": [[]] }, "raw": "CMD\nRND\n\n" },
+    { "msg": { "type": "Rnd", "args": [["a", "b", "c"]] }, "raw": "CMD\nRND a b c\n\n" },
+    { "msg": { "type": "Kick", "args": ["bob"] }, "raw": "KICK\nbob\n\n" },
+    { "msg": { "type": "Ban", "args": ["bob", "spam", 60] }, "raw": "BAN\nbob\nspam\n60\n\n" },
+    {
+      "msg": { "type": "BanIp", "args": ["10.0.0.1", "spam", 3600] },
+      "raw": "BAN_IP\n10.0.0.1\nspam\n3600\n\n"
+    },
+    {
+      "msg": { "type": "BanNick", "args": ["bob", "spam", 0] },
+      "raw": "BAN_NICK\nbob\nspam\n0\n\n"
+    },
+    { "msg": { "type": "RoomBan", "args": ["bob"] }, "raw": "BAN\nbob\n\n" },
+    { "msg": { "type": "BanList", "args": [] }, "raw": "BANLIST\n\n" },
+    { "msg": { "type": "Unban", "args": ["bob"] }, "raw": "UNBAN\nbob\n\n" },
+    {
+      "msg": { "type": "SetServerVar", "args": [{ "type": "MOTDNew", "args": ["welcome"] }] },
+      "raw": "SET_SERVER_VAR\nMOTD_NEW\nwelcome\n\n"
+    },
+    {
+      "msg": { "type": "SetServerVar", "args": [{ "type": "MOTDOld", "args": ["old"] }] },
+      "raw": "SET_SERVER_VAR\nMOTD_OLD\nold\n\n"
+    },
+    {
+      "msg": { "type": "SetServerVar", "args": [{ "type": "LatestProto", "args": [60] }] },
+      "raw": "SET_SERVER_VAR\nLATEST_PROTO\n60\n\n"
+    },
+    { "msg": { "type": "GetServerVar", "args": [] }, "raw": "GET_SERVER_VAR\n\n" },
+    { "msg": { "type": "ClearAccountsCache", "args": [] }, "raw": "CLEAR_ACCOUNTS_CACHE\n\n" },
+    { "msg": { "type": "RestartServer", "args": [] }, "raw": "CMD\nRESTART_SERVER YES\n\n" },
+    { "msg": { "type": "RestartServerConfirm", "args": [] }, "raw": "CMD\nRESTART_SERVER\n\n" },
+    { "msg": { "type": "Stats", "args": [] }, "raw": "CMD\nSTATS\n\n" },
+    { "msg": { "type": "Part", "args": [null] }, "raw": "PART\n\n" },
+    { "msg": { "type": "Part", "args": ["later"] }, "raw": "PART\nlater\n\n" },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "FeatureSize", "args": [12] }] },
+      "raw": "CFG\nFEATURE_SIZE\n12\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "MapType", "args": ["+rnd+"] }] },
+      "raw": "CFG\nMAP\n+rnd+\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "MapGenerator", "args": [1] }] },
+      "raw": "CFG\nMAPGEN\n1\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "MazeSize", "args": [2] }] },
+      "raw": "CFG\nMAZE_SIZE\n2\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "Seed", "args": ["{abc-123}"] }] },
+      "raw": "CFG\nSEED\n{abc-123}\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "Template", "args": [5] }] },
+      "raw": "CFG\nTEMPLATE\n5\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "Ammo", "args": ["Default", null] }] },
+      "raw": "CFG\nAMMO\nDefault\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "Ammo", "args": ["Crazy", "9391929422"] }] },
+      "raw": "CFG\nAMMO\nCrazy\n9391929422\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "Scheme", "args": ["Default", []] }] },
+      "raw": "CFG\nSCHEME\nDefault\n\n"
+    },
+    {
+      "msg": {
+        "type": "Cfg",
+        "args": [{ "type": "Scheme", "args": ["Pro", ["false", "true", "100", "45"]] }]
+      },
+      "raw": "CFG\nSCHEME\nPro\nfalse\ntrue\n100\n45\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "Script", "args": ["Normal"] }] },
+      "raw": "CFG\nSCRIPT\nNormal\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "Theme", "args": ["Nature"] }] },
+      "raw": "CFG\nTHEME\nNature\n\n"
+    },
+    {
+      "msg": { "type": "Cfg", "args": [{ "type": "DrawnMap", "args": ["AAAA"] }] },
+      "raw": "CFG\nDRAWNMAP\nAAAA\n\n"
+    },
+    {
+      "msg": {
+        "type": "AddTeam",
+        "args": [
+          {
+            "owner": "alice",
+            "name": "Team Ü",
+            "color": 3,
+            "grave": "Statue",
+            "fort": "Plane",
+            "voicePack": "Default_qau",
+            "flag": "hedgewars",
+            "difficulty": 2,
+            "hedgehogs": [
+              { "name": "hog 1", "hat": "NoHat" },
+              { "name": "hog 2", "hat": "Crown" },
+              { "name": "hog 3", "hat": "NoHat" },
+              { "name": "hog 4", "hat": "Crown" },
+              { "name": "hog 5", "hat": "NoHat" },
+              { "name": "hog 6", "hat": "Crown" },
+              { "name": "hog 7", "hat": "NoHat" },
+              { "name": "hog 8", "hat": "Crown" }
+            ]
+          }
+        ]
+      },
+      "raw": "ADD_TEAM\nTeam Ü\n3\nStatue\nPlane\nDefault_qau\nhedgewars\n2\nhog 1\nNoHat\nhog 2\nCrown\nhog 3\nNoHat\nhog 4\nCrown\nhog 5\nNoHat\nhog 6\nCrown\nhog 7\nNoHat\nhog 8\nCrown\n\n"
+    },
+    { "msg": { "type": "RemoveTeam", "args": ["Team Ü"] }, "raw": "REMOVE_TEAM\nTeam Ü\n\n" },
+    {
+      "msg": { "type": "SetHedgehogsNumber", "args": ["Team Ü", 4] },
+      "raw": "HH_NUM\nTeam Ü\n4\n\n"
+    },
+    {
+      "msg": { "type": "SetTeamColor", "args": ["Team Ü", 7] },
+      "raw": "TEAM_COLOR\nTeam Ü\n7\n\n"
+    },
+    { "msg": { "type": "ToggleReady", "args": [] }, "raw": "TOGGLE_READY\n\n" },
+    { "msg": { "type": "StartGame", "args": [] }, "raw": "START_GAME\n\n" },
+    { "msg": { "type": "EngineMessage", "args": ["BWJhc2U2NA=="] }, "raw": "EM\nBWJhc2U2NA==\n\n" },
+    { "msg": { "type": "RoundFinished", "args": [] }, "raw": "ROUNDFINISHED\n\n" },
+    { "msg": { "type": "ToggleRestrictJoin", "args": [] }, "raw": "TOGGLE_RESTRICT_JOINS\n\n" },
+    { "msg": { "type": "ToggleRestrictTeams", "args": [] }, "raw": "TOGGLE_RESTRICT_TEAMS\n\n" },
+    { "msg": { "type": "ToggleRegisteredOnly", "args": [] }, "raw": "TOGGLE_REGISTERED_ONLY\n\n" },
+    { "msg": { "type": "RoomName", "args": ["new name"] }, "raw": "ROOM_NAME\nnew name\n\n" },
+    { "msg": { "type": "Delegate", "args": ["bob"] }, "raw": "CMD\nDELEGATE bob\n\n" },
+    { "msg": { "type": "TeamChat", "args": ["psst"] }, "raw": "TEAMCHAT\npsst\n\n" },
+    { "msg": { "type": "MaxTeams", "args": [4] }, "raw": "CMD\nMAXTEAMS 4\n\n" },
+    { "msg": { "type": "Fix", "args": [] }, "raw": "CMD\nFIX\n\n" },
+    { "msg": { "type": "Unfix", "args": [] }, "raw": "CMD\nUNFIX\n\n" },
+    { "msg": { "type": "Greeting", "args": [null] }, "raw": "CMD\nGREETING\n\n" },
+    { "msg": { "type": "Greeting", "args": ["hi there"] }, "raw": "CMD\nGREETING hi there\n\n" },
+    { "msg": { "type": "CallVote", "args": [null] }, "raw": "CMD\nCALLVOTE\n\n" },
+    {
+      "msg": { "type": "CallVote", "args": [{ "type": "Kick", "args": ["bob"] }] },
+      "raw": "CMD\nCALLVOTE KICK bob\n\n"
+    },
+    {
+      "msg": { "type": "CallVote", "args": [{ "type": "Map", "args": [null] }] },
+      "raw": "CMD\nCALLVOTE MAP\n\n"
+    },
+    {
+      "msg": { "type": "CallVote", "args": [{ "type": "Map", "args": ["Bamboo"] }] },
+      "raw": "CMD\nCALLVOTE MAP Bamboo\n\n"
+    },
+    {
+      "msg": { "type": "CallVote", "args": [{ "type": "Pause", "args": [] }] },
+      "raw": "CMD\nCALLVOTE PAUSE\n\n"
+    },
+    {
+      "msg": { "type": "CallVote", "args": [{ "type": "NewSeed", "args": [] }] },
+      "raw": "CMD\nCALLVOTE NEWSEED\n\n"
+    },
+    {
+      "msg": { "type": "CallVote", "args": [{ "type": "HedgehogsPerTeam", "args": [3] }] },
+      "raw": "CMD\nCALLVOTE HEDGEHOGS 3\n\n"
+    },
+    { "msg": { "type": "Vote", "args": [true] }, "raw": "CMD\nVOTE YES\n\n" },
+    { "msg": { "type": "Vote", "args": [false] }, "raw": "CMD\nVOTE NO\n\n" },
+    { "msg": { "type": "ForceVote", "args": [true] }, "raw": "CMD\nFORCE YES\n\n" },
+    { "msg": { "type": "ForceVote", "args": [false] }, "raw": "CMD\nFORCE NO\n\n" },
+    { "msg": { "type": "Save", "args": ["cfg", "loc"] }, "raw": "CMD\nSAVE cfg loc\n\n" },
+    { "msg": { "type": "Delete", "args": ["cfg"] }, "raw": "CMD\nDELETE cfg\n\n" },
+    { "msg": { "type": "SaveRoom", "args": ["file"] }, "raw": "CMD\nSAVEROOM file\n\n" },
+    { "msg": { "type": "LoadRoom", "args": ["file"] }, "raw": "CMD\nLOADROOM file\n\n" },
+    { "msg": { "type": "CheckerReady", "args": [] }, "raw": "READY\n\n" },
+    { "msg": { "type": "CheckedOk", "args": [["a", "b"]] }, "raw": "CHECKED\nOK\na\nb\n\n" },
+    { "msg": { "type": "CheckedFail", "args": ["bad"] }, "raw": "CHECKED\nFAIL\nbad\n\n" }
+  ],
+  "server": [
+    {
+      "msg": { "type": "Connected", "args": ["Hedgewars server https://www.hedgewars.org/", 60] },
+      "raw": "CONNECTED\nHedgewars server https://www.hedgewars.org/\n60\n\n"
+    },
+    { "msg": { "type": "Redirect", "args": [46632] }, "raw": "REDIRECT\n46632\n\n" },
+    { "msg": { "type": "Ping", "args": [] }, "raw": "PING\n\n" },
+    { "msg": { "type": "Pong", "args": [] }, "raw": "PONG\n\n" },
+    { "msg": { "type": "Bye", "args": ["see you"] }, "raw": "BYE\nsee you\n\n" },
+    { "msg": { "type": "Nick", "args": ["bob"] }, "raw": "NICK\nbob\n\n" },
+    { "msg": { "type": "Token", "args": ["tok"] }, "raw": "TOKEN\ntok\n\n" },
+    { "msg": { "type": "Proto", "args": [60] }, "raw": "PROTO\n60\n\n" },
+    { "msg": { "type": "AskPassword", "args": [""] }, "raw": "ASKPASSWORD\n\n" },
+    { "msg": { "type": "AskPassword", "args": ["salt"] }, "raw": "ASKPASSWORD\nsalt\n\n" },
+    { "msg": { "type": "ServerAuth", "args": ["hash"] }, "raw": "SERVER_AUTH\nhash\n\n" },
+    { "msg": { "type": "AdminAccess", "args": [] }, "raw": "ADMIN_ACCESS\n\n" },
+    { "msg": { "type": "LogonPassed", "args": [] }, "raw": "LOGONPASSED\n\n" },
+    { "msg": { "type": "LobbyLeft", "args": ["bob", "bye"] }, "raw": "LOBBY:LEFT\nbob\nbye\n\n" },
+    {
+      "msg": { "type": "LobbyJoined", "args": [["alice", "bob"]] },
+      "raw": "LOBBY:JOINED\nalice\nbob\n\n"
+    },
+    { "msg": { "type": "LobbyJoined", "args": [[]] }, "raw": "LOBBY:JOINED\n\n" },
+    {
+      "msg": { "type": "ChatMsg", "args": ["alice", "hello 🦔"] },
+      "raw": "CHAT\nalice\nhello 🦔\n\n"
+    },
+    {
+      "msg": { "type": "ChatMsg", "args": ["[server]", "restart soon"] },
+      "raw": "CHAT\n[server]\nrestart soon\n\n"
+    },
+    {
+      "msg": { "type": "ClientFlags", "args": ["+hr", ["alice"]] },
+      "raw": "CLIENT_FLAGS\n+hr\nalice\n\n"
+    },
+    {
+      "msg": { "type": "ClientFlags", "args": ["-i", ["alice", "bob"]] },
+      "raw": "CLIENT_FLAGS\n-i\nalice\nbob\n\n"
+    },
+    {
+      "msg": {
+        "type": "Rooms",
+        "args": [["+gp", "room", "2", "1", "alice", "+rnd+", "Normal", "Default", "Default"]]
+      },
+      "raw": "ROOMS\n+gp\nroom\n2\n1\nalice\n+rnd+\nNormal\nDefault\nDefault\n\n"
+    },
+    { "msg": { "type": "Rooms", "args": [[]] }, "raw": "ROOMS\n\n" },
+    {
+      "msg": {
+        "type": "RoomAdd",
+        "args": [["-", "room", "1", "0", "alice", "+rnd+", "Normal", "Default", "Default"]]
+      },
+      "raw": "ROOM\nADD\n-\nroom\n1\n0\nalice\n+rnd+\nNormal\nDefault\nDefault\n\n"
+    },
+    { "msg": { "type": "RoomJoined", "args": [["alice"]] }, "raw": "JOINED\nalice\n\n" },
+    { "msg": { "type": "RoomLeft", "args": ["bob", "part"] }, "raw": "LEFT\nbob\npart\n\n" },
+    { "msg": { "type": "RoomRemove", "args": ["room"] }, "raw": "ROOM\nDEL\nroom\n\n" },
+    { "msg": { "type": "RoomAbandoned", "args": ["room"] }, "raw": "ROOMABANDONED\nroom\n\n" },
+    {
+      "msg": {
+        "type": "RoomUpdated",
+        "args": [
+          "room",
+          ["+g", "new room", "2", "1", "alice", "+rnd+", "Normal", "Default", "Default"]
+        ]
+      },
+      "raw": "ROOM\nUPD\nroom\n+g\nnew room\n2\n1\nalice\n+rnd+\nNormal\nDefault\nDefault\n\n"
+    },
+    { "msg": { "type": "RoomControlAccess", "args": [true] }, "raw": "ROOM_CONTROL_ACCESS\n1\n\n" },
+    {
+      "msg": { "type": "RoomControlAccess", "args": [false] },
+      "raw": "ROOM_CONTROL_ACCESS\n0\n\n"
+    },
+    { "msg": { "type": "Joining", "args": ["room"] }, "raw": "JOINING\nroom\n\n" },
+    {
+      "msg": {
+        "type": "TeamAdd",
+        "args": [
+          [
+            "Team Ü",
+            "Statue",
+            "Plane",
+            "Default_qau",
+            "hedgewars",
+            "alice",
+            "2",
+            "hog 1",
+            "NoHat",
+            "hog 2",
+            "Crown",
+            "hog 3",
+            "NoHat",
+            "hog 4",
+            "Crown",
+            "hog 5",
+            "NoHat",
+            "hog 6",
+            "Crown",
+            "hog 7",
+            "NoHat",
+            "hog 8",
+            "Crown"
+          ]
+        ]
+      },
+      "raw": "ADD_TEAM\nTeam Ü\nStatue\nPlane\nDefault_qau\nhedgewars\nalice\n2\nhog 1\nNoHat\nhog 2\nCrown\nhog 3\nNoHat\nhog 4\nCrown\nhog 5\nNoHat\nhog 6\nCrown\nhog 7\nNoHat\nhog 8\nCrown\n\n"
+    },
+    { "msg": { "type": "TeamRemove", "args": ["Team Ü"] }, "raw": "REMOVE_TEAM\nTeam Ü\n\n" },
+    { "msg": { "type": "TeamAccepted", "args": ["Team Ü"] }, "raw": "TEAM_ACCEPTED\nTeam Ü\n\n" },
+    { "msg": { "type": "TeamColor", "args": ["Team Ü", 5] }, "raw": "TEAM_COLOR\nTeam Ü\n5\n\n" },
+    { "msg": { "type": "HedgehogsNumber", "args": ["Team Ü", 6] }, "raw": "HH_NUM\nTeam Ü\n6\n\n" },
+    {
+      "msg": { "type": "ConfigEntry", "args": ["SEED", ["{abc}"]] },
+      "raw": "CFG\nSEED\n{abc}\n\n"
+    },
+    {
+      "msg": { "type": "ConfigEntry", "args": ["SCHEME", ["Default", "false", "100"]] },
+      "raw": "CFG\nSCHEME\nDefault\nfalse\n100\n\n"
+    },
+    { "msg": { "type": "Kicked", "args": [] }, "raw": "KICKED\n\n" },
+    { "msg": { "type": "RunGame", "args": [] }, "raw": "RUN_GAME\n\n" },
+    {
+      "msg": { "type": "ForwardEngineMessage", "args": [["AQID", "BAUG"]] },
+      "raw": "EM\nAQID\nBAUG\n\n"
+    },
+    { "msg": { "type": "RoundFinished", "args": [] }, "raw": "ROUND_FINISHED\n\n" },
+    { "msg": { "type": "ReplayStart", "args": [] }, "raw": "REPLAY_START\n\n" },
+    {
+      "msg": { "type": "Info", "args": [["bob", "[1.2.3.4]", "<b>1.1</b>", "[lobby]"]] },
+      "raw": "INFO\nbob\n[1.2.3.4]\n<b>1.1</b>\n[lobby]\n\n"
+    },
+    {
+      "msg": { "type": "ServerMessage", "args": ["<h3>Welcome</h3>"] },
+      "raw": "SERVER_MESSAGE\n<h3>Welcome</h3>\n\n"
+    },
+    {
+      "msg": { "type": "ServerVars", "args": [["MOTD_NEW", "hello", "LATEST_PROTO", "60"]] },
+      "raw": "SERVER_VARS\nMOTD_NEW\nhello\nLATEST_PROTO\n60\n\n"
+    },
+    {
+      "msg": { "type": "BanList", "args": [["10.0.0.1", "spam", "1h"]] },
+      "raw": "BANLIST\n10.0.0.1\nspam\n1h\n\n"
+    },
+    { "msg": { "type": "Notice", "args": ["13"] }, "raw": "NOTICE\n13\n\n" },
+    { "msg": { "type": "Warning", "args": ["careful"] }, "raw": "WARNING\ncareful\n\n" },
+    { "msg": { "type": "Error", "args": ["bad"] }, "raw": "ERROR\nbad\n\n" },
+    { "msg": { "type": "Replay", "args": [["AQID"]] }, "raw": "REPLAY\nAQID\n\n" },
+    { "msg": { "type": "LegacyReady", "args": [true, ["alice"]] }, "raw": "READY\nalice\n\n" },
+    { "msg": { "type": "LegacyReady", "args": [false, ["bob"]] }, "raw": "NOT_READY\nbob\n\n" }
+  ]
+}
