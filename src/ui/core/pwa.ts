@@ -38,7 +38,11 @@ export function captureInstallPrompt(target: EventTarget = globalThis): void {
 /** Running as the installed app (Home Screen / PWA window), not in a browser tab. */
 export function isInstalled(): boolean {
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
-  return globalThis.matchMedia("(display-mode: standalone)").matches || standalone
+  // manifest asks for fullscreen (browsers may fall back); the Fullscreen API in a tab also matches
+  // display-mode: fullscreen, so that one only counts without a fullscreen element
+  const mode = (m: string): boolean => globalThis.matchMedia(`(display-mode: ${m})`).matches
+  const app = ["standalone", "minimal-ui", "window-controls-overlay"].some(mode)
+  return standalone || app || (mode("fullscreen") && !document.fullscreenElement)
 }
 
 export function hasInstallPrompt(): boolean {

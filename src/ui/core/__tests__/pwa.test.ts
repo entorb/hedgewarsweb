@@ -4,6 +4,7 @@ import {
   checkForUpdate,
   hasInstallPrompt,
   installPlatform,
+  isInstalled,
   promptInstall,
 } from "../pwa.ts"
 
@@ -86,5 +87,22 @@ describe("update check", () => {
   it("ignores the first install (no controller)", async () => {
     stub(null, {})
     await expect(checkForUpdate()).resolves.toBeNull()
+  })
+})
+
+describe("isInstalled", () => {
+  const stubMode = (modes: string[], fullscreenElement: object | null = null): void => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: modes.some((m) => q.includes(m)) }))
+    vi.stubGlobal("document", { fullscreenElement })
+  }
+  afterEach(() => vi.unstubAllGlobals())
+  it("detects the installed app in any app display mode, not a fullscreen tab", () => {
+    const results = [[["browser"]], [["standalone"]], [["fullscreen"]], [["fullscreen"], {}]].map(
+      ([modes, el]) => {
+        stubMode(modes as string[], (el as object | undefined) ?? null)
+        return isInstalled()
+      },
+    )
+    expect(results).toEqual([false, true, true, false])
   })
 })
