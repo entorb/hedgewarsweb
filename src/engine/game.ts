@@ -4,7 +4,7 @@ import { initAI, ProcessBot } from "./ai/ai.ts"
 import { initAIMisc } from "./ai/misc.ts"
 import { AssignStores, DisableSomeWeapons, initAmmos } from "./ammos.ts"
 import { initCollisions } from "./collisions.ts"
-import { initCommands, ParseCommand } from "./commands.ts"
+import { endDeveloperMode, initCommands, ParseCommand } from "./commands.ts"
 import { cMaxHHIndex } from "./consts.ts"
 import type { TTeam } from "./gears/gear.ts"
 import { resetHedgehogState } from "./gears/hedgehog.ts"
@@ -45,6 +45,7 @@ export function applyConfig(lines: readonly string[]): void {
   }
   InitTeams()
   AssignStores()
+  endDeveloperMode()
 }
 
 // uGears.pas:1114

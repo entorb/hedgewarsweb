@@ -62,6 +62,17 @@ const HighAmmo = Math.max(...Object.values(TAmmoType).filter((v) => typeof v ===
 
 const Variables = new Map<string, TVariable>()
 
+// uCommands.pas:25, cleared after config (hwengine.pas:465): seed/theme/addteam/addhh/hat are init-only
+let isDeveloperMode = true
+export function endDeveloperMode(): void {
+  isDeveloperMode = false
+}
+const devOnly =
+  (h: TCommandHandler): TCommandHandler =>
+  (s) => {
+    if (isDeveloperMode) h(s)
+  }
+
 function RegisterVariable(
   Name: string,
   Handler: TCommandHandler,
@@ -234,7 +245,8 @@ export function doPut(putX: number, putY: number): void {
   const cur = vars.CurrentHedgehog
   const g = cur?.Gear
   vars.bShowFinger = false
-  if (!(cur && g) || vars.bShowAmmoMenu || (g.State & gstChooseTarget) === 0) return
+  const ext = cur?.Team.ExtDriven === true
+  if (!(cur && g) || (!ext && vars.bShowAmmoMenu) || (g.State & gstChooseTarget) === 0) return
   const propz = vars.Ammoz[cur.CurAmmoType]?.Ammo.Propz ?? 0
   const putNow = (propz & ammoprop_AttackInMove) !== 0 || (g.State & gstMoving) === 0
   if (!putNow && (propz & ammoprop_AttackingPut) !== 0) {
@@ -242,7 +254,9 @@ export function doPut(putX: number, putY: number): void {
     return
   }
   if ((propz & ammoprop_NoTargetAfter) !== 0) vars.isCursorVisible = false
-  const wrap = landState.WorldEdge !== TWorldEdge.weBounce && (propz & ammoprop_NoWrapTarget) === 0
+  // remote (ExtDriven) puts arrive wrapped: Pascal overwrites its CalcWorldWrap result with putX
+  const wrap =
+    !ext && landState.WorldEdge !== TWorldEdge.weBounce && (propz & ammoprop_NoWrapTarget) === 0
   vars.TargetPoint.X = wrap ? CalcWorldWrap(putX, 0) : putX
   vars.TargetPoint.Y = putY
   g.State &= ~gstChooseTarget
@@ -337,9 +351,9 @@ function chAddHH(s: string): void {
 function registerCosmetics(): void {
   RegisterVariable(
     "hat",
-    (s) => {
+    devOnly((s) => {
       if (vars.CurrentHedgehog) vars.CurrentHedgehog.Hat = s
-    },
+    }),
     false,
   )
   const teamField = (f: "GraveName" | "FortName" | "Flag" | "voicepack") => (s: string) => {
@@ -351,9 +365,9 @@ function registerCosmetics(): void {
   RegisterVariable("voicepack", teamField("voicepack"), false)
   RegisterVariable(
     "theme",
-    (s) => {
+    devOnly((s) => {
       vars.Theme = s
-    },
+    }),
     false,
   )
   RegisterVariable("scriptparam", () => undefined, false)
@@ -363,6 +377,7 @@ function registerCosmetics(): void {
 // uCommandHandlers.pas:933 initModule (gameplay + scheme subset) + uAmmos/uTeams config commands
 export function initCommands(): void {
   Variables.clear()
+  isDeveloperMode = true
   RegisterVariable("+right", msgOn(gmRight), false, true)
   RegisterVariable("-right", msgOff(gmRight), false, true)
   RegisterVariable("+up", msgOn(gmUp), false, true)
@@ -529,9 +544,9 @@ export function initCommands(): void {
   ]
   for (const [name, set] of setters) RegisterVariable(name, (s) => set(int(s)), false)
   RegisterVariable("gmflags", chGameFlags, false)
-  RegisterVariable("seed", chSetSeed, false)
-  RegisterVariable("addteam", chAddTeam, false)
-  RegisterVariable("addhh", chAddHH, false)
+  RegisterVariable("seed", devOnly(chSetSeed), false)
+  RegisterVariable("addteam", devOnly(chAddTeam), false)
+  RegisterVariable("addhh", devOnly(chAddHH), false)
   RegisterVariable("ammloadt", SetAmmoLoadout, false)
   RegisterVariable("ammdelay", SetAmmoDelay, false)
   RegisterVariable("ammprob", SetAmmoProbability, false)
