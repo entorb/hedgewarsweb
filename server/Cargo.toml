@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["hedgewars-server", "hedgewars-network-protocol"]
+
+[profile.release]
+lto = true
+strip = true

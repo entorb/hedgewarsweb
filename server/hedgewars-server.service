@@ -1,0 +1,12 @@
+# Uberspace U8 user service, installed by scripts/deploy_server.sh
+[Install]
+WantedBy=default.target
+
+[Service]
+# fixed_rooms.yaml and server config live here
+WorkingDirectory=/home/entorb8/be/hedgewars
+# web clients only: U8 has no public TCP ports, the TCP listener stays internal
+# --trusted-proxy: U8 front proxy (Caddy) connects from fd75:6272:7370::/48 (seen 2026-12-17) or loopback, sets X-Forwarded-For
+ExecStart=/home/entorb8/be/hedgewars/hedgewars-server --port 46631 --ws-port 9010 --ws-origin https://entorb.net --trusted-proxy fd75:6272:7370::/48 --trusted-proxy 127.0.0.1 --trusted-proxy ::1
+Restart=always
+RestartSec=5

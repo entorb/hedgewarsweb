@@ -28,6 +28,7 @@ repos:
       - id: check-json5
       - id: check-merge-conflict
       - id: check-shebang-scripts-are-executable
+        exclude: \.rs$  # Rust #![attr] is not a shebang
       - id: check-symlinks
       - id: check-toml
       - id: check-vcs-permalinks

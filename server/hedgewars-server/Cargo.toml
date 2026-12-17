@@ -1,0 +1,41 @@
+[package]
+edition = "2021"
+name = "hedgewars-server"
+version = "2.5.0"
+authors = [ "Andrey Korotaev <a.korotaev@hedgewars.org>" ]
+
+[features]
+tls-connections = ["tokio-native-tls"]
+official-server = ["mysql_async", "sha1", "tls-connections"]
+ws-connections = ["tokio-tungstenite", "futures-util"]
+default = []
+
+[dependencies]
+base64 = "0.13"
+bitflags = "1.3"
+bytes = "1.4"
+chrono = "0.4"
+env_logger = "0.8"
+flate2 = "1.0"
+getopts = "0.2"
+log = "0.4"
+mysql_async = { version = "0.31", optional = true }
+nom = "7.1"
+rand = "0.8"
+regex = "1"
+serde = "=1.0.152"
+serde_yaml = "0.9"
+serde_derive = "=1.0.152"
+sha1 = { version = "0.10.0", optional = true }
+slab = "0.4"
+tokio = { version = "1.28", features = ["full"]}
+tokio-native-tls = { version = "0.3", optional = true }
+tokio-tungstenite = { version = "0.24", optional = true }
+futures-util = { version = "0.3", optional = true, default-features = false, features = ["sink", "std"] }
+
+hedgewars-network-protocol = { path = "../hedgewars-network-protocol" }
+
+[dev-dependencies]
+proptest = "1.0"
+tokio-tungstenite = "0.24"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
