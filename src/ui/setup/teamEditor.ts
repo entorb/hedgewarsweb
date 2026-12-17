@@ -2,15 +2,17 @@
 // hog names and hats, random generators from namegen.cpp.
 
 import data from "virtual:hw-data"
-import { i18n } from "../../data/i18n.ts"
+import { i18n, lang } from "../../data/i18n.ts"
 import { uniqueName } from "../../data/rules.ts"
 import { randomTeamName } from "../../data/teamNames.ts"
 import {
   createNamegen,
+  localizedDefaultVoice,
   NEW_BOT_DIFFICULTY,
   newTeam,
   rollableVoices,
   type Team,
+  voiceOptions,
 } from "../../data/teams.ts"
 import { actionBar, backButton, button, el, input, select, show } from "../core/dom.ts"
 import { readData, saveTeams, state } from "../core/state.ts"
@@ -30,7 +32,9 @@ async function randomizeNewTeam(team: Team): Promise<void> {
   if (JSON.stringify(team) !== before) {
     return
   }
-  Object.assign(team, { ...copy, name: team.name, difficulty: team.difficulty })
+  // voice of the menu language, like Qt's first team (namegen.cpp getLocalizedDefaultVoice)
+  const voice = localizedDefaultVoice(data.voices, lang)
+  Object.assign(team, { ...copy, name: team.name, difficulty: team.difficulty, voice })
   const name = uniqueName(
     randomTeamName(),
     state.teams.filter((t) => t !== team).map((t) => t.name),
@@ -181,7 +185,7 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
     el(
       "div",
       { class: "row" },
-      select(i18n("Voice"), data.voices, team.voice, (v) => {
+      select(i18n("Voice"), voiceOptions(data.voices), team.voice, (v) => {
         team.voice = v
       }),
       button("\u25B6", () => playVoice(team.voice), {

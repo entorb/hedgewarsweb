@@ -45,6 +45,21 @@ export const sampleTeams = (): Team[] => [
 export const rollableVoices = (voices: readonly string[]): string[] =>
   voices.filter((v) => !v.startsWith("Default_"))
 
+// menu label: Default_de → "Deutsch", Default → "English" (the translated copies of Default)
+export function voiceLabel(voice: string): string {
+  if (voice === "Default") return "English"
+  const code = voice.startsWith("Default_") ? voice.slice(8) : ""
+  try {
+    const name = code && new Intl.DisplayNames([code], { type: "language" }).of(code)
+    return name ? name.charAt(0).toLocaleUpperCase(code) + name.slice(1) : voice
+  } catch {
+    return voice // not a language code
+  }
+}
+
+export const voiceOptions = (voices: readonly string[]): [string, string][] =>
+  voices.map((v) => [v, voiceLabel(v)])
+
 // namegen.cpp getLocalizedDefaultVoice
 export const localizedDefaultVoice = (voices: readonly string[], lang: string): string =>
   voices.includes(`Default_${lang}`) ? `Default_${lang}` : "Default"

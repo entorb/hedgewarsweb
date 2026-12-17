@@ -5,6 +5,7 @@ import data from "virtual:hw-data"
 import { i18n } from "../../data/i18n.ts"
 import { overlays } from "../../data/overlays.ts"
 import { saveSettings, setSetting } from "../../data/settings.ts"
+import { voiceOptions } from "../../data/teams.ts"
 import { button, el, input, reportButton, select } from "../core/dom.ts"
 import { quietFocus } from "../core/menuAudio.ts"
 import { toggleFullscreen } from "../core/settings.ts"
@@ -26,7 +27,7 @@ const voiceFields = (teams: readonly PauseTeam[]): HTMLElement =>
     "fieldset",
     {},
     el("legend", {}, i18n("Voice")),
-    ...teams.map((t) => select(t.name, data.voices, t.voice, t.setVoice)),
+    ...teams.map((t) => select(t.name, voiceOptions(data.voices), t.voice, t.setVoice)),
   )
 
 export function openPause(onQuit: () => void, teams: readonly PauseTeam[]): void {

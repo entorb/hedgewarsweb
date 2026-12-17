@@ -10,7 +10,6 @@ import {
   createNamegen,
   localizedDefaultVoice,
   type NameData,
-  rollableVoices,
   sampleTeams,
   type Team,
 } from "../../data/teams.ts"
@@ -65,12 +64,11 @@ export async function loadState(data: NameData): Promise<void> {
   if (teams && teams.length > 0) {
     state.teams = teams
   } else {
-    // first start: random hats and hog names, the first team gets the localized Default voice, the rest a random one
+    // first start: random hats and hog names, every team gets the localized Default voice
     const namegen = createNamegen(data, readData)
-    for (const [i, t] of state.teams.entries()) {
+    for (const t of state.teams) {
       namegen.randomTeamHats(t)
-      t.voice =
-        i > 0 ? namegen.pick(rollableVoices(data.voices)) : localizedDefaultVoice(data.voices, lang)
+      t.voice = localizedDefaultVoice(data.voices, lang)
       // an unreachable name list must not keep the menu from opening
       await namegen.randomHogNames(t).catch(() => undefined) // NOSONAR
     }
