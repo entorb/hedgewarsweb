@@ -25,11 +25,6 @@ const loadGame = (): Promise<typeof import("./scenes/gameChunk.ts")> => {
   return gameChunk
 }
 
-void showMainMenu(async (setup: GameSetup) => {
-  const { startGame } = await loadGame()
-  await startGame(setup)
-}).finally(() => whenIdle(() => void loadGame(), 500))
-
 attachPadNav()
 // iOS can keep a page offset after turning the phone (body is not scrollable by hand)
 globalThis.addEventListener("resize", () => globalThis.scrollTo(0, 0))
@@ -59,3 +54,12 @@ async function initSentry(): Promise<void> {
 }
 
 if (import.meta.env.PROD) whenIdle(() => void initSentry(), 2000)
+
+try {
+  await showMainMenu(async (setup: GameSetup) => {
+    const { startGame } = await loadGame()
+    await startGame(setup)
+  })
+} finally {
+  whenIdle(() => void loadGame(), 500)
+}

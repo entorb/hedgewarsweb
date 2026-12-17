@@ -607,7 +607,7 @@ export class Game extends Scene {
   }
 
   private syncUi(): void {
-    if (this.uiEl === undefined) this.uiEl = document.getElementById("ui") ?? false
+    this.uiEl ??= document.getElementById("ui") ?? false
     const ui = this.uiEl || null
     const timerable = humanTurn() && (curAmmoProps() & ammoprop_Timerable) !== 0
     this.setUiClass(ui, "timerable", timerable)

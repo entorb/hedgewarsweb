@@ -12,8 +12,13 @@ const EXTRA_DIR = "assets/Data"
 const DATA_DIRS = [EXTRA_DIR, DATA_DIR]
 // Not needed yet: Lua (Phase 9) and its translations, GL shaders, CJK font (system fonts used).
 // Locale keeps the engine txt files only, without the hardly translated bg, gl, ko, zh_CN.
-const DATA_EXCLUDE =
-  /^(Missions|Scripts|Shaders)([\\/]|$)|^Locale[\\/](?![a-z]{2}(?:_[A-Z]{2})?\.txt$)|^Locale[\\/](?:bg|gl|ko|zh_CN)\.txt$|wqy-zenhei\.ttc$|CMakeLists\.txt$/u
+const DATA_EXCLUDE = [
+  /^(Missions|Scripts|Shaders)([\\/]|$)/u,
+  /^Locale[\\/](?![a-z]{2}(?:_[A-Z]{2})?\.txt$)/u,
+  /^Locale[\\/](?:bg|gl|ko|zh_CN)\.txt$/u,
+  /(wqy-zenhei\.ttc|CMakeLists\.txt)$/u,
+]
+const dataExcluded = (rel: string): boolean => DATA_EXCLUDE.some((r) => r.test(rel))
 const MIME: Record<string, string> = {
   ".png": "image/png",
   ".ogg": "audio/ogg",
@@ -67,7 +72,7 @@ const dataMiddleware =
   (...roots: string[]) =>
   (req: IncomingMessage, res: ServerResponse, next: () => void): void => {
     const rel = normalize(decodeURIComponent((req.url ?? "/").split("?")[0] ?? "/"))
-    if (rel.startsWith("..") || DATA_EXCLUDE.test(rel.slice(1))) {
+    if (rel.startsWith("..") || dataExcluded(rel.slice(1))) {
       next()
       return
     }
@@ -111,7 +116,7 @@ function originalData(): Plugin {
       const out = join(options.dir ?? "dist", "data")
       cpSync(DATA_DIR, out, {
         recursive: true,
-        filter: (src) => !DATA_EXCLUDE.test(relative(DATA_DIR, src)),
+        filter: (src) => !dataExcluded(relative(DATA_DIR, src)),
       })
       if (existsSync(EXTRA_DIR)) {
         cpSync(EXTRA_DIR, out, { recursive: true })

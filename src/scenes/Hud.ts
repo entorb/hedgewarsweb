@@ -368,7 +368,7 @@ export class Hud extends Scene {
     const all = vars.TeamsArray.slice(0, vars.TeamsCount)
     // current team on top, then in play order; teams without hogs are hidden
     const order = turnOrder(all, vars.CurrentTeam)
-    const teams = [...all.filter((t) => !order.includes(t)), ...order.reverse()]
+    const teams = [...all.filter((t) => !order.includes(t)), ...order.slice().reverse()]
     const cx = hudSize(this).width / 2
     const nameW = Math.max(0, ...teams.filter(hasHogs).map((t) => this.teamBar(t).name.width))
     const lay = teamBarsLayout({ cx, ...this.freeGap(), nameW, barW: cTeamHealthWidth })

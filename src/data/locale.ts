@@ -46,8 +46,9 @@ export function mergeEventStrings(en: readonly string[][], local: readonly strin
 }
 
 // missing (offline, never cached) → "", i.e. English only
+// url: fixed path + whitelisted lang (detectLang), no user input
 const fetchText = (url: string): Promise<string> =>
-  fetch(url)
+  fetch(url) // NOSONAR
     .then((r) => (r.ok ? r.text() : ""))
     .catch(() => "")
 
