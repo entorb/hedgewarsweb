@@ -1,0 +1,137 @@
+[
+  {
+    "gen": "random",
+    "filter": 0,
+    "seed": "{4c0a6f3e-1d2b-4a5c-9e8f-0123456789ab}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 1343341,
+    "fnv": 2924092869
+  },
+  {
+    "gen": "random",
+    "filter": 0,
+    "seed": "hedgewars",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 3261312,
+    "fnv": 667065797
+  },
+  {
+    "gen": "random",
+    "filter": 0,
+    "seed": "{deadbeef-0000-1111-2222-333344445555}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 1318454,
+    "fnv": 1560845765
+  },
+  {
+    "gen": "random",
+    "filter": 4,
+    "seed": "{4c0a6f3e-1d2b-4a5c-9e8f-0123456789ab}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 4656052,
+    "fnv": 135175621
+  },
+  {
+    "gen": "random",
+    "filter": 4,
+    "seed": "hedgewars",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 3460679,
+    "fnv": 2858360261
+  },
+  {
+    "gen": "random",
+    "filter": 4,
+    "seed": "{deadbeef-0000-1111-2222-333344445555}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 4680794,
+    "fnv": 3091570117
+  },
+  {
+    "gen": "maze",
+    "filter": 0,
+    "seed": "{4c0a6f3e-1d2b-4a5c-9e8f-0123456789ab}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 2689536,
+    "fnv": 4191002053
+  },
+  {
+    "gen": "maze",
+    "filter": 0,
+    "seed": "hedgewars",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 2895219,
+    "fnv": 3383041477
+  },
+  {
+    "gen": "maze",
+    "filter": 0,
+    "seed": "{deadbeef-0000-1111-2222-333344445555}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 2694434,
+    "fnv": 1678417349
+  },
+  {
+    "gen": "maze",
+    "filter": 5,
+    "seed": "{4c0a6f3e-1d2b-4a5c-9e8f-0123456789ab}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 2017422,
+    "fnv": 1821154757
+  },
+  {
+    "gen": "maze",
+    "filter": 5,
+    "seed": "hedgewars",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 2565498,
+    "fnv": 3310263749
+  },
+  {
+    "gen": "maze",
+    "filter": 5,
+    "seed": "{deadbeef-0000-1111-2222-333344445555}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 2644791,
+    "fnv": 2201361861
+  },
+  {
+    "gen": "perlin",
+    "filter": 3,
+    "seed": "{4c0a6f3e-1d2b-4a5c-9e8f-0123456789ab}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 2267706,
+    "fnv": 1652071877
+  },
+  {
+    "gen": "perlin",
+    "filter": 3,
+    "seed": "hedgewars",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 2227701,
+    "fnv": 3271957957
+  },
+  {
+    "gen": "perlin",
+    "filter": 3,
+    "seed": "{deadbeef-0000-1111-2222-333344445555}",
+    "w": 4096,
+    "h": 2048,
+    "nonzero": 2083885,
+    "fnv": 4021755333
+  }
+]

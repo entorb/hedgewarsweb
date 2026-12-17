@@ -1,0 +1,20 @@
+[
+  { "map": "perlin", "group": "land", "n": 25165824, "fnv": 3691376455 },
+  { "map": "perlin", "group": "testXY", "n": 195840, "fnv": 754749569 },
+  { "map": "perlin", "group": "shift", "n": 195840, "fnv": 1889080613 },
+  { "map": "perlin", "group": "rect", "n": 24480, "fnv": 516747709 },
+  { "map": "perlin", "group": "slope", "n": 122400, "fnv": 2218970024 },
+  { "map": "perlin", "group": "tangent", "n": 21214, "fnv": 4264773175 },
+  { "map": "perlin", "group": "gears", "n": 16608, "fnv": 4122825573 },
+  { "map": "perlin", "group": "line", "n": 16701, "fnv": 3653779138 },
+  { "map": "perlin", "group": "kick", "n": 272, "fnv": 3327538696 },
+  { "map": "random4", "group": "land", "n": 25165824, "fnv": 2506858519 },
+  { "map": "random4", "group": "testXY", "n": 195840, "fnv": 859256505 },
+  { "map": "random4", "group": "shift", "n": 195840, "fnv": 2624958929 },
+  { "map": "random4", "group": "rect", "n": 24480, "fnv": 3030997735 },
+  { "map": "random4", "group": "slope", "n": 122400, "fnv": 3675573341 },
+  { "map": "random4", "group": "tangent", "n": 17300, "fnv": 949313158 },
+  { "map": "random4", "group": "gears", "n": 16608, "fnv": 4122825573 },
+  { "map": "random4", "group": "line", "n": 16701, "fnv": 3653779138 },
+  { "map": "random4", "group": "kick", "n": 272, "fnv": 1155286106 }
+]
