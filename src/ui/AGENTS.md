@@ -9,7 +9,7 @@ Playwright recipes: `src/render/AGENTS.md` "Browser checks". HUD scale and team 
 - Menu data (hats, graves, forts, flags, voices, themes, names) comes from `virtual:hw-data` (`vite.config.ts` `dataIndex`, types `src/hw-data.d.ts`). Not loadable in vitest: keep testable logic out of importing modules.
 - Never redraw a screen from a text field's `input` event (cursor jumps to the start): commit on `change` and patch the DOM in place.
 - Setup refers to teams by name: rename via `renameTeam`. Schemes/weapon sets: `state.schemes`/`state.weaponSets` (cloned from presets, persisted); `prefs.scheme`/`prefs.weapons` hold the chosen name, so renames must update prefs.
-- Keys: `defaultBinds` < `settings.binds` < `Team.binds` (`effectiveBinds`, resolved per current team in `Game.setupInput`); editor `bindsEditor.ts` (settings + team editor); reference list `controlTabs(binds)`. Weapon slots F1-F10, digits are timers. Keypad 8/4/6/2 or pad right stick move target cursor (while choosing) else camera; P / pad A (while choosing) = put.
+- Keys: `defaultBinds` < `settings.binds` (`effectiveBinds`); editor `bindsEditor.ts` (Settings only); reference list `controlTabs(binds)`. Weapon slots F1-F10, digits are timers. Keypad 8/4/6/2 or pad right stick move target cursor (while choosing) else camera; P / pad A (while choosing) = put.
 
 ## Language (EN + DE)
 
@@ -18,10 +18,11 @@ Playwright recipes: `src/render/AGENTS.md` "Browser checks". HUD scale and team 
 
 ## Layout
 
+- Enter in an input whose handler swaps screens also clicks the next screen's focused button: `preventDefault` in the keydown handler. `role="listitem"` on a `<button>` hides it from `getByRole("button")`.
 - `#ui` is a one-cell grid, `.menu`s stack. Fieldsets need `min-width: 0`, `.menu` `max-width: 100%`, or phones overflow.
 - Touch pads sit in corner grids (`.pad-move/.pad-aim/.pad-tools`), so wider labels (German) never overlap. The fuse timer is one `.touch-t` button (shown under `.timerable`) with a `#ui.timer-open` −/+ popup.
 - `.touch` buttons are `min-width/height: 56px` plus label text: a canvas HUD element placed
-  next to one must measure the box (`.touch-e` "Teams" is 74 px wide), not assume 56.
+  next to one must measure the box, not assume 56 (`teamBarsLayout.ts`).
 - UI scale (`settings.uiScale`): `#ui` is `100%/scale` sized + `transform: scale` (not `zoom`).
 - Debug layout by measuring (`getBoundingClientRect`, `scrollWidth > clientWidth`), one final screenshot per screen. "Back" button: `getByRole("button", {name:"Back", exact:true})`.
 
@@ -50,7 +51,6 @@ Playwright recipes: `src/render/AGENTS.md` "Browser checks". HUD scale and team 
 - `show()` redraws of the same screen (same `aria-label`) keep focus on the control at the same index; all code focus goes through `quietFocus` (`menuAudio.ts`), else the focus step sound plays twice per click.
 - Back goes into `actionBar(...)` (last child of the `.menu`: its negative margins assume that).
 - `.icon` is an empty `<i>` with a background: needs `display: inline-block` outside flex rows. Sprite-strip icons (graves) show the next frame in any padding: frame them with `outline`.
-- Layout check: `tmp/wiz.mjs <url> [shots]` (EN+DE, 5 viewports, overflow/44 px/action-bar asserts).
 - Map chooser example images for generated kinds: `public/map-examples/*.png`, regenerate with `GEN_MAP_EXAMPLES=sheet|final pnpm exec vitest run src/ui/__tests__/mapExamples.gen.test.ts` (pick seeds in `PICK`).
 - Phones: `#ui` padding and `.touch` inset use `--safe` (safe-area insets / ui-scale; status bar and notch take no taps). Touch weapon menu margins: `ammoMenu.ts` `margins`, buttons hidden by `.ammo-open`. Mobile probe: Playwright `hasTouch/isMobile` 390x844 → `setViewportSize(844x390)`; headless shell path `/opt/ms-playwright/chromium_headless_shell-*/…` (`executablePath`, bundled version may be missing).
 

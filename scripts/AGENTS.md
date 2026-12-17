@@ -1,5 +1,13 @@
 # Scripts (`scripts/`)
 
+- Shell scripts (`*.sh`, run from anywhere, `cd` to repo root):
+  - `run_checks.sh`: runs every `chk_*.sh`, lists failures. `chk_js_format.sh` (biome check --write), `chk_js_types.sh` (tsc), `chk_js_dead.sh` (knip), `chk_js_test.sh` (vitest), `chk_js_package_audit.sh` (pnpm audit), `chk_pre-commit.sh` (prek all files).
+  - Rust server (`server/`, via shared `lib_rs.sh`, sourced, skips with install hint if cargo subcommand missing): `chk_rs_test.sh` (cargo test), `chk_rs_lint.sh` (clippy `-D warnings`, no `--fix`), `chk_rs_audit.sh` (cargo-deny advisories), `chk_rs_dead.sh` (cargo-shear).
+  - `update.sh`: deps update (`pnpm up --latest`, biome migrate, prek update, run_checks), commits + pushes lock/config files. User runs it.
+  - `deploy.sh`: build + rsync `dist/` to Uberspace. `deploy_server.sh`: rsync `server/`, build + restart there (setup: `server/README.md`). User runs both.
+  - `get_sonar_issues.sh`: SonarCloud open issues → `tmp/sonar.json`.
+  - `gen_icons.sh`: PWA icons `public/icons/` from original logo (skips if present). `gen_voice_de.sh`: German voice `assets/Data/Sounds/voices/Default_de` via Piper TTS (setup in header).
+  - `golden_build.sh`: FPC golden harness `tmp/golden/golden.pas` vs original units → `tmp/golden/*.json`, copy to `src/engine/__tests__/fixtures/` on change.
 - Generate tables from Pascal/Qt source, never type them out: `gen_engine_tables.mjs` (enums `uTypes.pas`, sin table, fixed consts; runs `biome check --write`), `gen_ammoz.mjs` (`Ammoz` from `uVariables.pas`), `gen_templates.mjs` (`uLandTemplates.pas`), `gen_sprites.mjs` (`uVariables.pas`/`uSound.pas`; count check fails on parse drift), `gen_frontend_tables.mjs` (QTfrontend presets, credits).
 - New generator: `scripts/gen_*.mjs`, import `root`, `readOriginal`, `writeFormatted` from `lib.mjs` (copied boilerplate = Sonar duplication), add output to `sonar.cpd.exclusions` in `.sonarcloud.properties`.
 - UI review: `gen_screen_exports.mjs` (PNG + text snapshot per screen, desktop + mobile; needs dev server).

@@ -1,18 +1,19 @@
 # Hedgewars Web
 
 Unofficial web port of <https://hedgewars.org> (<https://github.com/hedgewars/hw>): Phaser 4, Vite 8, TypeScript 7, pnpm, vitest, biome, knip, vite-plugin-pwa.
-v1 = local hotseat + AI, v2 = gamepad, v3 = online on official server.
+v1 = local hotseat + AI, v2 = gamepad, v3 = online on own server (`server/`).
 
-Docs: [PLAN.md](PLAN.md) open work + recipes; [DONE.md](DONE.md) design, decisions, ported 1.0.3 features (read single sections only); [PROMPTS.md](PROMPTS.md) session prompts; [IMPROVEMENTS.md](IMPROVEMENTS.md) open add-ons beyond the original, finished ones → [DONE-IMPROVEMENTS.md](DONE-IMPROVEMENTS.md) (one line: delta vs original + file).
+Docs: [PLAN.md](PLAN.md) open work; [DONE.md](DONE.md) design, decisions, ported 1.0.3 features (read single sections only); [PROMPTS.md](PROMPTS.md) session prompts; [REFERENCE-ENGINE.md](REFERENCE-ENGINE.md) how to run the replay oracle; [IMPROVEMENTS.md](IMPROVEMENTS.md) open add-ons beyond the original, finished ones → [DONE-IMPROVEMENTS.md](DONE-IMPROVEMENTS.md) (one line: delta vs original + file).
 Sister project with same tooling: `../raptor` (reuse only what DONE.md §5b lists; don't read its game code).
 
-Area rules (read if not auto-loaded): `src/engine/` (port, determinism, test gotchas), `src/engine/ai/`, `src/engine/land/`, `src/render/` (assets, sprites, **browser checks**), `src/ui/`, `src/data/`, `scripts/`, each with its `AGENTS.md`.
+Area rules (read if not auto-loaded): `src/engine/` (port, determinism, test gotchas), `src/engine/ai/`, `src/engine/land/`, `src/render/` (assets, sprites, **browser checks**), `src/ui/`, `src/net/`, `src/data/`, `scripts/`, each with its `AGENTS.md`.
 
 ## Instructions
 
 - `original/` (gitignored, 1.0.3 source release, GPLv2): engine `hedgewars/*.pas`, Qt frontend `QTfrontend/`, data `share/hedgewars/Data`. Port target 1.0.3 (`HEDGEWARS_PROTO_VER 59`); changing release = re-check v3 protocol compat + README download URL.
-- Out of scope there: `project_files/`, `misc/liblua/`, `gameServer/`, `QTfrontend/net/`, `tools/` (except `pas2c` as reference). Browse `Data` with targeted `ls <dir>`/`identify`, never whole trees.
+- Out of scope there: `project_files/`, `misc/liblua/`, `gameServer/`, `tools/` (except `pas2c` as reference). Browse `Data` with targeted `ls <dir>`/`identify`, never whole trees.
 - Codegraph index `original/.codegraph` is lost when `original/` is replaced. Rebuild: `printf '%s\n' project_files/ misc/liblua/ gameServer/ QTfrontend/net/ tools/ share/hedgewars/Data/Locale/ > original/.gitignore && cd original && codegraph init -y . && codegraph index .`
+- v3 server templates (gitignored, read-only reference, own codegraph index each; pass `projectPath`): `original-1.1.0-rc2/` (1.1.0 RC, Rust server `rust/hedgewars-server`, proto 60, also serves 59) and `HedgewarsWeb-other-project/` (other web port, git repo: same Rust server + WebSocket patch = our server, Svelte client `web/`, design `docs/web-port/DECISIONS.md`). Rebuild index: rc2 like `original/` (`.gitignore`); other project lists ignores in `.git/info/exclude` (never edit its tracked `.gitignore`).
 - Original assets reused unchanged, never committed (only gitignored copies, bundled into build). Keep credits/COPYING.
 - Own assets (e.g. voice `Default_de`, made by `scripts/gen_voice_de.sh`) go in `assets/Data/` (same layout as `Data`, committed): vite overlays it on `original/` for dev serving, the data index and the build copy.
 - Phaser 4 / vite-plugin-pwa APIs: context7 + skills `v4-new-features`, `v3-to-v4-migration` (v4 differs from v3 tutorials).
@@ -27,7 +28,9 @@ Area rules (read if not auto-loaded): `src/engine/` (port, determinism, test got
 - `src/input/`: action layer (`left`, `jump`, `attack`, `slotN` …) → engine commands.
 - `src/data/`: cfg/scheme/weapon-set/team parsers; IndexedDB persistence (localStorage fallback).
 - `src/workers/ai.worker.ts`: AI (`uAI.Think`).
-- Layers (target of PROMPTS.md Phase R, biome-enforced after R4): `engine/` imports only `engine/`; `data/` no `render|ui|input|workers`; `render/` no `ui/`; settings via `data/settings` change events.
+- `src/net/`: lobby protocol, WebSocket client, game relay (v3); UI in `src/ui/online/`.
+- `server/`: Rust game server for v3 (Hedgewars 1.1.0 `hedgewars-server` + WebSocket patch), own Cargo workspace; see `server/README.md`. Checked by `scripts/chk_rs_*.sh` (test, clippy `-D warnings` without `--fix`, cargo-deny advisories with ignores in `server/deny.toml`, cargo-shear); no `cargo fmt`, to keep the vendored code diffable against upstream. Cargo target dir here is `/tmp/hedgewarsweb/` (local cargo config), not `server/target/`.
+- Layers (biome-enforced): `engine/` imports only `engine/`; `data/` no `render|ui|input|workers`; `render/` no `ui/`; `net/` only `data/`; settings via `data/settings` change events.
 - Game config uses the Qt frontend → engine command format (`eseed`, `etheme`, `eammloadt` …) so v3 can reuse it.
 
 ## Session workflow

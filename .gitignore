@@ -3,8 +3,11 @@
 .vitest/
 coverage/
 dist/
+HedgewarsWeb-other-project/
 node_modules/
+original-1.1.0-rc2/
 original/
 public/data
 public/icons/
+server/target/
 tmp/

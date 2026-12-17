@@ -12,7 +12,7 @@ You steer Phase <N> of PLAN.md. Per session below of that phase, in order, skipp
 3. If it stopped on a core change: do that change yourself (short), commit, then go on.
 4. If it ran out of budget mid-session: spawn a fresh subagent with the remaining items only (no re-reading of what is committed).
 5. Report to the user per session: handback summary + check result, nothing else.
-6. Phase end: open issues → PLAN.md "Leftovers" (tagged), drop the phase from PLAN.md/PROMPTS.md, ported features → DONE.md §10 row, web-only additions → DONE-IMPROVEMENTS.md, gotchas → nearest AGENTS.md. Never commit *.md.
+6. Phase end: open issues → PLAN.md "Leftovers" (tagged), drop the phase from PLAN.md/PROMPTS.md, ported features → DONE.md §8 row, web-only additions → DONE-IMPROVEMENTS.md, gotchas → nearest AGENTS.md. Never commit *.md.
 ```
 
 ### Token rules (prepend to every session prompt)
@@ -20,18 +20,6 @@ You steer Phase <N> of PLAN.md. Per session below of that phase, in order, skipp
 ```text
 Token rules: read Pascal per routine only (awk recipe in src/engine/AGENTS.md; never sed whole units); read TS only at the functions you change (codegraph_explore on src/; .codegraph exists at repo root). Run checks in one call: `rtk bypass pnpm exec biome check --write <files> && rtk bypass pnpm exec tsc --noEmit | tail -5 && pnpm exec vitest run <one test file> | tail -15`; full suite only once before the last commit. Browser smoke at most once per session: `node scripts/smoke_game.mjs --size 960x540`, prefer text checks (page errors, `__engine` state) over reading the screenshot. Bash output <= 30 lines. One commit per item, each compiles on its own; format `<type>: <Description>`, no body/trailers; never commit *.md or scripts/. Read the area AGENTS.md of dirs you touch. The view never mutates engine state. Core change needed (fixed.ts, collisions, gear loop, AI core): stop and describe it in the handback. Before the last commit `scripts/chk_js_format.sh` must print OK (run plainly, not via rtk; it writes the whole tree).
 ```
-
-## Phase 9: Optional (run only when decided)
-
-### [Opus] 9a: Replay oracle
-
-```text
-Replay oracle (design: PLAN.md "Postponed"): build the reference engine from original/ (fpc 3.2 or pas2c + clang, headless), write scripts/replay_demo.mjs: play a .hwd demo in the TS engine and compare per-turn checksums + hog health/positions with the reference output. Fix the first desyncs found (one commit each). Prerequisite for v3.
-```
-
-### 9b, 9c, 9d
-
-Superseded by phases 11 and 12; drawn maps postponed (PLAN.md "Postponed").
 
 ## Phase 11: Lua and content
 
@@ -71,16 +59,20 @@ Phase 11e: PLAN.md A3 + A5: missions page, SetMissionTeam/chAddMissionHH/chSetHH
 Phase 11f: PLAN.md A4: campaign page, chCampVar progress variables persisted.
 ```
 
-## Phase 12: Localization
-
-### [Sonnet] 12a: Engine and menu strings
+### [Sonnet] 11g: Script strings
 
 ```text
-Phase 12a: PLAN.md A7 for en + de: Data/Locale/<lang>.txt (uLocale.pas, ammo names, captions, GetEventString counts per locale), menu strings from hedgewars_de.ts converted at build time, language setting persisted, vite.config.ts locale filter = en, de.
+Phase 11g (former 12b): Lua loc() from Data/Locale/<lang>.lua for styles, missions, campaigns; languages as in src/data/lang/ (24 incl. en).
 ```
 
-### [Sonnet] 12b: Script strings
+## v3: Online play
+
+### [Sonnet] 12e: End-to-end
 
 ```text
-Phase 12b (after 11): Lua loc() from Data/Locale/<lang>.lua for styles, missions, campaigns.
+Phase v3 step 12e (12a–12d done: src/net/, src/ui/online/, engine/ipc.ts, net/relay.ts, scenes/netGame.ts). Context: PLAN.md "v3 – Online play" (open list), src/net/AGENTS.md, src/engine/AGENTS.md "Net mode", server/README.md. Local server: `cd server && cargo build --release -p hedgewars-server --features ws-connections`, binary in /tmp/hedgewarsweb/release/, run with `--port 19631 --ws-port 19010 --reconnect-limit=off` (no --ws-origin = any origin).
+1. Two browser contexts play one AI-vs-AI net game on the local server to the end with matching DIGEST; cross-browser (Chrome/Firefox/WebKit) same DIGEST.
+2. Fix the open PLAN.md v3 items that fit the budget (room password prompt, stale player count, pendingTeams, game end while hidden), remove the `__netSetup` hook.
+3. Ask the user before one game on wss://entorb.net/be/hedgewars or anything touching the live server or deploy.
+Reference for wire behavior: original/ (1.0.3, proto 59, codegraph projectPath) QTfrontend/net/newnetclient.cpp, QTfrontend/game.cpp HWGame::ParseMessage, hedgewars/uIO.pas.
 ```

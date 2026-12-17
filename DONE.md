@@ -8,7 +8,7 @@ Port Hedgewars 1.0.3 (`original/`, Pascal engine + Qt frontend) to a browser PWA
 
 In scope and done: local hotseat and humans vs AI, generated/image/fort maps, teams, schemes and weapon sets, installable offline PWA.
 
-Out of scope for now: online play (v3), video recording, map editor, campaigns/missions and Lua (phase 9, postponed), localization beyond English.
+In progress: online play (v3, PLAN.md). Open: Lua, campaigns/missions (phase 11), map editor. Not planned: video recording.
 
 Rejected: Pascal → `pas2c` → Emscripten/WASM. Output is C + GL/SDL, so renderer and frontend would be rebuilt anyway and the result is hard to maintain. Kept as a reference only.
 
@@ -56,38 +56,19 @@ Rejected: Pascal → `pas2c` → Emscripten/WASM. Output is C + GL/SDL, so rende
 | `src/input/` | action layer (`left`, `jump`, `attack`, `slotN` …) and binds precedence |
 | `src/ui/` | HTML/CSS menus over the canvas: menu, setup, team/scheme/weapon editors, settings, stats, controls, pause |
 | `src/data/` | cfg/scheme/weapon-set/team parsers, presets (generated), game config → engine commands, IndexedDB persistence |
-| `src/testing/` | headless scenario driver, PNG helper |
+| `src/testing/` | headless scenario driver, PNG helper, `stateDigest()`, demo replay (`replay.ts`) |
 
 ### 3.3 Key technical decisions
 
-- **Bit-exact fixed point from day 1.** v3 is lockstep play on the official server: any deviation (float rounding, RNG call order, gear list order, `AddRandomness` calls) desyncs from Pascal clients. `fixed.ts` uses sign + two uint32 (hi/lo). BigInt is only the test oracle. Hot paths avoid allocations.
+- **Bit-exact fixed point from day 1.** v3 is lockstep play with Pascal-compatible clients: any deviation (float rounding, RNG call order, gear list order, `AddRandomness` calls) desyncs from Pascal clients. `fixed.ts` uses sign + two uint32 (hi/lo). BigInt is only the test oracle. Hot paths avoid allocations.
 - **RNG and order.** `random.ts` is integer-only. Keep every `GetRandom`/`AddRandomness` call in the Pascal order. No `Math.random` or float math in `engine/` except where Pascal uses `real` (visual gears may use floats). Do not swap `Math.hypot` for `sqrt(x*x+y*y)`, the results differ.
 - **Land.** `Land: Uint16Array` and `LandPixels: Uint32Array` (RGBA as `0xAABBGGRR`). Half-res pixels for low-memory devices (`cReducedQuality`). Rendering splits land into 512 px tiles with a 1 px neighbor border, so explosions upload only dirty tiles.
 - **Sprites and colors.** `uStore.pas` sprite table becomes a generated table with Phaser spritesheets. Team colors via tint.
 - **AI.** `Think` simulates trajectories against land, so it runs in a Web Worker. The worker gets a snapshot (land copy, gears subset, ammo, wind) and returns actions, which the main thread feeds as commands. Tests use an in-process thinker.
-- **Input.** Keyboard, mouse, touch and gamepad are sources of named actions. Each team has its own binds layer (team > global > default).
+- **Input.** Keyboard, mouse, touch and gamepad are sources of named actions. Binds: global settings over defaults (per-team binds were dropped).
 - **Persistence.** Teams, schemes, weapon sets, settings and last setup in IndexedDB, with localStorage fallback.
 - **PWA.** `vite-plugin-pwa` (Workbox `generateSW`, autoUpdate). Precache app shell and core graphics. Runtime cache for themes, maps, sounds, music and hats. The dev server and `preview` answer 404 for missing `/data/*` files.
 - **Assets** are never committed: they are read from `original/` or copied into gitignored dirs at build time. Generated tables from Pascal source (`scripts/gen_*.mjs`) are code and may be committed.
-
-## 4. Phases
-
-Work was split into phases 0–10, each ending playable with green checks and one commit per feature. Status per phase is in §10.
-
-## 4b. Versions
-
-| Version | Content |
-|---|---|
-| **v1** | Phases 0–8: local hotseat + AI, all weapons, setup UI, PWA, keyboard/mouse/touch |
-| **v2** | Gamepad for hotseat: one pad per team, aim with stick, pad-friendly menus. A new input source on the action layer |
-| **v3** | Online play on the official server (protocol `HEDGEWARS_PROTO_VER 59`) |
-
-v3 prerequisites:
-
-- Engine bit-exact, Lua scripts, all weapons, same `AddGear` defaults. Any gap desyncs.
-- Browsers cannot open raw TCP. The official server (`gameServer/`, TCP 46631) has no WebSocket, so a WebSocket↔TCP bridge is needed.
-- Port the frontend net protocol (`QTfrontend/net/newnetclient.cpp`) and the engine IPC format (`uIO.pas`: timestamped commands, keepalive, turn checksum). Engine messages are relayed as base64 `EM` packets.
-- Game config uses the Qt frontend's engine command format (`eseed`, `etheme`, `e$template_filter`, `eammloadt` …), so v3 can reuse it.
 
 ## 5. Pascal → TS porting conventions
 
@@ -111,8 +92,8 @@ v3 prerequisites:
 | `gen_land_png.mjs` | headless land gen for seed/template/type → PNG, `--diff` against a reference |
 | `port_progress.mjs` | Pascal routines vs TS functions carrying `// uX.pas:line` refs |
 | `parity_symbols.mjs` | 1.0.3 symbols without a counterpart in `src/` (see §12) |
-
-Not built: reference engine build with `fpc` and golden fixtures, and `.hwd` replay oracle (skipped, see §9).
+| `golden_build.sh` | Free Pascal golden harnesses (RNG, float, land, collisions, objects) and the headless reference `hwengine` |
+| `replay_demo.mjs` | replay oracle: `.hwd` demo in TS and reference engine, first differing per-turn line ([REFERENCE-ENGINE.md](REFERENCE-ENGINE.md)) |
 
 In-game dev tools (dev build only): `globalThis.__game` handle, debug overlay, click-to-explode, step-one-tick key.
 
@@ -122,17 +103,19 @@ In-game dev tools (dev build only): `globalThis.__game` handle, debug overlay, c
 - Scenario tests: headless engine, e.g. fire a bazooka at angle/power and assert the landing region and damage (`testing/scenario.ts`, `testing/aiScenario.ts`).
 - Browser checks (Playwright in `tmp/`): smoke, poses, a full bot-vs-bot match to a winner, offline reload.
 - `scripts/run_checks.sh` must pass before the last commit of a feature (biome, tsc, knip, vitest, audit, prek).
-- Golden/replay tests against the original engine are not in place yet. Bit-exactness rests on careful porting and unit tests.
+- Sync tests (2026-12-17): `pnpm test:cov` coverage, `*.sync.test.ts` line-by-line checks, `stateDigest()`. Golden tests: fixtures from Pascal harnesses (`scripts/golden_build.sh`) and per-turn demo replays against the reference engine (`replay.golden.test.ts`).
 
 ## 7. Decisions
 
 - PWA: `vite-plugin-pwa`.
 - Fixed point: bit-exact `hwFloat` (v3 net play).
-- Gamepad: v2, prepared by the action layer and per-team binds in v1.
+- Gamepad: v2, a source on the action layer.
 - Menu UI: plain HTML overlay, focus-navigable.
 - Assets: never committed (see §3.3).
-- Reference engine (`fpc`, golden data, `.hwd` replay oracle): skipped until needed, latest before v3.
-- Mission and campaign content, Lua hooks: postponed (phase 9, see PLAN.md).
+- v3 server (2026-12-17, path A″): self-host the Rust `hedgewars-server` (1.1.0-rc2 server 2.6.0 + WebSocket patch from `HedgewarsWeb-other-project`, feature `ws-connections`) in `server/`. Serves proto 59 and 60 side by side, so our proto-59 clients get the full official lobby (rooms, chat, flood control, bans, votes) without a bridge or maintainer consent; WebSocket clients never get local admin (admin via ssh). Rejected: official server (needs WebSocket↔TCP bridge, maintainer consent, all clients behind one IP), self-hosted Haskell `gameServer/` (no WebSocket, GHC on Uberspace), own Node relay (reinvents lobby), WebRTC P2P (TURN hosting, no neutral input order).
+- v3 client: ports `QTfrontend/net/newnetclient.cpp` (proto 59) and `uIO.pas` IPC (timed messages, keepalive, 'N' turn checksum); engine messages relayed as base64 `EM`. Codec reuses the other project's `messages.ts` with credit (GPLv2), golden vectors from `server/`.
+- Reference engine: built headless (`scripts/golden_build.sh hwengine`, `--stats-only`), `.hwd` replay oracle `scripts/replay_demo.mjs` + fixture test `replay.golden.test.ts` (2026-12-17).
+- Mission and campaign content, Lua hooks: phase 11 (PLAN.md).
 
 ## 8. Progress
 
@@ -141,26 +124,17 @@ In-game dev tools (dev build only): `globalThis.__game` handle, debug overlay, c
 | 0 Tooling | done |
 | 1 Skeleton + PWA | done, installable, offline reload verified |
 | 2 Engine foundation | done: `fixed.ts` checked vs BigInt, `random.ts`, consts/types, generated tables |
-| 3 Terrain | done: templates, maze, perlin, image/mask/fort maps, theme objects, girders, backdrop, half-res. Open: DrawWorld sky/water fidelity, Sudden Death water tint |
-| 4 Gears & hedgehogs | mostly done: gear list, collisions, falling/drowning, hedgehog walk/jump/fall/aim, turn machine, teams, ammo stores, commands |
+| 3 Terrain | done: templates, maze, perlin, image/mask/fort maps, theme objects, girders, backdrop (sky, water, waves, Sudden Death water and sky tint), half-res. Drawn maps: PLAN.md A6 |
+| 4 Gears & hedgehogs | done: gear list, collisions, falling/drowning, hedgehog walk/jump/fall/aim, turn machine, teams, ammo stores, commands; replay oracle matches the reference per turn. Lua/net parts wait for phase 11 / v3 (mission team, gone teams) |
 | 5 Weapons batch 1 + game flow | done: bazooka through rope, air strikes, crates, stats screen, Hud, sounds, music, hog poses |
-| 6 Setup UI | partial: menu, setup with map preview, team editor, settings, binds, scheme/weapon editors, touch overlay, persistence |
+| 6 Setup UI | done (completed in phase 10): menu, setup with map preview, team editor, settings, binds, scheme/weapon editors, touch overlay, persistence. Not ported: PLAN.md A6 drawn maps, A8 demos/saves, C4 chat, C5 screenshot |
 | 7 AI | done: worker AI, bot levels, walk/think port, AI scenario tests |
 | 8 Remaining weapons | done: bomb family, fire, guns, utilities, melee, digging, mines, bees, kamikaze, plane, jetpack, birdy, cake, tardis, portal, ice gun, audio, visuals |
-| 9 Optional | postponed (replay oracle with v3, drawn maps, see PLAN.md) |
-| 10 Display, controls, menus | done: graves, digits, wrap replicas, target marker, mission panel, key rebinding global and per team, pickers and editors, Options |
-
-## 9. Open questions
-
-Open items are in [PLAN.md](PLAN.md).
-
-## 10. Progress notes
-
-Per-phase notes were removed. Open items are in PLAN.md "Leftovers" and "Recipes".
-
-## 11. Handoff markers
-
-`PORT-HANDOFF(<phase>)` markers in code and the `*.handoff.test.ts` acceptance tests from the Pascal handoff are all implemented. Check remaining markers with `rtk grep -rn PORT-HANDOFF src`.
+| 9 Optional | replay oracle done (2026-12-17); drawn maps postponed (PLAN.md A6) |
+| 10 Display, controls, menus | done: graves, digits, wrap replicas, target marker, mission panel, global key rebinding, pickers and editors, Options |
+| 11 Lua + content | todo (PLAN.md) |
+| v3 online | 12a–12d done (PLAN.md v3) |
+| 12 Localization | done: 24 languages, `src/data/lang/`, `scripts/gen_lang.mjs` |
 
 ## 12. Parity audit (2026-12-10)
 
@@ -176,7 +150,7 @@ Existence audit: is there any counterpart in `src/`? Implementations were not co
 - Replaces the routine-coverage and feature-inventory layers of the former VERIFY-PORT-COMPLETE.md plan (`port_progress.mjs` + `parity_na.txt` / `parity_inventory.mjs` were not built; its oracle layer is in PLAN.md "Postponed").
 - Tools: `node scripts/parity_symbols.mjs --report` → `tmp/parity/missing.tsv`; model verdicts `scripts/parity_verdicts.tsv`; Qt page checklist `tmp/parity/qt.md`.
 - N/A rules (challenge if wrong): whole units (`NA_UNITS` in `scripts/parity_symbols.mjs`: SDL, PNG and Lua C bindings, PhysFS, video recording, TCP IPC, GL renderer/textures/matrix, debug, pas2c support); per symbol: native init/free, SDL/GL/file/command-line plumbing, online play, `rq*` low-quality switches (web always renders full quality).
-- Limits: ~1,800 symbols matched by name or `uX.pas:line` ref alone, not model-reviewed; a declared but unused name counts as ported (`mgDrawn`, several `vgt*`). N/A verdicts only spot-checked (a wrong N/A hides a gap). Qt checklist is one model pass, not a symbol audit. `Data/` not audited file by file (`vite.config.ts:11` excludes `Missions/`, `Scripts/`, `Shaders/`, all locales but English).
+- Limits: ~1,800 symbols matched by name or `uX.pas:line` ref alone, not model-reviewed; a declared but unused name counts as ported (`mgDrawn`, several `vgt*`). N/A verdicts only spot-checked (a wrong N/A hides a gap). Qt checklist is one model pass, not a symbol audit. `Data/` not audited file by file (`vite.config.ts:11` excludes `Missions/`, `Scripts/`, `Shaders/`, Lua locales).
 
 ## 13. Review 2026-12 (Phase R, R1–R9)
 

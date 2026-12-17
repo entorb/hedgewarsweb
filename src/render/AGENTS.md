@@ -38,7 +38,7 @@ Setup:
 - Dev server (port 5174 if 5173 taken: `--url`): `node scripts/smoke_game.mjs --size 960x540 --click "New game" --click "Random game"`. Prints page errors, screenshot `tmp/smoke.png`. UI acceptance: `scripts/sr_accept.mjs`.
 - Text assertions before screenshots (a screenshot stays in context). Pipe Playwright output `| cut -c1-200 | head -8`.
 - Custom script: `playwright-core`, launch args from `smoke_game.mjs`. Start a game via "New game" → "Random game" (choice buttons: match names with a regex, the hint is part of the name), or "Custom game" → "Next" → "Start"; `?seed=` alone does not leave the menu. Map select values: `gen:N`, `map:<Name>`.
-- First game auto-opens Controls (game paused, `GameTicks` 0): click "Close" first. Early turns are often bots: wait for `vars.CurrentHedgehog?.BotLevel === 0`. Captions expire during ready time: collect while polling.
+- Every game opens the rules box (game paused, `GameTicks` 0): click "OK"; the first game then also opens Controls: "Close". Early turns are often bots: wait for `vars.CurrentHedgehog?.BotLevel === 0`. Captions expire during ready time: collect while polling.
 
 State access:
 
@@ -59,8 +59,5 @@ Special cases:
 ## View toggles and mission panel
 
 - `viewState.ts` (tag mask, hide-bars `ui`, auto camera, gearinfo) is view-only, reset in `Game.create` before the Hud launches. `missionPanel.ts` `show(mission, ms, force)` is the hook for Lua ShowMission; `goals.ts` builds the scheme goals (locale section 05).
-- Team energy list: `turnOrder()` (`src/render/hud/turnOrder.ts`, Phaser-free, tested) gives engine
-  turn order from `CurrentTeam`; `Hud.drawEnergy` puts it bottom-left (touch: behind the `.touch-e`
-  button, `x 90`, rows dropped when they would reach the chip). Hog tags never show the team
-  name: `allTags = htName | htHealth` and the engine cycle tables are masked.
+- Team bars: `turnOrder()` (`hud/turnOrder.ts`, Phaser-free, tested) gives engine turn order from `CurrentTeam`; `teamBarsLayout.ts` drops names that would overlap the touch buttons. Hog tags never show the team name: `allTags = htName | htHealth` and the engine cycle tables are masked.
 - Gotcha: a Phaser `Container` holding Graphics + Text + Image rendered nothing in the Hud while its state was visible (cause not found); the panel keeps plain objects with offsets instead.
