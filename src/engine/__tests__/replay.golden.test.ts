@@ -12,13 +12,9 @@ const replay = (name: keyof typeof demos): string | null => {
 }
 
 describe("demo replay matches hwengine 1.0.3 per turn", () => {
-  for (const name of ["r1", "w_mines", "m_maze", "f_lowgrav_vamp"] as const) {
+  for (const name of ["r1", "w_mines", "m_maze", "f_lowgrav_vamp", "w_grenade"] as const) {
     it(name, () => {
       expect(replay(name)).toBeNull()
     }, 30_000)
   }
-  // known desync: cluster bomb turn ends 516 ticks early in TS (line 3 field t)
-  it.fails("w_grenade", () => {
-    expect(replay("w_grenade")).toBeNull()
-  }, 30_000)
 })

@@ -132,10 +132,9 @@ function makeHogsWorry(x: hwFloat, y: hwFloat, r: number, gearType: TGearType): 
 }
 
 // uGearsHandlersMess.pas:586 timeout: explosion + spawn per kind
-type BombTimeout = (Gear: TGear, x: number, y: number) => void
+type BombTimeout = (gdX: hwFloat, x: number, y: number) => void
 
-function clusterTimeout(Gear: TGear, x: number, y: number): void {
-  const gdX = Gear.dX
+function clusterTimeout(gdX: hwFloat, x: number, y: number): void {
   for (let i = 0; i <= 4; i++) {
     const dX = hwAdd(rndSign(hwMul(GetRandomf(), _0_1)), hwDivI(gdX, 5))
     const dY = hwMul(hwSub(GetRandomf(), _3), _0_08)
@@ -143,8 +142,7 @@ function clusterTimeout(Gear: TGear, x: number, y: number): void {
   }
 }
 
-function melonTimeout(Gear: TGear, x: number, y: number): void {
-  const gdX = Gear.dX
+function melonTimeout(gdX: hwFloat, x: number, y: number): void {
   for (let i = 0; i <= 5; i++) {
     const dX = hwAdd(rndSign(hwMul(GetRandomf(), _0_1)), hwDivI(gdX, 5))
     const dY = hwMul(hwSub(GetRandomf(), _1_5), _0_3)
@@ -154,7 +152,7 @@ function melonTimeout(Gear: TGear, x: number, y: number): void {
   }
 }
 
-function hellishTimeout(_Gear: TGear, x: number, y: number): void {
+function hellishTimeout(_gdX: hwFloat, x: number, y: number): void {
   for (let i = 0; i <= 127; i++) {
     const dX = hwMul(hwMul(AngleCos(i * 16), _0_5), hwAdd(GetRandomf(), _1))
     const dY = hwMul(hwMul(AngleSin(i * 16), _0_5), hwAdd(GetRandomf(), _1))
@@ -164,7 +162,7 @@ function hellishTimeout(_Gear: TGear, x: number, y: number): void {
   }
 }
 
-function gasTimeout(_Gear: TGear, x: number, y: number): void {
+function gasTimeout(_gdX: hwFloat, x: number, y: number): void {
   for (let i = 0; i <= 2; i++) {
     const rx = GetRandom(60)
     const ry = GetRandom(40)
@@ -182,8 +180,9 @@ const bombTimeouts: Partial<Record<TGearType, BombTimeout>> = {
 function bombTimeout(Gear: TGear): void {
   const x = hwRound(Gear.X)
   const y = hwRound(Gear.Y)
+  const gdX = Gear.dX // before the blast pushes the bomb itself
   doMakeExplosion(x, y, Gear.Boom, Gear.Hedgehog, EXPLAutoSound)
-  bombTimeouts[Gear.Kind]?.(Gear, x, y)
+  bombTimeouts[Gear.Kind]?.(gdX, x, y)
 }
 
 // uGearsHandlersMess.pas:572 worry radius at Timer = 1000 (gas bomb 50, the rest Boom)
