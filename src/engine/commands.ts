@@ -356,8 +356,10 @@ function registerCosmetics(): void {
     }),
     false,
   )
+  // uTeams.pas:1037 chGrave/chFort/chFlag, uSound chVoicepack: not dev-only, strip one leading and trailing quote
   const teamField = (f: "GraveName" | "FortName" | "Flag" | "voicepack") => (s: string) => {
-    if (vars.CurrentTeam) vars.CurrentTeam[f] = s
+    const t = s.startsWith('"') ? s.slice(1) : s
+    if (vars.CurrentTeam) vars.CurrentTeam[f] = t.endsWith('"') ? t.slice(0, -1) : t
   }
   RegisterVariable("grave", teamField("GraveName"), false)
   RegisterVariable("fort", teamField("FortName"), false)
@@ -370,6 +372,8 @@ function registerCosmetics(): void {
     }),
     false,
   )
+  // uCommandHandlers.pas:541 chSetMap: map files reach GenMap from the host, cMapName only feeds Lua/video
+  RegisterVariable("map", () => undefined, false)
   RegisterVariable("scriptparam", () => undefined, false)
   RegisterVariable("hogsay", chHogSay, true)
 }

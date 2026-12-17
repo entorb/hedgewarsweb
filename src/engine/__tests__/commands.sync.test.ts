@@ -81,6 +81,20 @@ describe("ParseCommand checksum", () => {
     ParseCommand("addhh 0 100 Y")
     expect([vars.cSeed, vars.Theme, vars.TeamsCount]).toEqual([seed, theme, teams])
   })
+
+  it("grave/fort/flag/voicepack still apply after init and drop one quote pair", () => {
+    const team = vars.CurrentTeam
+    ParseCommand('grave "Bone"')
+    ParseCommand('fort "Castle')
+    ParseCommand('flag cm_test"')
+    ParseCommand('voicepack "')
+    expect([team?.GraveName, team?.FortName, team?.Flag, team?.voicepack]).toEqual([
+      "Bone",
+      "Castle",
+      "cm_test",
+      "",
+    ])
+  })
 })
 
 describe("AddAmmoStore with gfPlaceHog", () => {
