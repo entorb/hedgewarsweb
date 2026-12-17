@@ -230,7 +230,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "Takımlar",
   Scheme: "Plan",
   Human: "İnsan",
-  "Computer (Level %1)": "Bilgisayar (Seviye %1)",
+  "Level %1": "Seviye %1",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "'%1' takım adı zaten kullanılıyor, bu yüzden takımının adı '%2' yapıldı.",
   "Randomize %1": "%1 rastgele seç",

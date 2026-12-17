@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest"
 import {
   type ClientMessage,
+  cfgMessage,
   clientToRaw,
   MessageReader,
   ProtocolError,
@@ -76,5 +77,18 @@ describe("MessageReader", () => {
     expect(reader.feed("\n\nPI")).toEqual([])
     expect(reader.feed("NG\n")).toEqual([])
     expect(reader.feed("\nPONG\n\n")).toEqual(["PING\n\n", "PONG\n\n"])
+  })
+})
+
+describe("cfgMessage", () => {
+  it("serializes netConfig entries as CFG", () => {
+    const raw = (name: string, v: string[]): string | undefined => {
+      const m = cfgMessage(name, v)
+      return m ? clientToRaw(m) : undefined
+    }
+    expect(raw("MAPGEN", ["5"])).toBe("CFG\nMAPGEN\n5\n\n")
+    expect(raw("SCHEME", ["Default", "false", "!"])).toBe("CFG\nSCHEME\nDefault\nfalse\n!\n\n")
+    expect(raw("AMMO", ["Default", "93"])).toBe("CFG\nAMMO\nDefault\n93\n\n")
+    expect(raw("FULLMAPCONFIG", [])).toBeUndefined()
   })
 })

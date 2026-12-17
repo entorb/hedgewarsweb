@@ -53,7 +53,8 @@ export function showStats(o: {
   stats: GameStats
   health: HealthSample[]
   onDone: () => void
-  onAgain: () => void
+  /** absent in online games (the room master starts the next one) */
+  onAgain?: () => void
 }): void {
   const { stats } = o
   const graph = healthGraph(o.health)
@@ -78,8 +79,8 @@ export function showStats(o: {
       graph,
       stats.awards.length > 0 && el("h2", {}, i18n("Details")),
       ...stats.awards.map((a) => el("p", {}, formatMsg(a))),
-      button(i18n("Play again"), o.onAgain),
-      button(i18n("Back to menu"), o.onDone),
+      o.onAgain && button(i18n("Play again"), o.onAgain),
+      button(o.onAgain ? i18n("Back to menu") : i18n("Back to room"), o.onDone),
     ),
   )
 }

@@ -227,7 +227,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "Joukkueet",
   Scheme: "Säännöt",
   Human: "Ihminen",
-  "Computer (Level %1)": "Tekoäly (Taso %1)",
+  "Level %1": "Taso %1",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "Joukkueen nimi '%1' on jo käytössä, joten joukkueesi nimeksi tuli '%2'.",
   "Randomize %1": "Arvo: %1",

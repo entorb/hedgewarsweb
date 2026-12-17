@@ -227,7 +227,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "Csapatok",
   Scheme: "Séma",
   Human: "Ember",
-  "Computer (Level %1)": "Számítógép (%1. szint)",
+  "Level %1": "%1. szint",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "A(z) „%1” csapatnév már foglalt, így csapatodat átneveztük erre: „%2”.",
   "Randomize %1": "%1 véletlenszerűen",

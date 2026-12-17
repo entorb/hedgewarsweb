@@ -23,6 +23,7 @@ export interface Settings {
   tagHealth: boolean
   tooltips: boolean
   altDamage: boolean // cAltDamage: small damage numbers over hogs
+  onlineNick: string // last nick used on the game server
   dampen: boolean // quieter audio while the window has no focus
 }
 
@@ -46,6 +47,7 @@ export const settings: Settings = {
   tooltips: true,
   altDamage: false,
   dampen: true,
+  onlineNick: "",
 }
 
 const listeners = new Set<{ fn: () => void }>()

@@ -53,6 +53,7 @@ import {
   SignAs,
 } from "../fixed.ts"
 import { _0, _0_5, _0_6, _0_8, _0_02, _0_03, _1, _1_5, _1000, cLittle } from "../fixedConsts.ts"
+import { SendIPC } from "../ipc.ts"
 import { landState } from "../land/land.ts"
 import { AmmoUsed } from "../stats.ts"
 import { TAmmoType, TGearType, THogEffect, TSound } from "../types.ts"
@@ -587,6 +588,7 @@ function finishAttack(Gear: TGear, hh: THedgehog): void {
     }
     cag.Message = Gear.Message
   } else {
+    if (!vars.CurrentTeam?.ExtDriven && (propz(hh.CurAmmoType) & ammoprop_Power) !== 0) SendIPC("a")
     AfterAttack()
   }
 }

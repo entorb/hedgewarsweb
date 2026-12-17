@@ -10,10 +10,17 @@ import type { TTeam } from "./gears/gear.ts"
 import { resetHedgehogState } from "./gears/hedgehog.ts"
 import { resetGCounter } from "./gears/list.ts"
 import { AddMiscGears, AssignHHCoords, initGears, ProcessGears } from "./gears/process.ts"
+import { FlushMessages, initIPC, ipcState, NetGetNextCmd } from "./ipc.ts"
 import { landState } from "./land/land.ts"
 import { GetRandom, SetRandomSeed } from "./random.ts"
 import { initStats } from "./stats.ts"
-import { InitTeams, initTeams, RecountAllTeamsHealth, teamsState } from "./teams.ts"
+import {
+  InitTeams,
+  initTeams,
+  issueTurnStartWeapon,
+  RecountAllTeamsHealth,
+  teamsState,
+} from "./teams.ts"
 import { TGameState, TGameType } from "./types.ts"
 import { initVariables, vars } from "./variables.ts"
 import { addBackgroundVisuals } from "./visual/particles.ts"
@@ -32,6 +39,7 @@ export function initEngine(): void {
   initCommands()
   initAI()
   initAIMisc()
+  initIPC()
   resetGCounter()
   resetHedgehogState()
   landState.GameFlags = gameFlags
@@ -41,6 +49,8 @@ export function initEngine(): void {
 export function applyConfig(lines: readonly string[]): void {
   for (const line of lines) {
     if (line.startsWith("TL")) vars.GameType = TGameType.gmtLocal
+    else if (line.startsWith("TN")) vars.GameType = TGameType.gmtNet
+    else if (line.startsWith("TD")) vars.GameType = TGameType.gmtDemo
     else if (line.startsWith("e")) ParseCommand(line.slice(1))
   }
   InitTeams()
@@ -74,9 +84,31 @@ export function startGame(): void {
   vars.GameState = TGameState.gsGame
 }
 
-// uGame.pas:117 one engine tick (ExtDriven teams: v3)
+// uGame.pas:117 one engine tick (remote ExtDriven teams: use netTick)
 export function tick(): void {
   if (vars.GameState !== TGameState.gsGame) return
-  if (vars.CurrentHedgehog?.BotLevel) ProcessBot()
+  issueTurnStartWeapon()
+  if (vars.CurrentHedgehog?.BotLevel && !vars.CurrentTeam?.ExtDriven) ProcessBot()
   ProcessGears()
+}
+
+// uGame.pas:76 per-frame part before the tick loop: on a local turn read untimed remote messages
+// (team gone/back) and send the keepalive. lag = real ms since the last frame.
+export function netFrame(lag: number): void {
+  if (vars.CurrentTeam?.ExtDriven) return
+  NetGetNextCmd()
+  ipcState.isInLag = false
+  FlushMessages(lag)
+}
+
+// uGame.pas:117 loop body: remote turn → run its due commands first. false = isInLag (no remote input
+// for this tick yet): stop ticking this frame and retry after more messages arrived (gmtNet break).
+export function netTick(): boolean {
+  if (vars.GameState !== TGameState.gsGame) return false
+  if (vars.CurrentTeam?.ExtDriven) {
+    NetGetNextCmd()
+    if (ipcState.isInLag) return false
+  }
+  tick()
+  return true
 }

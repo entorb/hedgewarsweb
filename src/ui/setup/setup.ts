@@ -10,7 +10,7 @@ import { TMapGen } from "../../engine/types.ts"
 import { actionBar, backButton, button, el, iconButton, input, select, show } from "../core/dom.ts"
 import { randomSeed, savePrefs, state } from "../core/state.ts"
 import { schemeInfo, weaponsInfo } from "../overlays/rulesInfo.ts"
-import { drawPreview, genPreview, PREVIEW_H, PREVIEW_W } from "./mapPreview.ts"
+import { drawImagePreview, drawPreview, genPreview, PREVIEW_H, PREVIEW_W } from "./mapPreview.ts"
 import { showSchemeEditor } from "./schemeEditor.ts"
 import { dice, imageChooser, mapChooser, weaponForScheme } from "./setupChoosers.ts"
 
@@ -125,14 +125,7 @@ let previewGen = 0
 function drawStaticPreview(canvas: HTMLCanvasElement, name: string): void {
   landState.MaxHedgehogs = data.maps.find((m) => m.name === name)?.hogs ?? 18
   const gen = previewGen
-  const img = new Image()
-  img.onload = () => {
-    if (gen !== previewGen) return
-    const ctx = canvas.getContext("2d")
-    ctx?.clearRect(0, 0, PREVIEW_W, PREVIEW_H)
-    ctx?.drawImage(img, 0, 0, PREVIEW_W, PREVIEW_H)
-  }
-  img.src = `data/Maps/${name}/preview.png`
+  drawImagePreview(canvas, `data/Maps/${name}/preview.png`, () => gen === previewGen)
 }
 
 // controls that depend on the map kind
@@ -182,7 +175,7 @@ function backgroundChooser(map: MapSettings, rebuild: () => void): HTMLElement {
   })
 }
 
-function mapPanel(onChange: () => void): HTMLElement {
+export function mapPanel(onChange: () => void): HTMLElement {
   const map = state.prefs.map
   const canvas = el("canvas", { width: PREVIEW_W, height: PREVIEW_H, class: "preview" })
   const options = el("div", { class: "map-options" })
@@ -245,7 +238,7 @@ const srLabel = (label: HTMLLabelElement): HTMLLabelElement => {
   return label
 }
 
-function rulesPanel(again: () => void): HTMLElement[] {
+export function rulesPanel(again: () => void): HTMLElement[] {
   const schemeText = el("p", { class: "info" })
   const weaponsText = el("p", { class: "info" })
   const showScheme = (name: string): void => {

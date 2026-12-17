@@ -230,7 +230,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "Teams",
   Scheme: "Schema",
   Human: "Mens",
-  "Computer (Level %1)": "Computer (niveau %1)",
+  "Level %1": "Niveau %1",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "De teamnaam '%1' is al in gebruik, dus je team is hernoemd naar '%2'.",
   "Randomize %1": "%1 willekeurig kiezen",

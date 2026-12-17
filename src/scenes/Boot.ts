@@ -1,5 +1,5 @@
 import { Scene } from "phaser"
-import type { GameSetup } from "../data/gameConfig.ts"
+import type { GameSetup, NetLink } from "../data/gameConfig.ts"
 import { buildLand } from "../render/assets/landLoader.ts"
 import { showMainMenu } from "../ui/core/menu.ts"
 import { state } from "../ui/core/state.ts"
@@ -24,7 +24,8 @@ export class Boot extends Scene {
     this.load.image("horizont", `${THEME}/horizont.png`)
   }
 
-  create(): void {
+  /** net: an online game ended, its session redraws the room instead of the main menu */
+  create(data?: { net?: NetLink; alert?: string }): void {
     // tiles horizontally only; above it the game background (theme sky color) shows
     const sky = this.add.tileSprite(0, 0, 0, 0, "sky").setOrigin(0, 1)
     const hor = this.add.tileSprite(0, 0, 0, 0, "horizont").setOrigin(0, 1)
@@ -38,7 +39,8 @@ export class Boot extends Scene {
     this.scale.on("resize", onResize)
     this.events.once("shutdown", () => this.scale.off("resize", onResize))
     // app.ts shows the first menu without Phaser; later Boot starts are returns from a game
-    if (menuShown) void showMainMenu((setup) => this.startGame(setup))
+    if (data?.net) data.net.done(data.alert)
+    else if (menuShown) void showMainMenu((setup) => this.startGame(setup))
     menuShown = true
     resolveBooted(this)
   }

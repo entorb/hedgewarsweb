@@ -86,6 +86,22 @@ describe("NetClient (fake socket)", () => {
     expect(states.slice(3)).toEqual(["room", "game", "room", "lobby"])
   })
 
+  it("delivers to all listeners when one unsubscribes, drops a frame's rest after disconnect", () => {
+    const { client, states } = fakeClient()
+    const ws = login(client)
+    const seen: string[] = []
+    const off = client.on("message", () => off())
+    client.on("message", (m) => seen.push(m.type))
+    client.on("state", (s) => {
+      if (s === "room") {
+        client.disconnect()
+      }
+    })
+    ws.onmessage?.({ data: "JOINED\nme\n\nRUN_GAME\n\n" })
+    expect(seen).toEqual(["RoomJoined"])
+    expect(states.at(-1)).toBe("disconnected")
+  })
+
   it("reports nick taken and password requests without answering", () => {
     const { client } = fakeClient()
     client.connect()

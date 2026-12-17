@@ -3,6 +3,7 @@ import { GetEventString, TEventId } from "../../eventStrings.ts"
 import { emit } from "../../events.ts"
 import { hwMul, hwRound, hwSub, int2hwFloat } from "../../fixed.ts"
 import { _90, _360 } from "../../fixedConsts.ts"
+import { SendIPC } from "../../ipc.ts"
 import { landState } from "../../land/land.ts"
 import { GetRandom, GetRandomf } from "../../random.ts"
 import { TGameState, TGearType, TScreenFade, TWorldEdge } from "../../types.ts"
@@ -25,7 +26,12 @@ export function doStepActionTimer(Gear: TGear): void {
       vars.ScreenFadeValue = 0
       vars.ScreenFadeSpeed = 1
     }
-    if (Gear.Timer === 0) vars.GameState = TGameState.gsExit
+    // uGearsHandlersMess.pas:1702 'q' = round finished (frontend); shortcut: no 'm' (luaCmdUsed, no Lua)
+    if (Gear.Timer === 0) {
+      SendIPC("N")
+      SendIPC("q")
+      vars.GameState = TGameState.gsExit
+    }
   }
   if (Gear.Timer === 0) DeleteGear(Gear)
 }

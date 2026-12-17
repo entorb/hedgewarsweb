@@ -41,6 +41,9 @@ export type EngineEvent =
   | { type: "caption"; text: CaptionText }
   | { type: "ammo"; hog: THedgehog; ammo: TAmmo }
   | { type: "gameStats"; stats: GameStats }
+  /** gmtNet: one framed hwengine IPC message ([len][body][BE16 ticks], latin1) for the relay */
+  | { type: "ipc"; msg: string }
+  | { type: "desync"; reason: string }
 
 // one entry per registration: the same function registered twice is removed independently
 const listeners = new Set<{ fn: (e: EngineEvent) => void }>()

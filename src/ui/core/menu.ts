@@ -5,6 +5,7 @@ import type { GameSetup } from "../../data/gameConfig.ts"
 import { i18n, LANGUAGES, lang, setLang, strings } from "../../data/i18n.ts"
 import { tips } from "../../data/tips.ts"
 import { statsRead } from "../../data/webStats.ts"
+import { showOnline } from "../online/online.ts"
 import { showCredits } from "../overlays/credits.ts"
 import { showSetup } from "../setup/teamsStep.ts"
 import { button, clearUi, el, reportButton, select, show } from "./dom.ts"
@@ -87,6 +88,12 @@ export function showMainMenu(onStart: (setup: GameSetup) => Promise<void>): Prom
         { class: "menu", "aria-label": i18n("Main menu") },
         title,
         button(i18n("New game"), () => showSetup(menu, start), { class: "primary" }),
+        button(i18n("Online game"), () =>
+          showOnline(menu, (setup) => {
+            stopMenuMusic()
+            return onStart(setup)
+          }),
+        ),
         button(i18n("Settings"), () => showSettings(menu)),
         button(i18n("Credits"), () => showCredits(menu)),
         button(i18n("Contact"), () =>

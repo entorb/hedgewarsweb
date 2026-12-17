@@ -233,7 +233,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "Sgiobaidhean",
   Scheme: "Sgeama",
   Human: "Daonna",
-  "Computer (Level %1)": "Coimpiutair (Leibheil %1)",
+  "Level %1": "Leibheil %1",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "Tha an t-ainm “%1” ’ga chleachdadh mu thràth ’s thug sinn “%2” air an sgioba agad.",
   "Randomize %1": "%1 air thuaiream",

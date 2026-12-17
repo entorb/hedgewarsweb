@@ -223,7 +223,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "チーム",
   Scheme: "スキーム",
   Human: "人間",
-  "Computer (Level %1)": "ＣＯＭ（レベル%1）",
+  "Level %1": "レベル%1",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "チーム名「%1」がすでに使用中なため、チームを「%2」に改名します。",
   "Randomize %1": "%1をランダムに選ぶ",

@@ -61,6 +61,7 @@ import { type HealthSample, showStats } from "../ui/overlays/stats.ts"
 import { mountHudButtons, mountTouchControls } from "../ui/overlays/touchControls.ts"
 import { createWorkerThinker } from "../workers/aiThinker.ts"
 import { curAmmoProps, type Hud, humanTurn } from "./Hud.ts"
+import { createNetDriver, type NetDriver } from "./netGame.ts"
 
 const aiThinker = createWorkerThinker()
 
@@ -120,6 +121,7 @@ export class Game extends Scene {
   private wrap?: WrapView
   private visuals!: VisualView
   private readonly runTicks = createTickRunner(tick)
+  private netDriver: NetDriver | null = null
   private readonly cleanup: (() => void)[] = []
   private stats: GameStats | null = null
   // per turn: health of each team (siClanHealth graph on the stats page)
@@ -166,6 +168,8 @@ export class Game extends Scene {
     initEngine()
     applyConfig(engineConfig(this.setup))
     startGame()
+    const { net } = this.setup
+    this.netDriver = net ? createNetDriver(net, (alert) => this.leaveNet(alert)) : null
     this.gears = new GearView(this)
     this.visuals = new VisualView(this)
     this.wrap =
@@ -199,6 +203,8 @@ export class Game extends Scene {
     // one battle started, also after "Play again"; quitting to the menu does not count
     void statsWrite("hedgewars")
     this.events.once("shutdown", () => {
+      this.netDriver?.dispose()
+      this.netDriver = null
       for (const fn of this.cleanup.splice(0)) fn()
     })
   }
@@ -469,6 +475,14 @@ export class Game extends Scene {
     const stats = this.stats
     this.stats = null
     if (!stats) return
+    // online games run on under these overlays: drop them (and their input blockers) for the stats page
+    closePause()
+    closeControls()
+    closeRules()
+    if (this.setup.net) {
+      showStats({ stats, health: this.health, onDone: () => this.leaveNet() })
+      return
+    }
     showStats({
       stats,
       health: this.health,
@@ -478,6 +492,21 @@ export class Game extends Scene {
         this.scene.restart({ setup: this.setup })
       },
     })
+  }
+
+  // online game over or left: Boot hands back to the room session (net.done) instead of the menu
+  private leaveNet(alert?: string): void {
+    this.scene.start("Boot", { net: this.setup.net, alert })
+  }
+
+  // HWForm gsInterrupted: quitting a net game ends the round for this client (ROUNDFINISHED)
+  private quit(): void {
+    if (this.setup.net) {
+      this.setup.net.finished()
+      this.leaveNet()
+    } else {
+      this.scene.start("Boot")
+    }
   }
 
   private sampleHealth(): void {
@@ -518,7 +547,7 @@ export class Game extends Scene {
     }
     const onAction = createActionInput(() => effectiveBinds(state.settings.binds), emit)
     // Escape is no bind (nothing in binds.cpp): closes the open weapon menu
-    const pause = (): void => openPause(() => this.scene.start("Boot"), this.pauseTeams())
+    const pause = (): void => openPause(() => this.quit(), this.pauseTeams())
     const onKey = (code: string, down: boolean): boolean => {
       if (code !== "Escape") return onAction(code, down)
       if (!(vars.bShowAmmoMenu && humanTurn())) {
@@ -664,12 +693,15 @@ export class Game extends Scene {
       return
     }
     // local pause (pause menu, controls overlay, rules notice): engine and visual gears stand still
-    const paused = overlays.pause || overlays.controls || overlays.rules
+    const overlay = overlays.pause || overlays.controls || overlays.rules
+    // online games never pause locally: the other clients keep playing
+    const paused = overlay && !this.netDriver
     // padNav may close the overlay earlier in this frame: the closing press must not reach the hog
-    const padMuted = paused || this.wasPaused
+    const padMuted = overlay || this.wasPaused
     this.pollPad?.(padMuted)
-    this.wasPaused = paused
-    if (!paused) this.runTicks(delta)
+    this.wasPaused = overlay
+    if (this.netDriver) this.netDriver.step()
+    else if (!paused) this.runTicks(delta)
     this.syncUi()
     this.view.flush()
     if (!paused) ProcessVisualGears(Math.round(delta))

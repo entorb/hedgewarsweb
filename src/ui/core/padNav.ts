@@ -37,7 +37,9 @@ export function pickNext(centers: readonly Box[], from: number, dir: Dir): numbe
 }
 
 const BACK = new Set(
-  ["Back", "Close", "Resume", "Cancel", "Back to menu", "OK"].map((label) => i18n(label)),
+  ["Back", "Close", "Resume", "Cancel", "Back to menu", "Back to room", "OK"].map((label) =>
+    i18n(label),
+  ),
 )
 const FOCUSABLE = "button:not(:disabled), select:not(:disabled), input:not(:disabled)"
 

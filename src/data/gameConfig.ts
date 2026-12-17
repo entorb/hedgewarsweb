@@ -29,6 +29,7 @@ import {
   gfVampiric,
 } from "../engine/consts.ts"
 import { TMapGen } from "../engine/types.ts"
+import { md5 } from "./md5.ts"
 import { type Scheme, teamColors } from "./presets.ts"
 import type { Team } from "./teams.ts"
 
@@ -46,9 +47,28 @@ export interface PlayingTeam {
   team: Team
   color: number // index into teamColors
   hogCount: number
+  /** net game: owner nick (eowner, owner hash md5(nick) as hwform.cpp playerHash) */
+  owner?: string
+  /** net game: another client's team, driven by its messages (erdriven) */
+  remote?: boolean
+}
+
+/** online game: engine ↔ room relay (ui/online/netLink.ts ↔ scenes/Game) */
+export interface NetLink {
+  nick: string
+  /** one frame's framed engine messages (filtered and batched into one EM) */
+  send: (msgs: readonly string[]) => void
+  /** remote engine bytes (latin1, buffered until attached); kill = the session ended the game */
+  attach: (receive: (data: string) => void, kill: () => void) => () => void
+  /** ROUNDFINISHED (engine done, quit or desync), sent once */
+  finished: () => void
+  /** game scene gone: back to the room; alert = why the game was left */
+  done: (alert?: string) => void
 }
 
 export interface GameSetup {
+  /** set for online games */
+  net?: NetLink
   map: MapSettings
   scheme: Scheme
   weaponsName?: string // weapon set name, for the rules notice only
@@ -127,28 +147,31 @@ function fullConfig({ map, scheme: s }: GameSetup): string[] {
   return cfg
 }
 
-// team.cpp teamGameConfig (local team)
-function teamConfig({ team, color, hogCount }: PlayingTeam, initHealth: number): string[] {
+// team.cpp teamGameConfig (local team, or net team with owner)
+function teamConfig(
+  { team, color, hogCount, owner, remote }: PlayingTeam,
+  initHealth: number,
+): string[] {
   const rgb = teamColors[color] ?? 0
-  const cfg = [
-    `eaddteam ${LOCAL_PLAYER_HASH} ${rgb} ${team.name}`,
-    `egrave ${team.grave}`,
-    `efort ${team.fort}`,
-    `evoicepack ${team.voice}`,
-    `eflag ${team.flag}`,
-  ]
+  const hash = owner === undefined ? LOCAL_PLAYER_HASH : md5(owner)
+  const cfg = [`eaddteam ${hash} ${rgb} ${team.name}`]
+  if (remote) cfg.push("erdriven")
+  cfg.push(`egrave ${team.grave}`, `efort ${team.fort}`, `evoicepack ${team.voice}`)
+  cfg.push(`eflag ${team.flag}`)
+  if (owner) cfg.push(`eowner ${owner}`)
   for (const hog of team.hogs.slice(0, hogCount)) {
     cfg.push(`eaddhh ${team.difficulty} ${initHealth} ${hog.name}`, `ehat ${hog.hat}`)
   }
   return cfg
 }
 
-// game.cpp commonConfig for a local game ("TL")
+// game.cpp commonConfig: "TN" net game (teams with owner), else "TL" local
 export function engineConfig(setup: GameSetup): string[] {
   const n = setup.ammo.length / 4
   const ammo = [0, 1, 2, 3].map((i) => setup.ammo.slice(i * n, (i + 1) * n))
   const store = setup.scheme.sharedammo || !setup.scheme.perhogammo
-  const cfg = ["TL", ...fullConfig(setup)]
+  const net = setup.teams.some((t) => t.owner !== undefined)
+  const cfg = [net ? "TN" : "TL", ...fullConfig(setup)]
   for (const t of setup.teams) {
     cfg.push(
       `eammloadt ${ammo[0]}`,

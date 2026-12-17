@@ -217,7 +217,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "隊伍",
   Scheme: "方案",
   Human: "玩家",
-  "Computer (Level %1)": "電腦(等級 %1)",
+  "Level %1": "等級 %1",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "隊伍名稱 '%1' 已經被用了, 因此你的隊伍被重新命名為 '%2'",
   "Randomize %1": "隨機選擇%1",

@@ -1,5 +1,5 @@
 // Port of uCommands.pas (ParseCommand, variable registry) and the gameplay/scheme handlers of
-// uCommandHandlers.pas. IPC (SendIPC) is the v3 net layer and not ported; local play is never external.
+// uCommandHandlers.pas. Handlers send their IPC message (ipc.ts SendIPC, gmtNet only) unless isExternalSource.
 
 import {
   AddAmmoStore,
@@ -43,10 +43,11 @@ import type { TGear, THedgehog, TTeam } from "./gears/gear.ts"
 import { HHGetBouncinessMsg, HHGetTimerMsg } from "./gears/hedgehog.ts"
 import { processState } from "./gears/process.ts"
 import { CalcWorldWrap } from "./gears/utils.ts"
+import { checkTurnChecksum, ipcState, SendIPC, SendIPCXY, writeChecksum } from "./ipc.ts"
 import { landState } from "./land/land.ts"
 import { AddRandomness, SetRandomSeed } from "./random.ts"
 import { Skipped } from "./stats.ts"
-import { AddHH, AddTeam } from "./teams.ts"
+import { AddHH, AddTeam, RecountTeamHealth } from "./teams.ts"
 import { TAmmoType, type TMapGen, TSound, TWorldEdge } from "./types.ts"
 import { vars } from "./variables.ts"
 import { AddSpeechBubble } from "./visual/visualGears.ts"
@@ -103,8 +104,15 @@ function read32(cmd: string): number {
   )
 }
 
+// uCommands.pas isExternalSource: command came from the net/demo queue (or the current team is remote)
+let isExternalSource = false
+const send = (s: string): void => {
+  if (!isExternalSource) SendIPC(s)
+}
+
 // uCommands.pas:84
-export function ParseCommand(CmdStr: string, TrustedSource = true): void {
+export function ParseCommand(CmdStr: string, TrustedSource = true, ExternalSource = false): void {
+  isExternalSource = ExternalSource || vars.CurrentTeam?.ExtDriven === true
   if (CmdStr.length === 0) return
   let cmd = CmdStr.startsWith("/") || CmdStr.startsWith("$") ? CmdStr.slice(1) : CmdStr
   const sp = cmd.indexOf(" ")
@@ -128,17 +136,19 @@ export function StopMessages(Message: number): void {
 
 const hogGear = (): TGear => vars.CurrentHedgehog?.Gear as TGear
 
-// uCommandHandlers.pas:181 ff: +left/-left, +right, +up, +down, +precise, ljump, hjump, switch
-function msgOn(flag: number, hideFinger = true): TCommandHandler {
+// uCommandHandlers.pas:181 ff: +left/-left, +right, +up, +down, +precise, ljump, hjump, switch; ipc = IPC letter
+function msgOn(flag: number, ipc: string, hideFinger = true): TCommandHandler {
   return () => {
     if (CheckNoTeamOrHH()) return
+    send(ipc)
     if (hideFinger) vars.bShowFinger = false
     hogGear().Message |= flag & vars.InputMask
   }
 }
-function msgOff(flag: number): TCommandHandler {
+function msgOff(flag: number, ipc: string): TCommandHandler {
   return () => {
     if (CheckNoTeamOrHH()) return
+    send(ipc)
     hogGear().Message &= ~(flag & vars.InputMask)
   }
 }
@@ -154,10 +164,19 @@ function chAttack_p(): void {
     (landState.GameFlags & gfInfAttack) !== 0 &&
     ((vars.Ammoz[cur?.CurAmmoType ?? 0]?.Ammo.Propz ?? 0) & ammoprop_NeedTarget) !== 0
   if (!inbtwn) vars.FollowGear = g
+  send("A")
   g.Message |= gmAttack & vars.InputMask
 }
 
-// uCommandHandlers.pas:383 (local play: no desync check)
+// uCommandHandlers.pas:357
+function chAttack_m(): void {
+  if (CheckNoTeamOrHH()) return
+  const g = hogGear()
+  if ((g.Message & gmAttack) !== 0) send("a")
+  g.Message &= ~(gmAttack & vars.InputMask)
+}
+
+// uCommandHandlers.pas:383
 function chNextTurn(): void {
   if (!vars.AllInactive) throw new Error("/nextturn called when not all gears are inactive")
   vars.CheckSum = (vars.CheckSum ^ vars.GameTicks) >>> 0
@@ -175,12 +194,15 @@ function chNextTurn(): void {
       0
     AddRandomness(vars.CheckSum)
   }
+  if (isExternalSource) checkTurnChecksum()
+  else SendIPC(`N${writeChecksum()}`)
 }
 
 // uCommandHandlers.pas:412
 function chTimer(s: string): void {
   if (CheckNoTeamOrHH()) return
   if (!(s.length === 1 && s >= "1" && s <= "5")) throw new Error("Malformed /timer")
+  send(s)
   vars.bShowFinger = false
   const g = hogGear()
   g.Message |= gmTimer & vars.InputMask
@@ -198,9 +220,11 @@ function chTimerU(): void {
   ParseCommand(`timer ${String.fromCodePoint((t % 255) + 48)}`)
 }
 
-// uCommandHandlers.pas:36 chGenCmd 'R': end the Get Ready phase (no IPC to send)
+// uCommandHandlers.pas:36 chGenCmd 'R': end the Get Ready phase
 function chGenCmd(s: string): void {
-  if (s.startsWith("R") && vars.ReadyTimeLeft > 0) vars.ReadyTimeLeft = 0
+  if (!s.startsWith("R") || vars.ReadyTimeLeft <= 0) return
+  vars.ReadyTimeLeft = 0
+  send(`c${s}`)
 }
 
 // uCommandHandlers.pas:456
@@ -208,6 +232,7 @@ function chSlot(s: string): void {
   if (s.length !== 1 || CheckNoTeamOrHH()) return
   const slot = (s.charCodeAt(0) - 49) >>> 0 // NOSONAR
   if (slot > cMaxSlotIndex) return
+  send(String.fromCodePoint(s.charCodeAt(0) + 79))
   vars.bShowFinger = false
   const g = hogGear()
   g.Message |= gmSlot & vars.InputMask
@@ -234,6 +259,7 @@ function chSetWeapon(s: string): void {
   if (CheckNoTeamOrHH()) return
   const code = s === "~" ? 0 : s.charCodeAt(0) // NOSONAR
   if (s.length !== 1 || code > HighAmmo) throw new Error("Malformed /setweap")
+  send(`w${String.fromCodePoint(code)}`)
   const g = hogGear()
   g.Message |= gmWeapon & vars.InputMask
   g.MsgParam = code
@@ -259,6 +285,7 @@ export function doPut(putX: number, putY: number): void {
     !ext && landState.WorldEdge !== TWorldEdge.weBounce && (propz & ammoprop_NoWrapTarget) === 0
   vars.TargetPoint.X = wrap ? CalcWorldWrap(putX, 0) : putX
   vars.TargetPoint.Y = putY
+  if (!ext) SendIPCXY("p", vars.TargetPoint.X, vars.TargetPoint.Y)
   g.State &= ~gstChooseTarget
   if ((propz & ammoprop_AttackingPut) !== 0) g.Message |= gmAttack & vars.InputMask
   g.Message &= ~(gmHJump | gmLJump | gmLeft | gmRight | gmUp | gmDown)
@@ -302,6 +329,7 @@ function chHogSay(s: string): void {
 
 // uGears.pas chSkip
 function chSkip(): void {
+  send(",")
   Skipped()
   processState.skipFlag = true
 }
@@ -338,6 +366,65 @@ function chAddTeam(s: string): void {
   const team = AddTeam((int(color) | 0xff_00_00_00) >>> 0)
   team.TeamName = name
   team.PlayerHash = hash
+}
+
+// uCommandHandlers.pas:103 chTeamLocal (rdriven): the current team is driven by remote messages
+function chTeamLocal(): void {
+  if (!isDeveloperMode) return
+  if (!vars.CurrentTeam) throw new Error('Incorrect use of "/rdriven"')
+  vars.CurrentTeam.ExtDriven = true
+}
+
+// uTeams.pas:1070
+function chOwner(s: string): void {
+  if (!vars.CurrentTeam) throw new Error('Incorrect use of "/owner"')
+  vars.CurrentTeam.Owner = s
+}
+
+const teamByName = (name: string): TTeam | undefined =>
+  vars.TeamsArray.slice(0, vars.TeamsCount).find((t) => t.TeamName === name)
+
+// uTeams.pas:922 "teamgone u<name>" (frontend: owner left) → synced "teamgone s<name>" at a local turn.
+// shortcut: AddChatString (sidTeamGone) skipped, no chat log yet
+function chTeamGone(arg: string): void {
+  const s = arg.slice(1)
+  const team = teamByName(s)
+  if (!team) return
+  team.isGoneFlagPendingToBeSet = true
+  const cur = vars.CurrentTeam as TTeam
+  if (arg[0] !== "s") {
+    if (!cur.ExtDriven || cur.TeamName === s || cur.hasGone) ParseCommand(`/teamgone s${s}`, true)
+    return
+  }
+  for (const t of vars.TeamsArray.slice(0, vars.TeamsCount)) {
+    if (!t.hasGone && t.isGoneFlagPendingToBeSet) {
+      if (!cur.ExtDriven) SendIPC(`f${s}`)
+      t.hasGone = true
+      t.skippedTurns = 0
+      t.isGoneFlagPendingToBeSet = false
+      RecountTeamHealth(t)
+    }
+    if (t.hasGone && t.isGoneFlagPendingToBeUnset) ParseCommand(`/teamback s${s}`, true)
+  }
+}
+
+// uTeams.pas:965
+function chTeamBack(arg: string): void {
+  const s = arg.slice(1)
+  const t = teamByName(s)
+  if (!t) return
+  const cur = vars.CurrentTeam as TTeam
+  if (arg[0] !== "s") {
+    t.isGoneFlagPendingToBeUnset = true
+    if (!cur.ExtDriven) ParseCommand(`/teamback s${s}`, true)
+    return
+  }
+  if (!t.hasGone) return
+  if (!cur.ExtDriven) SendIPC(`g${s}`)
+  t.hasGone = false
+  RecountTeamHealth(t)
+  if (t.isGoneFlagPendingToBeUnset && t.Owner === ipcState.UserNick) t.ExtDriven = false
+  t.isGoneFlagPendingToBeUnset = false
 }
 
 // uTeams.pas:736 "addhh <botlevel> <health> <name>"
@@ -382,25 +469,25 @@ function registerCosmetics(): void {
 export function initCommands(): void {
   Variables.clear()
   isDeveloperMode = true
-  RegisterVariable("+right", msgOn(gmRight), false, true)
-  RegisterVariable("-right", msgOff(gmRight), false, true)
-  RegisterVariable("+up", msgOn(gmUp), false, true)
-  RegisterVariable("-up", msgOff(gmUp), false, true)
-  RegisterVariable("+left", msgOn(gmLeft), false, true)
-  RegisterVariable("-left", msgOff(gmLeft), false, true)
+  RegisterVariable("+right", msgOn(gmRight, "R"), false, true)
+  RegisterVariable("-right", msgOff(gmRight, "r"), false, true)
+  RegisterVariable("+up", msgOn(gmUp, "U"), false, true)
+  RegisterVariable("-up", msgOff(gmUp, "u"), false, true)
+  RegisterVariable("+left", msgOn(gmLeft, "L"), false, true)
+  RegisterVariable("-left", msgOff(gmLeft, "l"), false, true)
   RegisterVariable("+attack", chAttack_p, false)
-  RegisterVariable("+down", msgOn(gmDown), false, true)
-  RegisterVariable("-down", msgOff(gmDown), false, true)
-  RegisterVariable("hjump", msgOn(gmHJump), false, true)
-  RegisterVariable("ljump", msgOn(gmLJump), false, true)
+  RegisterVariable("+down", msgOn(gmDown, "D"), false, true)
+  RegisterVariable("-down", msgOff(gmDown, "d"), false, true)
+  RegisterVariable("hjump", msgOn(gmHJump, "J"), false, true)
+  RegisterVariable("ljump", msgOn(gmLJump, "j"), false, true)
   RegisterVariable("nextturn", chNextTurn, false)
-  RegisterVariable("-attack", msgOff(gmAttack), false)
+  RegisterVariable("-attack", chAttack_m, false)
   RegisterVariable("gencmd", chGenCmd, false)
   RegisterVariable("slot", chSlot, false)
   RegisterVariable("setweap", chSetWeapon, false, true)
-  RegisterVariable("+precise", msgOn(gmPrecise), false, true)
-  RegisterVariable("-precise", msgOff(gmPrecise), false, true)
-  RegisterVariable("switch", msgOn(gmSwitch), false)
+  RegisterVariable("+precise", msgOn(gmPrecise, "Z"), false, true)
+  RegisterVariable("-precise", msgOff(gmPrecise, "z"), false, true)
+  RegisterVariable("switch", msgOn(gmSwitch, "S"), false)
   RegisterVariable("timer", chTimer, false, true)
   RegisterVariable("timer_u", chTimerU, true)
   RegisterVariable("skip", chSkip, false)
@@ -551,6 +638,10 @@ export function initCommands(): void {
   RegisterVariable("seed", devOnly(chSetSeed), false)
   RegisterVariable("addteam", devOnly(chAddTeam), false)
   RegisterVariable("addhh", devOnly(chAddHH), false)
+  RegisterVariable("rdriven", chTeamLocal, false)
+  RegisterVariable("owner", chOwner, false)
+  RegisterVariable("teamgone", chTeamGone, true)
+  RegisterVariable("teamback", chTeamBack, true)
   RegisterVariable("ammloadt", SetAmmoLoadout, false)
   RegisterVariable("ammdelay", SetAmmoDelay, false)
   RegisterVariable("ammprob", SetAmmoProbability, false)

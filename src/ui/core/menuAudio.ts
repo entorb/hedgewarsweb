@@ -41,10 +41,10 @@ export function startMenuMusic(): void {
 let quiet = false
 
 // focus moved by code (screen redraw), not by the user: no step sound
-export function quietFocus(target: HTMLElement | undefined): void {
+export function quietFocus(target: HTMLElement | undefined | null, opts?: FocusOptions): void {
   quiet = true
   try {
-    target?.focus()
+    target?.focus(opts)
   } finally {
     quiet = false
   }

@@ -229,7 +229,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "Komandos",
   Scheme: "Schema",
   Human: "Žmogus",
-  "Computer (Level %1)": "Kompiuteris (%1 lygis)",
+  "Level %1": "%1 lygis",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "Komandos pavadinimas „%1“ jau užimtas, todėl jūsų komanda pervadinta į „%2“.",
   "Randomize %1": "%1: parinkti atsitiktinai",

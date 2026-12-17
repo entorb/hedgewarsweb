@@ -231,7 +231,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "Ομάδες",
   Scheme: "Σχήμα",
   Human: "Άνθρωπος",
-  "Computer (Level %1)": "Υπολογιστής (επίπεδο %1)",
+  "Level %1": "Επίπεδο %1",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "Το όνομα ομάδας '%1' χρησιμοποιείται ήδη, οπότε η ομάδα σου μετονομάστηκε σε '%2'.",
   "Randomize %1": "Τυχαίο %1",

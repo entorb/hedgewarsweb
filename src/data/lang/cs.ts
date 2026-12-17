@@ -226,7 +226,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "Týmy",
   Scheme: "Schéma",
   Human: "Člověk",
-  "Computer (Level %1)": "Počítač (úroveň %1)",
+  "Level %1": "Úroveň %1",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "Jméno týmu '%1' je již obsazeno, proto byl tvůj tým přejmenován na '%2'.",
   "Randomize %1": "Náhodně: %1",

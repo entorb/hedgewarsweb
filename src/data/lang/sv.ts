@@ -226,7 +226,7 @@ export const ui: Readonly<Record<string, string>> = {
   Teams: "Lag",
   Scheme: "Schema",
   Human: "Människa",
-  "Computer (Level %1)": "Dator (nivå %1)",
+  "Level %1": "Nivå %1",
   "The team name '%1' is already taken, so your team has been renamed to '%2'.":
     "Lagnamnet '%1' är redan taget, så ditt lag heter nu '%2'.",
   "Randomize %1": "Slumpa %1",

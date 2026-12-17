@@ -23,9 +23,9 @@ import { itemGrid } from "./setupChoosers.ts"
 import { createTeam, difficultyNames, showTeamEditor } from "./teamEditor.ts"
 
 const MAX_TEAMS = 8 // cMaxTeams
-const hex = (c: number): string => cssColor(viewColor(c))
+export const hex = (c: number): string => cssColor(viewColor(c))
 // accessible names per teamColors index; shortcut: names the standard palette, also in colorblind mode
-const colorNames = [
+export const colorNames = [
   "Red",
   "Blue",
   "Turquoise",

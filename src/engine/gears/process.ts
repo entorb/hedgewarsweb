@@ -48,6 +48,7 @@ import {
   int2hwFloat,
 } from "../fixed.ts"
 import { _0, _0_000004, _1, _90, _360 } from "../fixedConsts.ts"
+import { hiTicksStep } from "../ipc.ts"
 import { CheckLandValue, DrawExplosion, SweepDirty } from "../land/graphics.ts"
 import { landState } from "../land/land.ts"
 import { ForcePlaceOnLand, spriteFrameSize } from "../land/placement.ts"
@@ -694,6 +695,7 @@ export function ProcessGears(): void {
   else if (gf(gfInfAttack)) infAttackStep()
   if (vars.TurnTimeLeft > 0) tickClock()
   if (processState.skipFlag) applySkipFlag()
+  hiTicksStep()
   AddRandomness(vars.CheckSum)
   vars.TurnClockActive = prevtime !== vars.TurnTimeLeft
   vars.GameTicks = (vars.GameTicks + 1) >>> 0

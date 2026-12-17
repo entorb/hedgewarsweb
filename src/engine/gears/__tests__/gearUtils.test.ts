@@ -230,7 +230,7 @@ describe("CheckIce (uGearsHedgehog.pas:1530)", () => {
     g.Y = int2hwFloat(groundY(x) - g.Radius - 1)
     g.dX = _0
     g.dY = _0
-    g.State &= ~gstMoving
+    g.State &= ~(gstMoving | gstHHJumping) // else the jumping case masks the later blockers
     g.Message = 0
     vars.TurnClockActive = true // still false right after waitTurn()
     return g

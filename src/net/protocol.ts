@@ -217,6 +217,24 @@ function sub<U extends { type: string; args: unknown[] }>(
   return (table[m.type as U["type"]] as (...a: unknown[]) => (string | number)[])(...m.args)
 }
 
+const CFG_TYPE: Record<string, GameCfg["type"]> = Object.fromEntries(
+  Object.entries(GAME_CFG).map(([type, f]) => [
+    String((f as (...a: unknown[]) => unknown[])("", "")[0]),
+    type as GameCfg["type"],
+  ]),
+)
+
+/** CFG message from wire name + values (data/netConfig.ts entries); null for unknown names */
+export function cfgMessage(name: string, values: string[]): ClientMessage | null {
+  const type = Object.hasOwn(CFG_TYPE, name) ? CFG_TYPE[name] : undefined
+  if (!type) {
+    return null
+  }
+  // shortcut: numeric args stay decimal strings, the serializer only joins them
+  const args = name === "SCHEME" ? [values[0] ?? "", values.slice(1)] : values
+  return { type: "Cfg", args: [{ type, args } as unknown as GameCfg] }
+}
+
 function teamLines(t: TeamInfo): (string | number)[] {
   const hogs = t.hedgehogs.flatMap((h) => [h.name, h.hat])
   return ["ADD_TEAM", t.name, t.color, t.grave, t.fort, t.voicePack, t.flag, t.difficulty, ...hogs]

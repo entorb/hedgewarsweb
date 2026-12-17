@@ -60,7 +60,7 @@ export function createTeam(): { team: Team; ready: Promise<void> } {
 export const difficultyNames: readonly (readonly [string, string])[] = [
   ["0", i18n("Human")],
   // engine 5 (weakest) .. 1 (strongest), listed as Level 1 .. 5
-  ...[5, 4, 3, 2, 1].map((l) => [String(l), i18n("Computer (Level %1)", 6 - l)] as const),
+  ...[5, 4, 3, 2, 1].map((l) => [String(l), i18n("Level %1", 6 - l)] as const),
 ]
 
 // First 32×32 frame of a sprite strip (hats, graves, fort icons)

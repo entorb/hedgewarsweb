@@ -57,6 +57,8 @@ const fresh = () => ({
   SwapClanReal: -1,
   LocalTeam: -1,
   LocalAmmo: -1,
+  /** web addition (net games): turn-start weapon to send as /setweap on the next tick */
+  pendingWeapon: null as TAmmoType | null,
 })
 export const teamsState = fresh()
 
@@ -389,16 +391,24 @@ export function AfterSwitchHedgehog(): void {
 }
 
 // web addition: a human hog starts with a usable weapon (original: amNothing on turn 1 and after the
-// last one is used up). Local games only: demos and net games replay Pascal inputs (amNothing).
-// shortcut: v3 local teams don't get it, send it as /setweap if wanted there.
+// last one is used up). Demos replay Pascal inputs (amNothing). Net games: own human teams send it as
+// /setweap at the start of the next tick (sent now, a peer would apply it before its own turn switch).
 function autoSelectWeapon(cur: THedgehog): void {
-  if (
-    vars.GameType === TGameType.gmtLocal &&
-    cur.BotLevel === 0 &&
-    !vars.PlacingHogs &&
-    !vars.PlacingKings
-  )
-    cur.CurAmmoType = TurnStartAmmo(cur)
+  if (cur.BotLevel !== 0 || vars.PlacingHogs || vars.PlacingKings) return
+  if (vars.GameType === TGameType.gmtLocal) cur.CurAmmoType = TurnStartAmmo(cur)
+  else if (vars.GameType === TGameType.gmtNet && !cur.Team.ExtDriven) {
+    const a = TurnStartAmmo(cur)
+    if (a !== cur.CurAmmoType) teamsState.pendingWeapon = a
+  }
+}
+
+// see autoSelectWeapon (net games)
+export function issueTurnStartWeapon(): void {
+  const a = teamsState.pendingWeapon
+  if (a === null) return
+  teamsState.pendingWeapon = null
+  if (!vars.CurrentTeam?.ExtDriven)
+    ParseCommand(`setweap ${a === 0 ? "~" : String.fromCodePoint(a)}`)
 }
 
 // uTeams.pas:331 turn start announcement and ready delay

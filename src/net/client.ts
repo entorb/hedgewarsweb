@@ -123,7 +123,8 @@ export class NetClient {
   }
 
   private emit<K extends keyof NetEvents>(event: K, payload: NetEvents[K]): void {
-    for (const fn of (this.listeners[event] ?? []) as Listener<NetEvents[K]>[]) {
+    // snapshot: a listener unsubscribing itself must not skip the next one
+    for (const fn of ((this.listeners[event] ?? []) as Listener<NetEvents[K]>[]).slice()) {
       fn(payload)
     }
   }
@@ -145,7 +146,7 @@ export class NetClient {
     ws.binaryType = "arraybuffer"
     ws.onmessage = (e) => {
       if (ws === this.ws) {
-        this.receive(e.data)
+        this.receive(ws, e.data)
       }
     }
     ws.onclose = () => {
@@ -187,10 +188,14 @@ export class NetClient {
     this.setState("lobby")
   }
 
-  private receive(data: unknown): void {
+  private receive(ws: NetSocket, data: unknown): void {
     const text =
       typeof data === "string" ? data : this.decoder.decode(data as ArrayBuffer, { stream: true })
     for (const raw of this.reader.feed(text)) {
+      // a listener may have disconnected or reconnected: drop the rest of this frame
+      if (ws !== this.ws) {
+        return
+      }
       let msg: ServerMessage
       try {
         msg = parseServerMessage(raw)
@@ -214,9 +219,10 @@ export class NetClient {
     const delay = Math.min(maxBackoffMs, backoffMs * 2 ** this.attempt) * (0.75 + 0.5 * random())
     this.attempt++
     this.ws = null
+    // timer first: a listener calling disconnect() must be able to cancel it
+    this.timer = setTimeout(() => this.connect(), delay)
     this.setState("disconnected")
     this.emit("disconnected", { reason, reconnectMs: delay })
-    this.timer = setTimeout(() => this.connect(), delay)
   }
 
   private finish(reason: string, reconnectMs: null): void {

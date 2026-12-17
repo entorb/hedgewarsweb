@@ -76,3 +76,19 @@ export function drawPreview(canvas: HTMLCanvasElement, alpha: Uint8Array): void 
   for (let i = 0; i < alpha.length; i++) px[i] = ((alpha[i] ?? 0) << 24) | 0x00_00_cc_ff // RGBA bytes ff,cc,00,a
   ctx.putImageData(img, 0, 0)
 }
+
+// Static maps: the frontend preview image (Maps/<name>/preview.png); isCurrent drops late loads
+export function drawImagePreview(
+  canvas: HTMLCanvasElement,
+  src: string,
+  isCurrent: () => boolean,
+): void {
+  const img = new Image()
+  img.onload = () => {
+    if (!isCurrent()) return
+    const ctx = canvas.getContext("2d")
+    ctx?.clearRect(0, 0, PREVIEW_W, PREVIEW_H)
+    ctx?.drawImage(img, 0, 0, PREVIEW_W, PREVIEW_H)
+  }
+  img.src = src
+}
