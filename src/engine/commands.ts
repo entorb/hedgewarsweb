@@ -232,7 +232,7 @@ function chSlot(s: string): void {
   if (s.length !== 1 || CheckNoTeamOrHH()) return
   const slot = (s.charCodeAt(0) - 49) >>> 0 // NOSONAR
   if (slot > cMaxSlotIndex) return
-  send(String.fromCodePoint(s.charCodeAt(0) + 79))
+  send(String.fromCodePoint(s.charCodeAt(0) + 79)) // NOSONAR
   vars.bShowFinger = false
   const g = hogGear()
   g.Message |= gmSlot & vars.InputMask
@@ -392,7 +392,7 @@ function chTeamGone(arg: string): void {
   if (!team) return
   team.isGoneFlagPendingToBeSet = true
   const cur = vars.CurrentTeam as TTeam
-  if (arg[0] !== "s") {
+  if (!arg.startsWith("s")) {
     if (!cur.ExtDriven || cur.TeamName === s || cur.hasGone) ParseCommand(`/teamgone s${s}`, true)
     return
   }
@@ -414,7 +414,7 @@ function chTeamBack(arg: string): void {
   const t = teamByName(s)
   if (!t) return
   const cur = vars.CurrentTeam as TTeam
-  if (arg[0] !== "s") {
+  if (!arg.startsWith("s")) {
     t.isGoneFlagPendingToBeUnset = true
     if (!cur.ExtDriven) ParseCommand(`/teamback s${s}`, true)
     return

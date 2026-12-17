@@ -41,17 +41,17 @@ const cSendEmptyPacketTime = 1000
 const desync = (reason: string): void => emit({ type: "desync", reason })
 
 const be32 = (s: string, at: number): number =>
-  (s.charCodeAt(at) << 24) |
-  (s.charCodeAt(at + 1) << 16) |
-  (s.charCodeAt(at + 2) << 8) |
-  s.charCodeAt(at + 3)
+  (s.charCodeAt(at) << 24) | // NOSONAR
+  (s.charCodeAt(at + 1) << 16) | // NOSONAR
+  (s.charCodeAt(at + 2) << 8) | // NOSONAR
+  s.charCodeAt(at + 3) // NOSONAR
 const w32 = (x: number): string =>
   String.fromCodePoint((x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff)
 
 const syncedChars = new Set("+#LlRrUuDdZzAaSjJ,cNpPwt12345fg")
 // uIO.pas:293
 function isSyncedCommand(c: string): boolean {
-  const code = c.charCodeAt(0)
+  const code = c.charCodeAt(0) // NOSONAR
   return syncedChars.has(c) || (code >= 128 && code <= 128 + cMaxSlotIndex)
 }
 
@@ -90,7 +90,7 @@ export function FlushMessages(Lag: number): void {
 const noOverwrite = new Set(["F", "G", "s", "h", "b"])
 function AddCmd(loTime: number, str: string): void {
   const q = ipcState.queue
-  const cmd = { loTime, str: str[0] === "F" || str[0] === "G" ? str : str.slice(0, -2) }
+  const cmd = { loTime, str: str.startsWith("F") || str.startsWith("G") ? str : str.slice(0, -2) }
   if (q.at(-1)?.str[0] === "+" && !noOverwrite.has(str[0] ?? "")) q[q.length - 1] = cmd
   else q.push(cmd)
 }
@@ -102,15 +102,15 @@ export function ParseIPCCommand(s: string): void {
   const c = s[0] ?? ""
   if (processed.has(c)) return
   if ((c === "s" || c === "b") && vars.GameType === TGameType.gmtNet) return
-  AddCmd((s.charCodeAt(s.length - 2) << 8) | s.charCodeAt(s.length - 1), s)
+  AddCmd((s.charCodeAt(s.length - 2) << 8) | s.charCodeAt(s.length - 1), s) // NOSONAR
 }
 
 // uIO.pas:222 IPCCheckSock: remote bytes (latin1, any chunking) → framed messages
 export function ipcReceive(data: string): void {
   let b = ipcState.socket + data
-  while (b.length > 1 && b.length > b.charCodeAt(0)) {
-    ParseIPCCommand(b.slice(1, 1 + b.charCodeAt(0)))
-    b = b.slice(1 + b.charCodeAt(0))
+  while (b.length > 1 && b.length > b.charCodeAt(0) /* NOSONAR */) {
+    ParseIPCCommand(b.slice(1, 1 + b.charCodeAt(0))) // NOSONAR
+    b = b.slice(1 + b.charCodeAt(0)) // NOSONAR
   }
   ipcState.socket = b
 }
@@ -159,7 +159,7 @@ const handlers: Record<string, (s: string) => void> = {
 }
 function runCmd(s: string): void {
   const c = s[0] ?? ""
-  const code = s.charCodeAt(0)
+  const code = s.charCodeAt(0) // NOSONAR
   const simpleCmd = simple[c]
   const handler = handlers[c]
   if (simpleCmd) ParseCommand(simpleCmd, true)

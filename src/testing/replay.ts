@@ -16,7 +16,7 @@ function parseDemo(buf: Uint8Array): { config: string[]; msgs: string[] } {
   const msgs: string[] = []
   for (let i = 0; i < buf.length; i += 1 + (buf[i] ?? 0)) {
     const s = String.fromCodePoint(...buf.subarray(i + 1, i + 1 + (buf[i] ?? 0)))
-    if (s[0] === "e" || s[0] === "T") config.push(s)
+    if (s.startsWith("e") || s.startsWith("T")) config.push(s)
     else msgs.push(s)
   }
   return { config, msgs }

@@ -156,8 +156,12 @@ function teamConfig(
   const hash = owner === undefined ? LOCAL_PLAYER_HASH : md5(owner)
   const cfg = [`eaddteam ${hash} ${rgb} ${team.name}`]
   if (remote) cfg.push("erdriven")
-  cfg.push(`egrave ${team.grave}`, `efort ${team.fort}`, `evoicepack ${team.voice}`)
-  cfg.push(`eflag ${team.flag}`)
+  cfg.push(
+    `egrave ${team.grave}`,
+    `efort ${team.fort}`,
+    `evoicepack ${team.voice}`,
+    `eflag ${team.flag}`,
+  )
   if (owner) cfg.push(`eowner ${owner}`)
   for (const hog of team.hogs.slice(0, hogCount)) {
     cfg.push(`eaddhh ${team.difficulty} ${initHealth} ${hog.name}`, `ehat ${hog.hat}`)

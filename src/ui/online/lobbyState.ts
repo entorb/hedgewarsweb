@@ -126,7 +126,7 @@ function system(s: LobbyState, text: string): void {
 }
 
 function applyFlags(s: LobbyState, flags: string, nicks: string[]): void {
-  const set = flags[0] === "+"
+  const set = flags.startsWith("+")
   for (const nick of nicks) {
     const cur = s.flags.get(nick) ?? new Set<string>()
     for (const c of flags.slice(1)) {
