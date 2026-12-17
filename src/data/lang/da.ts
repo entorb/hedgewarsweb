@@ -222,6 +222,7 @@ export const ui: Readonly<Record<string, string>> = {
   Yellow: "Gul",
   Hogs: "Pindsvin",
   "Edit teams": "Redigér hold",
+  "New team": "Nyt hold",
   Teams: "Hold",
   Scheme: "Spilsystem",
   Human: "Menneske",

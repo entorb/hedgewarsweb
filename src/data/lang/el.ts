@@ -227,6 +227,7 @@ export const ui: Readonly<Record<string, string>> = {
   Yellow: "Κίτρινο",
   Hogs: "Σκαντζόχοιροι",
   "Edit teams": "Επεξεργασία ομάδων",
+  "New team": "Νέα ομάδα",
   Teams: "Ομάδες",
   Scheme: "Σχήμα",
   Human: "Άνθρωπος",

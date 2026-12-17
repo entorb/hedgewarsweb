@@ -213,6 +213,7 @@ export const ui: Readonly<Record<string, string>> = {
   Yellow: "黃",
   Hogs: "刺蝟",
   "Edit teams": "編輯隊伍",
+  "New team": "新隊伍",
   Teams: "隊伍",
   Scheme: "方案",
   Human: "玩家",

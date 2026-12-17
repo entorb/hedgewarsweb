@@ -76,14 +76,18 @@ function addTeam(redraw: () => void): void {
     0,
     teamColors.findIndex((_, i) => !used.has(i)),
   )
-  let name = freeTeams()[0]
-  if (!name) {
-    const { team, ready } = createTeam()
-    name = team.name
-    void ready.then(redraw)
-  }
+  const name = freeTeams()[0] ?? newTeamName(redraw)
   state.prefs.playing.push({ name, color, hogCount: sharedHogs() })
 }
+
+// a new randomized bot team; the row shows its rolled name once ready
+function newTeamName(redraw: () => void): string {
+  const { team, ready } = createTeam()
+  void ready.then(redraw)
+  return team.name
+}
+
+const NEW_TEAM = "\u0000new" // option value no team name can have
 
 // only colors no other team plays; a pick closes the popup
 const picker: { open: Entry | null } = { open: null }
@@ -132,8 +136,8 @@ function teamRow(p: Entry, redraw: () => void): HTMLElement {
     "div",
     { class: "team-row" },
     el("div", { class: "color-pick" }, swatch, picker.open === p && colorGrid(p, redraw)),
-    select(i18n("Team"), [p.name, ...freeTeams()], p.name, (v) => {
-      p.name = v
+    select(i18n("Team"), [p.name, ...freeTeams(), [NEW_TEAM, i18n("New team")]], p.name, (v) => {
+      p.name = v === NEW_TEAM ? newTeamName(redraw) : v
       redraw()
     }),
     select(i18n("Player"), difficultyNames, String(team?.difficulty ?? 0), (v) => {
@@ -215,6 +219,7 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
   )
   const rows = el("div", { class: "team-rows" })
   const redraw = refocusing(rows, () => {
+    void savePrefs() // the setup survives leaving the screen any way
     status.textContent = startProblem(playingTeams(), 0)
     random.disabled = status.textContent !== ""
     customButton.disabled = random.disabled

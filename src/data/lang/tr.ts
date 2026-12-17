@@ -226,6 +226,7 @@ export const ui: Readonly<Record<string, string>> = {
   Yellow: "Sarı",
   Hogs: "Kirpiler",
   "Edit teams": "Takımları düzenle",
+  "New team": "Yeni takım",
   Teams: "Takımlar",
   Scheme: "Plan",
   Human: "İnsan",

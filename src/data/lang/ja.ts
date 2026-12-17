@@ -219,6 +219,7 @@ export const ui: Readonly<Record<string, string>> = {
   Yellow: "黄",
   Hogs: "針鼠",
   "Edit teams": "チームを編集",
+  "New team": "新しいチーム",
   Teams: "チーム",
   Scheme: "スキーム",
   Human: "人間",
