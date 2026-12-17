@@ -85,6 +85,7 @@ import {
   _0,
   _0_4,
   _0_5,
+  _0_8,
   _0_01,
   _0_25,
   _0_87,
@@ -352,7 +353,7 @@ export function ApplyDamage(
 function applyAttackerEffects(cur: THedgehog, tmpDmg: number): void {
   const curGear = cur.Gear as TGear
   if (vars.cVampiric) {
-    let vampDmg = hwRound(hwMul(int2hwFloat(tmpDmg), hw(false, 0, 3_435_973_836))) // _0_8
+    let vampDmg = hwRound(hwMul(int2hwFloat(tmpDmg), _0_8))
     if (vampDmg >= 1) {
       vampDmg = IncHogHealth(cur, vampDmg)
       RecountTeamHealth(cur.Team)

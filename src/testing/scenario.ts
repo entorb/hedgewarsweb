@@ -39,33 +39,44 @@ export function setupGame(
   paint?: (x: number, y: number) => number,
   extra: string[] = [], // engine commands after the defaults, before the teams (e.g. `e$gmflags`)
 ): void {
+  setupTeams(seed, [`e$turntime ${turnTime * 1000}`, ...extra], undefined, paint)
+}
+
+// like setupGame with custom teams ([name, color, hog count]); same color = same clan
+export function setupTeams(
+  seed: string,
+  extra: string[],
+  teams: [string, number, number][] = [
+    ["Red", 0xff_00_00, 2],
+    ["Blue", 0x00_00_ff, 2],
+  ],
+  paint?: (x: number, y: number) => number,
+): void {
   makeLand(paint)
   loadPlacementSprites()
   initEngine()
   const scheme = defaultSchemes[0] as (typeof defaultSchemes)[number]
   const ammo = (defaultWeaponSets[0] as { ammo: string }).ammo
   const n = ammo.length / 4
-  const team = (name: string, color: number) => [
+  const team = ([name, color, hogs]: [string, number, number]) => [
     `eammloadt ${ammo.slice(0, n)}`,
     `eammprob ${ammo.slice(n, 2 * n)}`,
     `eammdelay ${ammo.slice(2 * n, 3 * n)}`,
     `eammreinf ${ammo.slice(3 * n)}`,
     "eammstore",
     `eaddteam hash ${color} ${name}`,
-    `eaddhh 0 100 ${name}1`,
-    `eaddhh 0 100 ${name}2`,
+    ...Array.from({ length: hogs }, (_, i) => `eaddhh 0 100 ${name}${i + 1}`),
   ]
   applyConfig([
     "TL",
     `eseed ${seed}`,
     "e$gmflags 0",
-    `e$turntime ${turnTime * 1000}`,
+    "e$turntime 45000",
     "e$minesnum 0",
     "e$explosives 0",
     `e$sd_turns ${scheme.suddendeath}`,
     ...extra,
-    ...team("Red", 0xff_00_00),
-    ...team("Blue", 0x00_00_ff),
+    ...teams.flatMap(team),
   ])
   startGame()
 }
