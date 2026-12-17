@@ -47,6 +47,15 @@ const qsum = (a: hwFloat, b: hwFloat): hwFloat => hwAdd(hwAbs(a), hwAbs(b))
 const withSign = (f: hwFloat, neg: boolean): hwFloat => hw(neg, f.Round, f.Frac)
 
 // uGearsHandlersMess.pas:289 (bubbles are visual; water opacity is always < $FF here)
+// uGearsHandlersMess.pas:356 big gears sink a sprite size (SpritesData constants, getDimensions false) below sight
+const drownTolerance: Partial<Record<TGearType, number>> = {
+  [TGearType.gtPiano]: 128, // sprPiano height
+  [TGearType.gtRCPlane]: 64, // sprPlane width
+  [TGearType.gtKnife]: 64, // sprKnife height
+  [TGearType.gtDynamite]: 32, // sprDynamite height
+  [TGearType.gtSnowball]: 16, // sprSnowball height
+}
+
 export function doStepDrowningGear(Gear: TGear): void {
   const s = landState
   if (Gear.Timer === 0) {
@@ -60,8 +69,7 @@ export function doStepDrowningGear(Gear: TGear): void {
     if (s.leftX + Gear.Radius > hwRound(Gear.X)) Gear.X = hwSub(Gear.X, vars.cDrownSpeed)
     else Gear.X = hwAdd(Gear.X, vars.cDrownSpeed)
   } else Gear.X = hwAdd(Gear.X, hwMul(Gear.dX, vars.cDrownSpeed))
-  // shortcut: sprite sizes for piano/plane/knife/dynamite/snowball tolerance arrive with those weapons
-  const d = Gear.Radius * 2
+  const d = drownTolerance[Gear.Kind] ?? Gear.Radius * 2
   if (hwRound(Gear.Y) > d + s.cWaterLine + cVisibleWater) DeleteGear(Gear)
 }
 
