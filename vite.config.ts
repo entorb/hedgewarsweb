@@ -12,7 +12,8 @@ const EXTRA_DIR = "assets/Data"
 const DATA_DIRS = [EXTRA_DIR, DATA_DIR]
 // Qt frontend images (QTfrontend/res) in use, served and copied as data/Frontend/<path>
 const FRONTEND_DIR = "original/QTfrontend/res"
-const FRONTEND_USED = /^(?:(?:botlevels|chat)(?:[\\/]|$)|(?:Flake|kick|hh25x25)\.png$)/u
+const FRONTEND_USED =
+  /^(?:(?:botlevels|chat)(?:[\\/]|$)|(?:Flake|kick|hh25x25|btn\w+|icon\w+)\.png$)/u
 const frontendUsed = (rel: string): boolean => FRONTEND_USED.test(rel)
 // Not needed yet: Lua (Phase 11) and its translations, GL shaders, CJK font (system fonts used).
 // Locale keeps the engine txt files only, without the hardly translated bg, gl, ko, zh_CN.

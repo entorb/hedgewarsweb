@@ -328,7 +328,7 @@ export function showTeamEditor(onBack: () => void, selected = 0): void {
       el("h1", {}, i18n("Teams")),
       el(
         "div",
-        { class: "row" },
+        { class: "row picker-row" },
         teamSelect(selected, (i) => showTeamEditor(onBack, i)),
         button(i18n("New"), add),
         button(i18n("Delete"), remove, { disabled: state.teams.length <= 2 }),

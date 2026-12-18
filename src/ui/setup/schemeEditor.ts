@@ -131,11 +131,68 @@ const numbers: readonly (readonly [NumKey, string, number, number, string])[] = 
   ["getawaytime", "Get away time %", 0, 999, "Time you get after an attack"],
 ]
 
+// Qt pagescheme.cpp icons: res/btn<name>.png per rule, res/icon<name>.png per value
+const flagIcons: Record<BoolKey, string> = {
+  switchhog: "SwitchHog",
+  divteams: "TeamsDivide",
+  solidland: "Solid",
+  border: "Border",
+  bottomborder: "BottomBorder",
+  lowgrav: "LowGravity",
+  laser: "LaserSight",
+  invulnerability: "Invulnerable",
+  vampiric: "Vampiric",
+  karma: "Karma",
+  artillery: "Artillery",
+  randomorder: "RandomOrder",
+  king: "King",
+  placehog: "PlaceHog",
+  resethealth: "ResetHealth",
+  sharedammo: "SharedAmmo",
+  perhogammo: "PerHogAmmo",
+  resetweps: "ResetWeps",
+  infattack: "InfAttack",
+  tagteam: "TagTeam",
+  aisurvival: "AISurvival",
+  disablegirders: "DisableGirders",
+  disablelandobjects: "DisableLandObjects",
+  disablewind: "NoWind",
+  morewind: "MoreWind",
+}
+const numberIcons: Partial<Record<NumKey, string>> = {
+  damagefactor: "Damage",
+  turntime: "Time",
+  health: "InitHealth",
+  suddendeath: "SuddenDeathTime",
+  waterrise: "SuddenDeathWater",
+  healthdecrease: "SuddenDeath",
+  caseprobability: "Box",
+  healthprobability: "HealthPercent",
+  healthcaseamount: "Health",
+  minesnum: "Mine",
+  minestime: "MineTime",
+  minedudpct: "Dud",
+  explosives: "Explosive",
+  airmines: "AirMine",
+  ropepct: "Rope",
+  getawaytime: "Time",
+}
+/** icon in front of the label text (after a checkbox) */
+function withIcon(label: HTMLLabelElement, file: string | undefined): HTMLLabelElement {
+  if (file) {
+    label
+      .querySelector("span")
+      ?.before(el("img", { class: "rule-icon", src: `data/Frontend/${file}.png`, alt: "" }))
+  }
+  return label
+}
+
 // help texts: Qt pagescheme.cpp whatsThis
 const worldEdges = ["Normal", "Wrap", "Bounce", "Sea"].map((t, i) => [String(i), i18n(t)] as const)
 
 function numberField(scheme: Scheme, [key, label, min, max, help]: (typeof numbers)[number]) {
-  return input(
+  const icon = numberIcons[key]
+  const field = input(
     i18n(label),
     String(scheme[key]),
     (v) => {
@@ -143,6 +200,7 @@ function numberField(scheme: Scheme, [key, label, min, max, help]: (typeof numbe
     },
     { type: "number", min, max, title: i18n(help) },
   )
+  return withIcon(field, icon && `icon${icon}`)
 }
 
 function newScheme(from: Scheme): Scheme {
@@ -202,7 +260,7 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
       el("h1", {}, i18n("Schemes")),
       el(
         "div",
-        { class: "row" },
+        { class: "row picker-row" },
         select(
           i18n("Scheme"),
           state.schemes.map((s, i) => [String(i), s.name] as const),
@@ -232,9 +290,12 @@ export function showSchemeEditor(onBack: () => void, selected = 0): void {
           el("legend", {}, i18n("Rules")),
           ...flags.map(([k, label, help]) =>
             Object.assign(
-              checkbox(i18n(label), scheme[k], (v) => {
-                scheme[k] = v
-              }),
+              withIcon(
+                checkbox(i18n(label), scheme[k], (v) => {
+                  scheme[k] = v
+                }),
+                `btn${flagIcons[k]}`,
+              ),
               { title: i18n(help) },
             ),
           ),

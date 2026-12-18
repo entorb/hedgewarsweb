@@ -190,6 +190,17 @@ body {
   min-width: 0;
 }
 
+/* Qt scheme icons (pagescheme.cpp); a rule's icon dims while it is off */
+.rule-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+label.check:has(> input:not(:checked)) > .rule-icon {
+  opacity: 0.4;
+}
+
 .menu select,
 .menu input {
   flex: 1;
@@ -894,8 +905,14 @@ fieldset > .icon-btn {
   min-width: 120px;
 }
 
-.row.wrap {
+.row.wrap,
+.picker-row {
   flex-wrap: wrap;
+}
+
+/* editor top rows: the select keeps a usable width, the buttons wrap below it on phones */
+.picker-row > label {
+  flex: 1 1 240px;
 }
 
 /* phones: more room for the controls */
