@@ -214,6 +214,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Redaguoti schemas",
   "Edit weapons": "Redaguoti ginklus",
   "Team color": "Komandos spalva",
+  Clan: "Klanas",
+  "%1 (clan with %2)": "%1 (klanas su %2)",
   "%1 color": "%1 spalva",
   Red: "Raudona",
   Blue: "Mėlyna",

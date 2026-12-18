@@ -20,6 +20,8 @@ export interface SetupPrefs {
   scheme: string
   weapons: string
   playing: { name: string; color: number; hogCount: number }[]
+  /** global hog slider: sets every team's count, a team's own select overrides it (last wins) */
+  hogs?: number
 }
 
 export const randomSeed = (): string => crypto.randomUUID()

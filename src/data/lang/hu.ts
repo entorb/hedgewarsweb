@@ -212,6 +212,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Sémák szerkesztése",
   "Edit weapons": "Fegyverek beállítása",
   "Team color": "Csapatszín",
+  Clan: "Klán",
+  "%1 (clan with %2)": "%1 (klán: %2)",
   "%1 color": "%1 színe",
   Red: "Piros",
   Blue: "Kék",

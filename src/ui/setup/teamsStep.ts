@@ -67,7 +67,11 @@ function slider(
 }
 
 const DEFAULT_HOGS = 4
-const sharedHogs = (): number => state.prefs.playing[0]?.hogCount ?? DEFAULT_HOGS
+const sharedHogs = (): number => state.prefs.hogs ?? DEFAULT_HOGS
+export const hogOptions = Array.from({ length: HEDGEHOGS_PER_TEAM }, (_, i) => String(i + 1))
+// Qt hh25x25.png in front of the hedgehog count
+export const hogIcon = (): HTMLElement =>
+  el("img", { class: "hog-icon", src: "data/Frontend/hh25x25.png", alt: "" })
 
 // a stored team nobody plays yet, else a new randomized bot team (renamed once its name is rolled)
 function addTeam(redraw: () => void): void {
@@ -89,21 +93,26 @@ function newTeamName(redraw: () => void): string {
 
 const NEW_TEAM = "\u0000new" // option value no team name can have
 
-// only colors no other team plays; a pick closes the popup
+// other teams playing color i: picking it joins their clan (uTeams AddTeam matches clan colors)
+const clanMates = (p: Entry, i: number): string[] =>
+  state.prefs.playing.filter((q) => q !== p && q.color === i).map((q) => q.name)
+
+// all colors (Qt ColorWidget), colors of other teams marked; a pick closes the popup
 const picker: { open: Entry | null } = { open: null }
 function colorGrid(p: Entry, redraw: () => void): HTMLElement {
-  const used = new Set(state.prefs.playing.filter((q) => q !== p).map((q) => q.color))
-  const items = teamColors.flatMap((c, i) =>
-    used.has(i)
-      ? []
-      : [
-          {
-            value: String(i),
-            title: colorNames[i] ?? "",
-            content: el("span", { class: "icon", style: `background: ${hex(c)}` }),
-          },
-        ],
-  )
+  const items = teamColors.map((c, i) => {
+    const mates = clanMates(p, i)
+    const name = colorNames[i] ?? ""
+    return {
+      value: String(i),
+      title: mates.length > 0 ? i18n("%1 (clan with %2)", name, mates.join(", ")) : name,
+      content: el(
+        "span",
+        { class: "icon", style: `background: ${hex(c)}` },
+        mates.length > 0 && el("i", { class: "clan-dot" }),
+      ),
+    }
+  })
   return itemGrid(
     items,
     String(p.color),
@@ -145,14 +154,25 @@ function teamRow(p: Entry, redraw: () => void): HTMLElement {
       team.difficulty = d
       void saveTeams()
     }),
+    el(
+      "span",
+      { class: "team-hogs" },
+      clanMates(p, p.color).length > 0 && el("small", { class: "clan-tag" }, i18n("Clan")),
+      hogIcon(),
+      select(i18n("Hogs"), hogOptions, String(p.hogCount), (v) => {
+        p.hogCount = Number(v) // overrides the global slider for this team until it moves again
+        void savePrefs()
+      }),
+    ),
   )
 }
 
-// one count for all teams (web addition): a slider per row did not fit the columns
-function hogSlider(): HTMLElement {
-  const { playing } = state.prefs
+// one count for all teams (web addition), each row's select can override it again: last wins
+function hogSlider(redraw: () => void): HTMLElement {
   return slider(i18n("Hogs"), sharedHogs(), [1, HEDGEHOGS_PER_TEAM], (v) => {
-    for (const p of playing) p.hogCount = v
+    state.prefs.hogs = v
+    for (const p of state.prefs.playing) p.hogCount = v
+    redraw()
   })
 }
 
@@ -189,9 +209,8 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
   // drop entries of deleted teams
   const names = new Set(state.teams.map((t) => t.name))
   state.prefs.playing = state.prefs.playing.filter((p) => names.has(p.name))
-  // mixed stored counts (pre-global-slider saves): the first entry wins
-  const hogs = sharedHogs()
-  for (const p of state.prefs.playing) p.hogCount = hogs
+  // saves from before the stored slider value: the first team's count
+  state.prefs.hogs ??= state.prefs.playing[0]?.hogCount ?? DEFAULT_HOGS
 
   const status = el("p", { class: "status", role: "status" })
   const random = choice(
@@ -231,7 +250,7 @@ export function showSetup(onBack: () => void, onStart: (setup: GameSetup) => voi
     {},
     el("legend", {}, i18n("Teams")),
     teamCount(redraw),
-    hogSlider(),
+    hogSlider(redraw),
     rows,
     iconButton("\u270E", i18n("Edit teams"), () => showTeamEditor(again)),
   )

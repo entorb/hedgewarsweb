@@ -3,13 +3,13 @@
 
 import { i18n } from "../../data/i18n.ts"
 import { teamColors } from "../../data/presets.ts"
-import { HEDGEHOGS_PER_TEAM, type Team } from "../../data/teams.ts"
+import type { Team } from "../../data/teams.ts"
 import { button, el, iconButton, select } from "../core/dom.ts"
 import { quietFocus } from "../core/menuAudio.ts"
 import { saveTeams, state } from "../core/state.ts"
 import { itemGrid } from "../setup/setupChoosers.ts"
 import { difficultyIcon, difficultyPicker, showTeamEditor } from "../setup/teamEditor.ts"
-import { colorNames, hex } from "../setup/teamsStep.ts"
+import { colorNames, hex, hogIcon, hogOptions } from "../setup/teamsStep.ts"
 import type { Panel } from "./chat.ts"
 import { isMaster, type LobbyState } from "./lobbyState.ts"
 
@@ -23,10 +23,6 @@ export interface TeamActions {
   hogs: (name: string, hogCount: number) => void
 }
 
-const hogOptions = Array.from({ length: HEDGEHOGS_PER_TEAM }, (_, i) => String(i + 1))
-// Qt hh25x25.png in front of the hedgehog count
-const hogIcon = (): HTMLElement =>
-  el("img", { class: "hog-icon", src: "data/Frontend/hh25x25.png", alt: "" })
 const swatchStyle = (color: number): string => `background: ${hex(teamColors[color] ?? 0)}`
 
 /** swatch button opening a grid of all team colors (the server checks nothing more) */

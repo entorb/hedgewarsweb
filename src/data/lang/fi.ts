@@ -213,6 +213,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Hienosäädä pelin sääntöjä ja muuttujia",
   "Edit weapons": "Muokkaa pelissä mukana olevia aseita",
   "Team color": "Joukkueen väri",
+  Clan: "Klaani",
+  "%1 (clan with %2)": "%1 (klaani: %2)",
   "%1 color": "Väri: %1",
   Red: "Punainen",
   Blue: "Sininen",

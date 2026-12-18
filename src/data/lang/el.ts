@@ -217,6 +217,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Επεξεργασία σχημάτων",
   "Edit weapons": "Επεξεργασία όπλων",
   "Team color": "Χρώμα ομάδας",
+  Clan: "Κλαν",
+  "%1 (clan with %2)": "%1 (κλαν με %2)",
   "%1 color": "Χρώμα %1",
   Red: "Κόκκινο",
   Blue: "Μπλε",

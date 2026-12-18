@@ -218,6 +218,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Editar modos de juego",
   "Edit weapons": "Editar armas",
   "Team color": "Color del equipo",
+  Clan: "Facción",
+  "%1 (clan with %2)": "%1 (facción con %2)",
   "%1 color": "Color: %1",
   Red: "Rojo",
   Blue: "Azul",

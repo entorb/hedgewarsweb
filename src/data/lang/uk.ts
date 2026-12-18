@@ -213,6 +213,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Редагувати схеми",
   "Edit weapons": "Редагувати зброю",
   "Team color": "Колір команди",
+  Clan: "Клан",
+  "%1 (clan with %2)": "%1 (клан з %2)",
   "%1 color": "Колір: %1",
   Red: "Червоний",
   Blue: "Синій",

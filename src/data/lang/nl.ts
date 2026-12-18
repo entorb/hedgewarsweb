@@ -216,6 +216,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Schema’s bewerken",
   "Edit weapons": "Wapens bewerken",
   "Team color": "Teamkleur",
+  Clan: "Clan",
+  "%1 (clan with %2)": "%1 (clan met %2)",
   "%1 color": "Kleur van %1",
   Red: "Rood",
   Blue: "Blauw",

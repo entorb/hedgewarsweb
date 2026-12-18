@@ -212,6 +212,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Editovat schémata",
   "Edit weapons": "Editovat zbraně",
   "Team color": "Barva týmu",
+  Clan: "Klan",
+  "%1 (clan with %2)": "%1 (klan s %2)",
   "%1 color": "Barva týmu %1",
   Red: "Červená",
   Blue: "Modrá",

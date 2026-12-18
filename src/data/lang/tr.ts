@@ -216,6 +216,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Düzeni değiştir",
   "Edit weapons": "Silahları düzenle",
   "Team color": "Takım rengi",
+  Clan: "Klan",
+  "%1 (clan with %2)": "%1 (%2 ile klan)",
   "%1 color": "%1 rengi",
   Red: "Kırmızı",
   Blue: "Mavi",

@@ -202,6 +202,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "修改方案",
   "Edit weapons": "修改武器",
   "Team color": "隊伍顏色",
+  Clan: "戰隊",
+  "%1 (clan with %2)": "%1(與%2同一戰隊)",
   "%1 color": "%1 的顏色",
   Red: "紅",
   Blue: "藍",

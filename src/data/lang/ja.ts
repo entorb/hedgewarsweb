@@ -208,6 +208,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "ゲームスキーム編集",
   "Edit weapons": "武器編集",
   "Team color": "チーム色",
+  Clan: "クラン",
+  "%1 (clan with %2)": "%1(%2とクラン)",
   "%1 color": "%1の色",
   Red: "赤",
   Blue: "青",

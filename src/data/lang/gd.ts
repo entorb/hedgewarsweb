@@ -219,6 +219,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Edit schemes": "Deasaich na sgeamaichean",
   "Edit weapons": "Deasaich na h-airm",
   "Team color": "Dath na sgioba",
+  Clan: "Cinneadh",
+  "%1 (clan with %2)": "%1 (cinneadh le %2)",
   "%1 color": "Dath %1",
   Red: "Dearg",
   Blue: "Gorm",
