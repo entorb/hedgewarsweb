@@ -32,6 +32,13 @@ const run = (s: ReturnType<typeof createLobby>, ...ms: ServerMessage[]): void =>
 }
 
 describe("lobbyState", () => {
+  it("shows the server greeting once across reconnects", () => {
+    const s = createLobby("me")
+    const hi: ServerMessage = { type: "ServerMessage", args: ["hi"] }
+    run(s, hi, { type: "ChatMsg", args: ["a", "x"] }, hi)
+    expect(s.lobbyChat.map((l) => l.text)).toEqual(["hi", "x"])
+  })
+
   it("tracks rooms: list, add, update with rename, delete", () => {
     const s = createLobby("me")
     run(

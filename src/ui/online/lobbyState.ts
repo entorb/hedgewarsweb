@@ -213,7 +213,10 @@ const REDUCERS: Table = {
   },
   Warning: (s, [text]) => system(s, text),
   Error: (s, [text]) => system(s, text),
-  ServerMessage: (s, [text]) => pushChat(s.lobbyChat, { nick: "", text }),
+  // the login greeting comes again after each reconnect: show it once
+  ServerMessage: (s, [text]) =>
+    s.lobbyChat.some((l) => l.nick === "" && l.text === text) ||
+    pushChat(s.lobbyChat, { nick: "", text }),
 }
 
 /** applies one server message in place */
