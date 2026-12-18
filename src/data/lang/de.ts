@@ -29,7 +29,6 @@ export const ui: Readonly<Record<string, string>> = {
   "Not all players are ready": "Nicht alle Spieler sind bereit",
   "Are you sure you want to start this game?": "Willst du das Spiel wirklich starten?",
   Ready: "Bereit",
-  Color: "Farbe",
   Hedgehogs: "Igel",
   Remove: "Entfernen",
   "No teams yet": "Noch keine Teams",

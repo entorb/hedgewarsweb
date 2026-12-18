@@ -152,36 +152,40 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
     select(i18n("Player"), difficultyNames, String(team.difficulty), (v) => {
       team.difficulty = Number(v)
     }),
-    imageChooser({
-      label: i18n("Grave"),
-      roll: rollTo("grave", data.graves),
-      options: data.graves,
-      value: team.grave,
-      set: (v) => {
-        team.grave = v
-      },
-      preview: (v) => icon(`Graphics/Graves/${v}.png`),
-    }),
-    imageChooser({
-      label: i18n("Fort"),
-      roll: rollTo("fort", data.forts),
-      options: data.forts,
-      value: team.fort,
-      set: (v) => {
-        team.fort = v
-      },
-      preview: (v) => icon(`Forts/${v}-icon.png`),
-    }),
-    imageChooser({
-      label: i18n("Flag"),
-      roll: rollTo("flag", data.flags),
-      options: data.flags,
-      value: team.flag,
-      set: (v) => {
-        team.flag = v
-      },
-      preview: flagImg,
-    }),
+    el(
+      "div",
+      { class: "tiles" },
+      imageChooser({
+        label: i18n("Grave"),
+        roll: rollTo("grave", data.graves),
+        options: data.graves,
+        value: team.grave,
+        set: (v) => {
+          team.grave = v
+        },
+        preview: (v) => icon(`Graphics/Graves/${v}.png`),
+      }),
+      imageChooser({
+        label: i18n("Fort"),
+        roll: rollTo("fort", data.forts),
+        options: data.forts,
+        value: team.fort,
+        set: (v) => {
+          team.fort = v
+        },
+        preview: (v) => icon(`Forts/${v}-icon.png`),
+      }),
+      imageChooser({
+        label: i18n("Flag"),
+        roll: rollTo("flag", data.flags),
+        options: data.flags,
+        value: team.flag,
+        set: (v) => {
+          team.flag = v
+        },
+        preview: flagImg,
+      }),
+    ),
     el(
       "div",
       { class: "row" },

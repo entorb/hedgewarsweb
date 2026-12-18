@@ -7,6 +7,7 @@ import { HEDGEHOGS_PER_TEAM, type Team } from "../../data/teams.ts"
 import { button, el, iconButton, select } from "../core/dom.ts"
 import { quietFocus } from "../core/menuAudio.ts"
 import { saveTeams, state } from "../core/state.ts"
+import { itemGrid } from "../setup/setupChoosers.ts"
 import { difficultyNames, showTeamEditor } from "../setup/teamEditor.ts"
 import { colorNames, hex } from "../setup/teamsStep.ts"
 import type { Panel } from "./chat.ts"
@@ -22,8 +23,45 @@ export interface TeamActions {
   hogs: (name: string, hogCount: number) => void
 }
 
-const colorOptions = teamColors.map((_, i): [string, string] => [String(i), colorNames[i] ?? ""])
-const hogOptions = Array.from({ length: HEDGEHOGS_PER_TEAM }, (_, i) => String(i + 1))
+const HOG = "\u{1F994}"
+const hogOptions = Array.from({ length: HEDGEHOGS_PER_TEAM }, (_, i): [string, string] => [
+  String(i + 1),
+  `${HOG} ${i + 1}`,
+])
+const swatchStyle = (color: number): string => `background: ${hex(teamColors[color] ?? 0)}`
+
+/** swatch button opening a grid of all team colors (the server checks nothing more) */
+function colorChooser(name: string, color: number, set: (c: number) => void): HTMLElement {
+  const swatch = button("", () => toggle(grid.hidden !== false), {
+    class: "swatch",
+    title: i18n("Team color"),
+    "aria-label": i18n("%1 color", name),
+    "aria-expanded": "false",
+    style: swatchStyle(color),
+  })
+  const items = teamColors.map((c, i) => ({
+    value: String(i),
+    title: colorNames[i] ?? "",
+    content: el("span", { class: "icon", style: `background: ${hex(c)}` }),
+  }))
+  const grid = itemGrid(
+    items,
+    String(color),
+    (v) => {
+      set(Number(v))
+      swatch.setAttribute("style", swatchStyle(Number(v)))
+      toggle(false)
+      swatch.focus()
+    },
+    "item-grid color-grid",
+  )
+  const toggle = (open: boolean): void => {
+    grid.hidden = !open
+    swatch.setAttribute("aria-expanded", String(open))
+  }
+  toggle(false)
+  return el("div", { class: "color-pick" }, swatch, grid)
+}
 // label text only for screen readers: the row shows the value
 const compact = (l: HTMLLabelElement): HTMLLabelElement => {
   l.querySelector("span")?.classList.add("sr-only")
@@ -36,8 +74,10 @@ const BOT_DEFAULT = 5
 /** Human | Computer toggle (aria-pressed) + level select shown for Computer; onChange gets the difficulty */
 function controlPicker(difficulty: number, onChange: (d: number) => void): HTMLElement {
   let level = difficulty || BOT_DEFAULT
-  const human = button(i18n("Human"), () => pick(0))
-  const bot = button(i18n("Computer"), () => pick(level))
+  const icon = (glyph: string, label: string, onClick: () => void): HTMLButtonElement =>
+    button(glyph, onClick, { title: label, "aria-label": label })
+  const human = icon("\u{1F464}", i18n("Human"), () => pick(0))
+  const bot = icon("\u{1F916}", i18n("Computer"), () => pick(level))
   const levels = compact(
     select(i18n("Level"), levelOptions, String(level), (v) => {
       level = Number(v)
@@ -120,25 +160,30 @@ export function teamsPanel(
   }
   const row = (t: LobbyState["teams"][number]): HTMLElement => {
     const { name } = t.team
-    const swatch = el("i", {
-      class: "team-dot",
-      style: `background: ${hex(teamColors[t.color] ?? 0)}`,
-    })
-    const controls = isMaster(s, s.me)
+    const master = isMaster(s, s.me)
+    const swatch = master
+      ? colorChooser(name, t.color, (c) => {
+          act.color(name, c)
+          edited()
+        })
+      : el("i", { class: "team-dot", style: swatchStyle(t.color) })
+    const controls = master
       ? [
           compact(
-            select(i18n("Color"), colorOptions, String(t.color), (v) => {
-              act.color(name, Number(v))
-              swatch.style.background = hex(teamColors[Number(v)] ?? 0)
+            select(i18n("Hogs"), hogOptions, String(t.hogCount), (v) => {
+              act.hogs(name, Number(v))
               edited()
             }),
           ),
-          select(i18n("Hogs"), hogOptions, String(t.hogCount), (v) => {
-            act.hogs(name, Number(v))
-            edited()
-          }),
         ]
-      : [el("span", { class: "team-hogs" }, `${i18n("Hogs")} ${t.hogCount}`)]
+      : [
+          el(
+            "span",
+            { class: "team-hogs", title: i18n("Hogs") },
+            el("span", { class: "sr-only" }, i18n("Hogs")),
+            `${HOG} ${t.hogCount}`,
+          ),
+        ]
     const own = t.owner === s.me
     const remove = own ? iconButton("\u2715", i18n("Remove"), () => act.remove(name)) : null
     // the server keeps the difficulty from ADD_TEAM: a change re-adds the team
@@ -200,7 +245,9 @@ export function teamsPanel(
           t.difficulty = d
           void saveTeams()
         }),
-        button(i18n("Add"), () => full || act.add(t), {
+        button("+", () => full || act.add(t), {
+          class: "icon-btn",
+          title: i18n("Add"),
           "aria-disabled": String(full),
           "aria-label": `${i18n("Add")}: ${t.name}`,
         }),

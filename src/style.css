@@ -849,6 +849,38 @@ fieldset > .icon-btn {
   min-width: 80px;
 }
 
+/* grave, fort, flag side by side (caption over image, small dice); the open one takes the full row */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tiles > .row {
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.menu .tiles > .row > button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.tiles > .row:has(> details[open]) {
+  flex-basis: 100%;
+}
+
+.tiles .image-chooser summary {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.tiles .image-chooser summary > span:first-child {
+  min-width: 0;
+}
+
 /* outline, not padding: sprite strips (graves) would show their next frame in the padding */
 .image-chooser summary > :nth-child(2) {
   margin: 6px;
@@ -1014,18 +1046,24 @@ fieldset > .icon-btn {
   gap: 6px;
 }
 
+/* rows share the list's columns (subgrid): names and controls line up like a table */
 .room-teams {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* swatch | name + owner | control | color/hogs/remove; narrow: control and settings wrap below */
+.room-teams > li {
+  grid-column: 1 / -1;
+}
+
+/* swatch | name + owner | control | hogs/remove; narrow: control and settings wrap below */
 .room-team {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
@@ -1082,6 +1120,12 @@ fieldset > .icon-btn {
   border-radius: 0 6px 6px 0;
 }
 
+/* Human/Computer icons */
+.team-control > button[aria-label] {
+  font-size: 20px;
+  line-height: 1;
+}
+
 .team-control > label {
   margin-left: 6px;
 }
@@ -1093,6 +1137,7 @@ fieldset > .icon-btn {
 }
 
 .control-badge {
+  justify-self: start;
   padding: 2px 10px;
   border-radius: 999px;
   white-space: nowrap;
@@ -1160,14 +1205,18 @@ fieldset > .icon-btn {
 }
 
 @media (max-width: 700px) {
-  /* line 1: swatch, name, settings; line 2: control (dense fills line 1 first) */
+  /* line 1: swatch + name; then control and settings (right-aligned) wrap as they fit */
   .room-team {
-    grid-template-columns: 20px minmax(0, 1fr) auto;
-    grid-auto-flow: dense;
+    display: flex;
+    flex-wrap: wrap;
   }
 
-  .room-team > .team-control {
-    grid-column: 1 / -1;
+  .room-team > .team-info {
+    flex: 1 1 calc(100% - 60px);
+  }
+
+  .room-team > .team-ctl {
+    margin-left: auto;
   }
 
   .room-team-pick {
@@ -1177,6 +1226,18 @@ fieldset > .icon-btn {
   .room-team-pick > .team-control {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+}
+
+/* phones: Leave on its own line, Ready + Start below */
+@media (max-width: 480px) {
+  .room > .actions {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .room > .actions > :first-child {
+    grid-column: 1 / -1;
   }
 }
 
