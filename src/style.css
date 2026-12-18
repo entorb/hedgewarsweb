@@ -514,12 +514,11 @@ fieldset > .icon-btn {
 }
 
 .hogs .row > .row {
-  flex: 0 1 190px;
-  min-width: 0;
+  flex: 0 0 auto;
 }
 
 /* "Hat" label stays for screen readers only */
-.hogs .row > .row label > span {
+.hogs .image-chooser summary > span:first-child {
   position: absolute;
   width: 1px;
   height: 1px;
