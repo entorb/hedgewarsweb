@@ -477,7 +477,10 @@ export class Game extends Scene {
     const cam = this.cameras.main
     const { width, height } = this.landSize
     const min = Math.min(this.scale.width / width, this.scale.height / height) / 2
-    const { centerX, bottom, top } = cam.worldView
+    // from scroll, not worldView: that updates only at render and would undo a pan since then
+    const centerX = cam.scrollX + cam.width / 2
+    const bottom = cam.scrollY + (cam.height + cam.height / cam.zoom) / 2
+    const top = bottom - cam.height / cam.zoom
     const zoom = Math.min(2, Math.max(min, cam.zoom * f))
     this.setZoom(zoom)
     // zoomed out past the land top: keep the bottom edge (land) in place, else zooming in shows only sky

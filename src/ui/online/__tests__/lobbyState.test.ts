@@ -37,6 +37,12 @@ describe("lobbyState", () => {
     const hi: ServerMessage = { type: "ServerMessage", args: ["hi"] }
     run(s, hi, { type: "ChatMsg", args: ["a", "x"] }, hi)
     expect(s.lobbyChat.map((l) => l.text)).toEqual(["hi", "x"])
+    // still once after the chat cap dropped it
+    for (let i = 0; i < 300; i++) {
+      run(s, { type: "ChatMsg", args: ["a", "y"] })
+    }
+    run(s, { type: "Connected", args: ["Hedgewars", 59] }, hi)
+    expect(s.lobbyChat.some((l) => l.text === "hi")).toBe(false)
   })
 
   it("tracks rooms: list, add, update with rename, delete", () => {
@@ -72,6 +78,7 @@ describe("lobbyState", () => {
     run(s, { type: "ChatMsg", args: ["x", "lobby hi"] })
     run(
       s,
+      { type: "ClientFlags", args: ["+u", ["bob"]] },
       { type: "RoomJoined", args: [["bob", "me"]] },
       { type: "ClientFlags", args: ["+h", ["bob"]] },
       { type: "ClientFlags", args: ["+r", ["me"]] },
@@ -88,6 +95,8 @@ describe("lobbyState", () => {
     run(s, { type: "Kicked", args: [] })
     expect(s.room).toBeNull()
     expect(s.roomChat).toEqual([])
+    expect(isMaster(s, "bob")).toBe(false)
+    expect(s.flags.get("bob")?.has("u")).toBe(true)
   })
 
   it("ignores JOINED of others while in the lobby, numeric notices; shows warnings", () => {

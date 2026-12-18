@@ -26,7 +26,7 @@ export interface LobbyState {
   lobbyChat: ChatLine[]
   roomChat: ChatLine[]
   room: RoomView | null
-  /** CLIENT_FLAGS letters per nick ('h' room master, 'r' ready) */
+  /** CLIENT_FLAGS letters per nick ('h' room master, 'r' ready; 'u', 'i', 'a', 'c' lobby-wide) */
   flags: Map<string, Set<string>>
   /** room game config, CFG name → values (data/netConfig.ts reads it) */
   config: Map<string, string[]>
@@ -36,6 +36,8 @@ export interface LobbyState {
   pendingTeams: Team[]
   /** room name of the last CREATE_ROOM/JOIN_ROOM request, used when the own JOINED arrives */
   pendingRoom: string
+  /** server greetings already shown: kept across reconnects, apart from the capped chat log */
+  greetings: Set<string>
 }
 
 export function createLobby(me: string): LobbyState {
@@ -51,6 +53,7 @@ export function createLobby(me: string): LobbyState {
     teams: [],
     pendingTeams: [],
     pendingRoom: "",
+    greetings: new Set(),
   }
 }
 
@@ -70,7 +73,11 @@ function addUnique(list: string[], nicks: string[]): string[] {
 export function leaveRoomState(s: LobbyState): void {
   s.room = null
   s.roomChat = []
-  s.flags.clear()
+  // lobby-wide flags come only with LOBBY_JOINED; a room join resends 'h' and 'r'
+  for (const f of s.flags.values()) {
+    f.delete("h")
+    f.delete("r")
+  }
   s.config.clear()
   s.teams = []
   s.pendingTeams = []
@@ -172,6 +179,7 @@ const REDUCERS: Table = {
     s.rooms = []
     s.players = []
     leaveRoomState(s)
+    s.flags.clear()
   },
   LobbyJoined: (s, [nicks]) => {
     s.players = addUnique(s.players, nicks)
@@ -214,9 +222,12 @@ const REDUCERS: Table = {
   Warning: (s, [text]) => system(s, text),
   Error: (s, [text]) => system(s, text),
   // the login greeting comes again after each reconnect: show it once
-  ServerMessage: (s, [text]) =>
-    s.lobbyChat.some((l) => l.nick === "" && l.text === text) ||
-    pushChat(s.lobbyChat, { nick: "", text }),
+  ServerMessage: (s, [text]) => {
+    if (!s.greetings.has(text)) {
+      s.greetings.add(text)
+      pushChat(s.lobbyChat, { nick: "", text })
+    }
+  },
 }
 
 /** applies one server message in place */

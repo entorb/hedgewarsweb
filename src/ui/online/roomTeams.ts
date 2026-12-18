@@ -46,7 +46,7 @@ function colorChooser(name: string, color: number, set: (c: number) => void): HT
       set(Number(v))
       swatch.setAttribute("style", swatchStyle(Number(v)))
       toggle(false)
-      swatch.focus()
+      quietFocus(swatch)
     },
     "item-grid color-grid",
   )
