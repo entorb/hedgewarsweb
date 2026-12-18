@@ -120,6 +120,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Baglæns hop",
   "Fire (hold for power)": "Skyd (hold for kraft)",
   "Switch hedgehog": "Skift pindsvin",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Skift pindsvin (når værktøjet Skift pindsvin er aktivt)",
   "Weapon menu": "Våbenmenu",
   "Zoom in": "zoom ind",
   "Zoom out": "zoom ud",

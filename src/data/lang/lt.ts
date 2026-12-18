@@ -122,6 +122,7 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Šuolis atgal",
   "Fire (hold for power)": "Šauti (laikyti jėgai)",
   "Switch hedgehog": "Keisti ežį",
+  "Switch hedgehog (Switch Hedgehog utility active)": "Keisti ežį (kai aktyvus įrankis Keisti ežį)",
   "Weapon menu": "Ginklų meniu",
   "Zoom in": "Priartinti",
   "Zoom out": "Atitolinti",

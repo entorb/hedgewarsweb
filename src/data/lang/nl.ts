@@ -124,6 +124,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Achterwaartse sprong",
   "Fire (hold for power)": "Vuren (ingedrukt houden voor kracht)",
   "Switch hedgehog": "Egel wisselen",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Egel wisselen (met het hulpmiddel Egel wisselen actief)",
   "Weapon menu": "Wapenmenu",
   "Zoom in": "Inzoomen",
   "Zoom out": "Uitzoomen",

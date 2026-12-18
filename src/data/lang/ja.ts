@@ -118,6 +118,7 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "後方ジャンプ",
   "Fire (hold for power)": "発射(長押しで強さ)",
   "Switch hedgehog": "針鼠の切り替え",
+  "Switch hedgehog (Switch Hedgehog utility active)": "針鼠の切り替え（針鼠切り替えツール使用中）",
   "Weapon menu": "武器メニュー",
   "Zoom in": "ズームイン",
   "Zoom out": "ズームアウト",

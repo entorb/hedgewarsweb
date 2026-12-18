@@ -121,6 +121,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Takaperinhyppy",
   "Fire (hold for power)": "Tulita (pidä voimaa varten)",
   "Switch hedgehog": "Vaihda siili",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Vaihda siili (kun Vaihda siili -työkalu on käytössä)",
   "Weapon menu": "Asevalikko",
   "Zoom in": "lähennä",
   "Zoom out": "loitonna",

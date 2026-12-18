@@ -120,6 +120,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Bakåthopp",
   "Fire (hold for power)": "Skjut (håll för kraft)",
   "Switch hedgehog": "Byt igelkott",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Byt igelkott (med verktyget Byt igelkott aktivt)",
   "Weapon menu": "Vapenmeny",
   "Zoom in": "zooma in",
   "Zoom out": "zooma ut",

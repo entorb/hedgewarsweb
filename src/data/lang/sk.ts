@@ -121,6 +121,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Skok vzad",
   "Fire (hold for power)": "Paľba (držať pre silu)",
   "Switch hedgehog": "Prepnúť ježka",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Prepnúť ježka (pri aktívnom nástroji Prepnúť ježka)",
   "Weapon menu": "Menu zbraní",
   "Zoom in": "priblíženie",
   "Zoom out": "oddialenie",

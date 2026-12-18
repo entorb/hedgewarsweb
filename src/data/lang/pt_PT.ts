@@ -123,6 +123,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Salto para trás",
   "Fire (hold for power)": "Disparar (manter para força)",
   "Switch hedgehog": "Mudar de ouriço",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Mudar de ouriço (com a ferramenta Mudar de ouriço ativa)",
   "Weapon menu": "Menu de armas",
   "Zoom in": "aumentar zoom",
   "Zoom out": "diminuir zoom",

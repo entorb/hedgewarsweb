@@ -126,6 +126,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Leum air ais",
   "Fire (hold for power)": "Loisg (cum sìos airson neart)",
   "Switch hedgehog": "Atharraich gràineag",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Atharraich gràineag (le inneal Atharraich gràineag gnìomhach)",
   "Weapon menu": "Clàr-taice nan arm",
   "Zoom in": "sùm a-steach",
   "Zoom out": "sùm a-mach",

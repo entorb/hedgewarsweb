@@ -124,6 +124,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Pulo para trás",
   "Fire (hold for power)": "Atirar (segure para força)",
   "Switch hedgehog": "Trocar de porco-espinho",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Trocar de porco-espinho (com a ferramenta Trocar porco-espinho ativa)",
   "Weapon menu": "Menu de armas",
   "Zoom in": "aproximar",
   "Zoom out": "afastar",

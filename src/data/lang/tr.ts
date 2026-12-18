@@ -123,6 +123,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Geri zıpla",
   "Fire (hold for power)": "Ateş (güç için basılı tut)",
   "Switch hedgehog": "Kirpi değiştir",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Kirpi değiştir (Kirpi Değiştir aracı etkinken)",
   "Weapon menu": "Silah menüsü",
   "Zoom in": "yakınlaştırma",
   "Zoom out": "uzaklaştırma",

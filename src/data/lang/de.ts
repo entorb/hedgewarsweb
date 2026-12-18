@@ -171,6 +171,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Rückwärtssprung",
   "Fire (hold for power)": "Feuern (halten für Stärke)",
   "Switch hedgehog": "Igel wechseln",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Igel wechseln (bei aktivem Werkzeug Igel wechseln)",
   "Weapon menu": "Waffenmenü",
   "Zoom in": "Hineinzoomen",
   "Zoom out": "Herauszoomen",

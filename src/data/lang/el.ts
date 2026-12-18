@@ -124,6 +124,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Άλμα προς τα πίσω",
   "Fire (hold for power)": "Βολή (κράτα για ισχύ)",
   "Switch hedgehog": "Αλλαγή σκαντζόχοιρου",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Αλλαγή σκαντζόχοιρου (με ενεργό το εργαλείο Αλλαγή σκαντζόχοιρου)",
   "Weapon menu": "Μενού όπλων",
   "Zoom in": "Μεγέθυνση",
   "Zoom out": "Σμίκρυνση",

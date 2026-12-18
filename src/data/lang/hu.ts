@@ -121,6 +121,7 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Hátraugrás",
   "Fire (hold for power)": "Tűz (tartsd az erőért)",
   "Switch hedgehog": "Sün váltása",
+  "Switch hedgehog (Switch Hedgehog utility active)": "Sün váltása (aktív Sünváltó eszközzel)",
   "Weapon menu": "Fegyvermenü",
   "Zoom in": "ráközelítés",
   "Zoom out": "távolodás",

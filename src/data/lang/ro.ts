@@ -123,6 +123,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Back jump": "Salt înapoi",
   "Fire (hold for power)": "Trage (ține apăsat pentru putere)",
   "Switch hedgehog": "Schimbă ariciul",
+  "Switch hedgehog (Switch Hedgehog utility active)":
+    "Schimbă ariciul (cu unealta Schimbă ariciul activă)",
   "Weapon menu": "Meniul de arme",
   "Zoom in": "zoom in",
   "Zoom out": "zoom out",
