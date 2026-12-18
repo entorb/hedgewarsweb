@@ -63,6 +63,42 @@ export const difficultyNames: readonly (readonly [string, string])[] = [
   ...[5, 4, 3, 2, 1].map((l) => [String(l), i18n("Level %1", 6 - l)] as const),
 ]
 
+/** Qt botlevels icon: hedgehog (human) or hedgehog with a strength bar (pageeditteam.cpp CBTeamLvl) */
+export const difficultyIcon = (difficulty: number): HTMLElement => {
+  const name = difficultyNames.find(([v]) => v === String(difficulty))?.[1] ?? ""
+  return el("img", {
+    class: "level-icon",
+    src: `${DATA}/Frontend/botlevels/${difficulty}.png`,
+    alt: name,
+    title: name,
+  })
+}
+
+/** Human, Level 1 .. 5 as image buttons (aria-pressed); onChange gets the engine difficulty */
+export function difficultyPicker(difficulty: number, onChange: (d: number) => void): HTMLElement {
+  const buttons = difficultyNames.map(([v, name]) =>
+    button("", () => pick(Number(v)), {
+      title: name,
+      "aria-label": name,
+      "data-value": v,
+    }),
+  )
+  const mark = (d: number): void => {
+    for (const b of buttons) {
+      b.setAttribute("aria-pressed", String(b.dataset.value === String(d)))
+    }
+  }
+  const pick = (d: number): void => {
+    mark(d)
+    onChange(d)
+  }
+  for (const b of buttons) {
+    b.append(el("img", { src: `${DATA}/Frontend/botlevels/${b.dataset.value}.png`, alt: "" }))
+  }
+  mark(difficulty)
+  return el("div", { class: "level-pick", role: "group", "aria-label": i18n("Player") }, ...buttons)
+}
+
 // First 32×32 frame of a sprite strip (hats, graves, fort icons)
 const icon = (path: string): HTMLElement =>
   el("i", { class: "icon", style: `background-image: url("${DATA}/${encodeURI(path)}")` })
@@ -149,9 +185,14 @@ function teamFields(team: Team, redraw: () => void): HTMLElement {
         renameTeam(team, uniqueName(randomTeamName(), others), redraw)
       }),
     ),
-    select(i18n("Player"), difficultyNames, String(team.difficulty), (v) => {
-      team.difficulty = Number(v)
-    }),
+    el(
+      "div",
+      { class: "row" },
+      el("span", { class: "field-label" }, i18n("Player")),
+      difficultyPicker(team.difficulty, (d) => {
+        team.difficulty = d
+      }),
+    ),
     el(
       "div",
       { class: "tiles" },

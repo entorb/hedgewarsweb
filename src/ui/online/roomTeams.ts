@@ -8,7 +8,7 @@ import { button, el, iconButton, select } from "../core/dom.ts"
 import { quietFocus } from "../core/menuAudio.ts"
 import { saveTeams, state } from "../core/state.ts"
 import { itemGrid } from "../setup/setupChoosers.ts"
-import { difficultyNames, showTeamEditor } from "../setup/teamEditor.ts"
+import { difficultyIcon, difficultyPicker, showTeamEditor } from "../setup/teamEditor.ts"
 import { colorNames, hex } from "../setup/teamsStep.ts"
 import type { Panel } from "./chat.ts"
 import { isMaster, type LobbyState } from "./lobbyState.ts"
@@ -67,52 +67,6 @@ const compact = (l: HTMLLabelElement): HTMLLabelElement => {
   l.querySelector("span")?.classList.add("sr-only")
   return l
 }
-// engine difficulty 5 (weakest) .. 1 (strongest), shown as level 1 .. 5 (teamEditor difficultyNames)
-const levelOptions = difficultyNames.slice(1)
-const BOT_DEFAULT = 5
-
-/** Human | Computer toggle (aria-pressed) + level select shown for Computer; onChange gets the difficulty */
-function controlPicker(difficulty: number, onChange: (d: number) => void): HTMLElement {
-  let level = difficulty || BOT_DEFAULT
-  const icon = (glyph: string, label: string, onClick: () => void): HTMLButtonElement =>
-    button(glyph, onClick, { title: label, "aria-label": label })
-  const human = icon("\u{1F464}", i18n("Human"), () => pick(0))
-  const bot = icon("\u{1F916}", i18n("Computer"), () => pick(level))
-  const levels = compact(
-    select(i18n("Level"), levelOptions, String(level), (v) => {
-      level = Number(v)
-      pick(level)
-    }),
-  )
-  const show = (d: number): void => {
-    human.setAttribute("aria-pressed", String(d === 0))
-    bot.setAttribute("aria-pressed", String(d !== 0))
-    levels.hidden = d === 0
-  }
-  const pick = (d: number): void => {
-    show(d)
-    onChange(d)
-  }
-  show(difficulty)
-  return el(
-    "div",
-    { class: "team-control", role: "group", "aria-label": i18n("Player") },
-    human,
-    bot,
-    levels,
-  )
-}
-
-const controlBadge = (difficulty: number): HTMLElement =>
-  el(
-    "span",
-    { class: difficulty === 0 ? "control-badge human" : "control-badge bot" },
-    controlName(difficulty),
-  )
-
-const controlName = (difficulty: number): string =>
-  difficultyNames.find(([v]) => v === String(difficulty))?.[1] ?? ""
-
 /** single-player team editor; own room teams that changed are re-added (the server keeps ADD_TEAM data) */
 export function editTeams(s: LobbyState, act: TeamActions, back: () => void): void {
   const before = new Map(state.teams.map((t) => [t, JSON.stringify(t)]))
@@ -188,7 +142,7 @@ export function teamsPanel(
     const remove = own ? iconButton("\u2715", i18n("Remove"), () => act.remove(name)) : null
     // the server keeps the difficulty from ADD_TEAM: a change re-adds the team
     const control = own
-      ? controlPicker(t.team.difficulty, (d) => {
+      ? difficultyPicker(t.team.difficulty, (d) => {
           const team = saved().find((x) => x.name === name)
           if (!team || team.difficulty === d) {
             return
@@ -198,7 +152,7 @@ export function teamsPanel(
           act.remove(name)
           act.add(team)
         })
-      : controlBadge(t.team.difficulty)
+      : difficultyIcon(t.team.difficulty)
     const info = el("div", { class: "team-info" }, el("strong", {}, name), el("small", {}, t.owner))
     return el(
       "li",
@@ -241,7 +195,7 @@ export function teamsPanel(
         "div",
         { class: "room-team-pick" },
         el("strong", {}, t.name),
-        controlPicker(t.difficulty, (d) => {
+        difficultyPicker(t.difficulty, (d) => {
           t.difficulty = d
           void saveTeams()
         }),

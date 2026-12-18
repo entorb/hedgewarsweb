@@ -20,7 +20,7 @@ import {
   startProblem,
 } from "./setup.ts"
 import { itemGrid } from "./setupChoosers.ts"
-import { createTeam, difficultyNames, showTeamEditor } from "./teamEditor.ts"
+import { createTeam, difficultyPicker, showTeamEditor } from "./teamEditor.ts"
 
 const MAX_TEAMS = 8 // cMaxTeams
 export const hex = (c: number): string => cssColor(viewColor(c))
@@ -140,9 +140,9 @@ function teamRow(p: Entry, redraw: () => void): HTMLElement {
       p.name = v === NEW_TEAM ? newTeamName(redraw) : v
       redraw()
     }),
-    select(i18n("Player"), difficultyNames, String(team?.difficulty ?? 0), (v) => {
+    difficultyPicker(team?.difficulty ?? 0, (d) => {
       if (!team) return
-      team.difficulty = Number(v)
+      team.difficulty = d
       void saveTeams()
     }),
   )
