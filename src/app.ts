@@ -28,6 +28,27 @@ const loadGame = (): Promise<typeof import("./scenes/gameChunk.ts")> => {
 attachPadNav()
 // iOS can keep a page offset after turning the phone (body is not scrollable by hand)
 globalThis.addEventListener("resize", () => globalThis.scrollTo(0, 0))
+
+// iOS standalone (black-translucent, viewport-fit=cover) can lay out the fixed #app taller than the
+// visible area after a rotation: the canvas bottom (team bars, land) is off-screen. visualViewport has
+// the visible height; #app is capped only when it is taller (Phaser RESIZE follows its parent).
+function fitAppToViewport(): void {
+  const app = document.getElementById("app")
+  const vv = globalThis.visualViewport
+  if (!(app && vv)) return
+  const capHeight = (): void => {
+    app.style.removeProperty("height")
+    app.style.removeProperty("bottom")
+    const visible = Math.round(vv.height)
+    if (app.getBoundingClientRect().height > visible + 1) {
+      app.style.bottom = "auto"
+      app.style.height = `${visible}px`
+    }
+  }
+  vv.addEventListener("resize", capHeight)
+  capHeight()
+}
+fitAppToViewport()
 void statsFlush()
 
 // Error reports only from deployed builds: dev never loads the SDK. Deferred to idle time so the

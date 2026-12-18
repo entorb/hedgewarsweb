@@ -211,12 +211,13 @@ export class Game extends Scene {
 
   private setupCamera(width: number, height: number): void {
     const cam = this.cameras.main
-    cam
-      .setBounds(-width, -height, width * 3, height * 2)
-      .setZoom(Math.max(this.scale.width / width, 0.5) * state.settings.zoom)
+    this.landSize = { width, height }
+    this.setZoom(Math.max(this.scale.width / width, 0.5) * state.settings.zoom)
     this.startZoom = cam.zoom
     cam.centerOn(width / 2, height / 2)
-    this.landSize = { width, height }
+    const refit = (): void => this.setZoom(cam.zoom)
+    this.scale.on("resize", refit)
+    this.events.once("shutdown", () => this.scale.off("resize", refit))
     this.input.addPointer(1) // second finger for pinch zoom
     let pinch = 0 // previous finger distance while two pointers are down
     const { pointer1, pointer2 } = this.input
@@ -356,7 +357,16 @@ export class Game extends Scene {
   }
 
   private resetZoom(): void {
-    this.cameras.main.setZoom(this.startZoom)
+    this.setZoom(this.startZoom)
+  }
+
+  /** zoom + bounds: one land height above and beside the land, but always at least one screen tall
+   * and ending at the land bottom (a taller view would center on the bounds: land cut off at the bottom) */
+  private setZoom(zoom: number): void {
+    const cam = this.cameras.main
+    const { width, height } = this.landSize
+    const top = Math.min(-height, height - this.scale.height / zoom)
+    cam.setBounds(-width, top, width * 3, height - top).setZoom(zoom)
   }
 
   // uGame.pas: held volume keys change the volume every 50 ms by 3 (1 with precise)
@@ -467,7 +477,13 @@ export class Game extends Scene {
     const cam = this.cameras.main
     const { width, height } = this.landSize
     const min = Math.min(this.scale.width / width, this.scale.height / height) / 2
-    cam.setZoom(Math.min(2, Math.max(min, cam.zoom * f)))
+    const { centerX, bottom, top } = cam.worldView
+    const zoom = Math.min(2, Math.max(min, cam.zoom * f))
+    this.setZoom(zoom)
+    // zoomed out past the land top: keep the bottom edge (land) in place, else zooming in shows only sky
+    if (top < 0) {
+      cam.centerOn(centerX, bottom - this.scale.height / zoom / 2)
+    }
   }
 
   // hwengine.pas gsExit: the frontend shows the stats page, then returns to the menu
