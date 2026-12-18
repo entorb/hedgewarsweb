@@ -24,6 +24,8 @@ export const ui: Readonly<Record<string, string>> = {
   "Kick %1?": "%1 rauswerfen?",
   "You were kicked from the room": "Du wurdest aus dem Raum geworfen",
   ready: "bereit",
+  "not ready": "nicht bereit",
+  "in lobby": "in der Lobby",
   Room: "Raum",
   "Leave room": "Raum verlassen",
   "Not all players are ready": "Nicht alle Spieler sind bereit",

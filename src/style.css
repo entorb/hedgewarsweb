@@ -977,7 +977,8 @@ fieldset > .icon-btn {
 
 .online-players {
   margin: 0;
-  padding-left: 18px;
+  padding: 0;
+  list-style: none;
   max-height: 30vh;
   overflow-y: auto;
 }
@@ -1167,22 +1168,36 @@ fieldset > .icon-btn {
   list-style: none;
 }
 
-.room-players li {
+.room-players li,
+.online-players li {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.badge {
-  padding: 0 8px;
-  border: 1px solid currentcolor;
-  border-radius: 999px;
-  font-size: 0.85em;
+/* Qt 16 px player and kick icons, 25×35 hedgehog: scaled up, kept sharp */
+.player-icon {
+  width: 20px;
+  height: 20px;
+  image-rendering: pixelated;
 }
 
-.badge.ready {
-  border-color: #66bb6a;
-  color: #66bb6a;
+.menu .room-players .icon-btn {
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 6px;
+}
+
+.room-players .icon-btn img {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.hog-icon {
+  width: 18px;
+  height: 25px;
+  vertical-align: middle;
 }
 
 @media (max-width: 700px) {

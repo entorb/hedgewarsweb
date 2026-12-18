@@ -2,6 +2,7 @@ import { i18n } from "../../data/i18n.ts"
 import { actionBar, button, el, iconButton } from "../core/dom.ts"
 import { chatPanel, type Panel } from "./chat.ts"
 import { isMaster, isReady, type LobbyState } from "./lobbyState.ts"
+import { playerIcons } from "./playerIcon.ts"
 
 export interface RoomActions {
   chat: (text: string) => void
@@ -14,6 +15,12 @@ export interface RoomActions {
   /** master: setup widgets (refresh no-op), others: config summary */
   config: Panel
   teams: Panel
+}
+
+const kickButton = (nick: string, kick: () => void): HTMLButtonElement => {
+  const b = iconButton("", i18n("Kick %1", nick), kick)
+  b.append(el("img", { src: "data/Frontend/kick.png", alt: "" }))
+  return b
 }
 
 /** room screen: game config | teams, members, chat; Leave, Ready, Start (master) */
@@ -34,10 +41,9 @@ export function roomScreen(s: LobbyState, act: RoomActions): Panel {
         el(
           "li",
           {},
+          ...playerIcons(s, n, true),
           el("span", {}, n),
-          isMaster(s, n) && el("span", { class: "badge" }, i18n("host")),
-          isReady(s, n) && el("span", { class: "badge ready" }, `\u2713 ${i18n("ready")}`),
-          host && n !== s.me && iconButton("\u2715", i18n("Kick %1", n), () => act.kick(n)),
+          host && n !== s.me && kickButton(n, () => act.kick(n)),
         ),
       ),
     )

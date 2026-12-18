@@ -3,6 +3,7 @@ import type { RoomInfo } from "../../net/protocol.ts"
 import { actionBar, backButton, button, el } from "../core/dom.ts"
 import { chatPanel, type Panel, patchList } from "./chat.ts"
 import { type LobbyState, roomInGame, roomLocked } from "./lobbyState.ts"
+import { playerIcons } from "./playerIcon.ts"
 
 export interface LobbyActions {
   chat: (text: string) => void
@@ -38,7 +39,9 @@ export function lobbyScreen(s: LobbyState, act: LobbyActions): Panel {
     if (s.rooms.length === 0) {
       rooms.replaceChildren(el("p", {}, i18n("No rooms yet")))
     }
-    players.replaceChildren(...s.players.map((n) => el("li", {}, n)))
+    players.replaceChildren(
+      ...s.players.map((n) => el("li", {}, ...playerIcons(s, n, false), el("span", {}, n))),
+    )
     status.textContent = i18n("%1 players online", s.players.length)
     chat.refresh()
   }

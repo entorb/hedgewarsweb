@@ -10,9 +10,10 @@ const DATA_DIR = "original/share/hedgewars/Data"
 // Own additions (e.g. voice Default_de), same layout as DATA_DIR, committed; wins over DATA_DIR.
 const EXTRA_DIR = "assets/Data"
 const DATA_DIRS = [EXTRA_DIR, DATA_DIR]
-// Qt frontend images (QTfrontend/res), served and copied per folder as data/Frontend/<folder>
+// Qt frontend images (QTfrontend/res) in use, served and copied as data/Frontend/<path>
 const FRONTEND_DIR = "original/QTfrontend/res"
-const FRONTEND_PARTS = ["botlevels"]
+const FRONTEND_USED = /^(?:(?:botlevels|chat)(?:[\\/]|$)|(?:Flake|kick|hh25x25)\.png$)/u
+const frontendUsed = (rel: string): boolean => FRONTEND_USED.test(rel)
 // Not needed yet: Lua (Phase 11) and its translations, GL shaders, CJK font (system fonts used).
 // Locale keeps the engine txt files only, without the hardly translated bg, gl, ko, zh_CN.
 const DATA_EXCLUDE = [
@@ -107,9 +108,11 @@ function originalData(): Plugin {
       }
     },
     configureServer(server) {
-      for (const part of FRONTEND_PARTS) {
-        server.middlewares.use(`/data/Frontend/${part}`, dataMiddleware(join(FRONTEND_DIR, part)))
-      }
+      server.middlewares.use("/data/Frontend", (req, res, next) =>
+        frontendUsed(decodeURIComponent((req.url ?? "/").split("?")[0] ?? "/").slice(1))
+          ? dataMiddleware(FRONTEND_DIR)(req, res, next)
+          : next(),
+      )
       server.middlewares.use("/data", dataMiddleware(...DATA_DIRS))
     },
     // preview's SPA fallback would answer missing files with index.html (200) too
@@ -124,9 +127,10 @@ function originalData(): Plugin {
         recursive: true,
         filter: (src) => !dataExcluded(relative(DATA_DIR, src)),
       })
-      for (const part of FRONTEND_PARTS) {
-        cpSync(join(FRONTEND_DIR, part), join(out, "Frontend", part), { recursive: true })
-      }
+      cpSync(FRONTEND_DIR, join(out, "Frontend"), {
+        recursive: true,
+        filter: (src) => src === FRONTEND_DIR || frontendUsed(relative(FRONTEND_DIR, src)),
+      })
       if (existsSync(EXTRA_DIR)) {
         cpSync(EXTRA_DIR, out, { recursive: true })
       }

@@ -23,11 +23,10 @@ export interface TeamActions {
   hogs: (name: string, hogCount: number) => void
 }
 
-const HOG = "\u{1F994}"
-const hogOptions = Array.from({ length: HEDGEHOGS_PER_TEAM }, (_, i): [string, string] => [
-  String(i + 1),
-  `${HOG} ${i + 1}`,
-])
+const hogOptions = Array.from({ length: HEDGEHOGS_PER_TEAM }, (_, i) => String(i + 1))
+// Qt hh25x25.png in front of the hedgehog count
+const hogIcon = (): HTMLElement =>
+  el("img", { class: "hog-icon", src: "data/Frontend/hh25x25.png", alt: "" })
 const swatchStyle = (color: number): string => `background: ${hex(teamColors[color] ?? 0)}`
 
 /** swatch button opening a grid of all team colors (the server checks nothing more) */
@@ -123,6 +122,7 @@ export function teamsPanel(
       : el("i", { class: "team-dot", style: swatchStyle(t.color) })
     const controls = master
       ? [
+          hogIcon(),
           compact(
             select(i18n("Hogs"), hogOptions, String(t.hogCount), (v) => {
               act.hogs(name, Number(v))
@@ -134,8 +134,9 @@ export function teamsPanel(
           el(
             "span",
             { class: "team-hogs", title: i18n("Hogs") },
+            hogIcon(),
             el("span", { class: "sr-only" }, i18n("Hogs")),
-            `${HOG} ${t.hogCount}`,
+            ` ${t.hogCount}`,
           ),
         ]
     const own = t.owner === s.me
