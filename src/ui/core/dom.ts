@@ -1,4 +1,5 @@
 import { i18n } from "../../data/i18n.ts"
+import { isTouchDevice } from "../../input/device.ts"
 import { quietFocus } from "./menuAudio.ts"
 import { state } from "./state.ts"
 
@@ -104,18 +105,21 @@ export function show(screen: HTMLElement): void {
   if (!ui) return
   const old = ui.querySelector(".menu")
   const label = screen.getAttribute("aria-label")
-  const at =
-    old && label && old.getAttribute("aria-label") === label
-      ? controls(old).indexOf(document.activeElement as HTMLElement)
-      : -1
+  const redraw = Boolean(old && label && old.getAttribute("aria-label") === label)
+  const at = redraw && old ? controls(old).indexOf(document.activeElement as HTMLElement) : -1
   ui.replaceChildren(screen)
   const list = controls(screen)
-  quietFocus(
-    at >= 0
-      ? list[Math.min(at, list.length - 1)]
-      : (screen.querySelector<HTMLElement>(".primary:not(:disabled)") ?? list[0]),
-  )
+  if (at >= 0) {
+    quietFocus(list[Math.min(at, list.length - 1)])
+  } else if (!redraw) {
+    quietFocus(screen.querySelector<HTMLElement>(".primary:not(:disabled)") ?? firstFocus(list))
+  }
+  // a redraw after a tap keeps no focus: iOS Safari does not focus tapped buttons
 }
+
+// iOS opens the picker of a select focused from a tap (and the keyboard of an input)
+const firstFocus = (list: HTMLElement[]): HTMLElement | undefined =>
+  isTouchDevice() ? list.find((c) => c.tagName === "BUTTON") : list[0]
 
 export function clearUi(): void {
   document.getElementById("ui")?.replaceChildren()

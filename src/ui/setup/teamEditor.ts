@@ -60,19 +60,26 @@ export function createTeam(): { team: Team; ready: Promise<void> } {
 export const difficultyNames: readonly (readonly [string, string])[] = [
   ["0", i18n("Human")],
   // engine 5 (weakest) .. 1 (strongest), listed as Level 1 .. 5
-  ...[5, 4, 3, 2, 1].map((l) => [String(l), i18n("Level %1", 6 - l)] as const),
+  ...[5, 4, 3, 2, 1].map(
+    (l) => [String(l), `${i18n("Computer")} ${i18n("Level %1", 6 - l)}`] as const,
+  ),
 ]
 
-/** Qt botlevels icon: hedgehog (human) or hedgehog with a strength bar (pageeditteam.cpp CBTeamLvl) */
-export const difficultyIcon = (difficulty: number): HTMLElement => {
-  const name = difficultyNames.find(([v]) => v === String(difficulty))?.[1] ?? ""
-  return el("img", {
-    class: "level-icon",
-    src: `${DATA}/Frontend/botlevels/${difficulty}.png`,
-    alt: name,
-    title: name,
-  })
-}
+const difficultyName = (d: number): string =>
+  difficultyNames.find(([v]) => v === String(d))?.[1] ?? ""
+
+/** Qt botlevels icon: hedgehog (human) or hedgehog with a strength bar (pageeditteam.cpp CBTeamLvl), named */
+export const difficultyIcon = (difficulty: number): HTMLElement =>
+  el(
+    "span",
+    { class: "level-badge" },
+    el("img", {
+      class: "level-icon",
+      src: `${DATA}/Frontend/botlevels/${difficulty}.png`,
+      alt: "",
+    }),
+    el("small", {}, difficultyName(difficulty)),
+  )
 
 /** Human, Level 1 .. 5 as image buttons (aria-pressed); onChange gets the engine difficulty */
 export function difficultyPicker(difficulty: number, onChange: (d: number) => void): HTMLElement {
@@ -83,10 +90,13 @@ export function difficultyPicker(difficulty: number, onChange: (d: number) => vo
       "data-value": v,
     }),
   )
+  // touch has no tooltips: the choice is named below the icons
+  const caption = el("small", { class: "level-name", "aria-hidden": "true" })
   const mark = (d: number): void => {
     for (const b of buttons) {
       b.setAttribute("aria-pressed", String(b.dataset.value === String(d)))
     }
+    caption.textContent = difficultyName(d)
   }
   const pick = (d: number): void => {
     mark(d)
@@ -96,7 +106,12 @@ export function difficultyPicker(difficulty: number, onChange: (d: number) => vo
     b.append(el("img", { src: `${DATA}/Frontend/botlevels/${b.dataset.value}.png`, alt: "" }))
   }
   mark(difficulty)
-  return el("div", { class: "level-pick", role: "group", "aria-label": i18n("Player") }, ...buttons)
+  return el(
+    "div",
+    { class: "level-pick", role: "group", "aria-label": i18n("Player") },
+    el("div", { class: "level-icons" }, ...buttons),
+    caption,
+  )
 }
 
 // First 32×32 frame of a sprite strip (hats, graves, fort icons)

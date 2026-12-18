@@ -1118,21 +1118,43 @@ fieldset > .icon-btn {
   gap: 6px;
 }
 
-/* Qt botlevels icons: Human, Level 1 .. 5 */
+/* Qt botlevels icons: Human, Level 1 .. 5, the choice named below */
 .level-pick {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.level-icons {
   display: flex;
   min-width: 0;
   gap: 4px;
 }
 
-.level-pick > button {
+.level-icons > button {
   flex: 0 1 auto;
   min-width: 0;
   padding: 2px;
 }
 
-.level-pick > button[aria-pressed="true"] {
+/* human apart from the five computer levels */
+.level-icons > button:first-child {
+  margin-right: 12px;
+}
+
+.level-icons > button[aria-pressed="true"] {
   background: #ffcc00;
+}
+
+.level-name {
+  text-align: left;
+}
+
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .toggle[aria-pressed="true"] {
@@ -1140,7 +1162,7 @@ fieldset > .icon-btn {
   color: #1a1a4e;
 }
 
-.level-pick img {
+.level-icons img {
   display: block;
   width: 100%;
   max-width: 36px;

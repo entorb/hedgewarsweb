@@ -36,6 +36,7 @@ export const ui: Readonly<Record<string, string>> = {
   "No teams yet": "Noch keine Teams",
   Add: "Hinzufügen",
   "Level %1": "Stufe %1",
+  Computer: "Computer",
   "Name taken": "Name vergeben",
   "Add team": "Team hinzufügen",
   "Room settings": "Raumeinstellungen",
