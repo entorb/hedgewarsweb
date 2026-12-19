@@ -5,7 +5,7 @@
 
 Unofficial port of [Hedgewars](https://hedgewars.org) / [github.com/hedgewars/hw](https://github.com/hedgewars/hw) to web tech stack using Typescript and Phaser 4
 
-Proof of concept
+![hedgewars-promo](promo/hedgewars-promo.jpg)
 
 ## Status
 
@@ -14,9 +14,9 @@ Proof of concept
 - 24 menu languages (original translations, gaps machine-translated)
 - Engine rewritten in TypeScript, no Phaser imports, deterministic; fixed-point math and RNG ported bit-exact for future online play
 - UI improved
+- Installable offline PWA
 - Engine checked turn by turn against the original 1.0.3 engine by replaying recorded games ([REFERENCE-ENGINE.md](REFERENCE-ENGINE.md))
 - Online play (beta): lobby, rooms, chat and games against our own [game server](#game-server)
-- Installable offline PWA
 
 Pending
 

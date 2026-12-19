@@ -20,7 +20,7 @@ One line per change: what differs from Hedgewars 1.0.3, where it lives.
 - Arrows to off-screen hogs, big 5 s countdown (`src/render/hud/hudExtras.ts`).
 - Round timer as a ring top left (red under 5 s, green while ready; same visibility as `uWorld.pas`), team name and weapon chip dropped (weapon shown on Fire), wind bar top center (`src/scenes/Hud.ts`, `src/render/hud/timerRing.ts`).
 - Team bars ordered by next turn; names hidden when bars + names do not fit between the touch button groups (`src/scenes/Hud.ts`, `src/render/hud/teamBarsLayout.ts`, `turnOrder.ts`).
-- Fire button shows the selected weapon icon; desktop gets clickable bottom-right Weapons (bomb icon) + hold-to-charge Fire, fuse timer button left of Fire (`src/ui/overlays/touchControls.ts`, `src/render/assets/ammoIconUrl.ts`).
+- Fire button shows the selected weapon icon; desktop gets clickable bottom-right Weapons (bomb icon) + hold-to-charge Fire, fuse timer button (e.g. "3s") above Fire, Weapons above it (`src/ui/overlays/touchControls.ts`, `src/render/assets/ammoIconUrl.ts`).
 - Hog tags show hog name and health only: the team name line is cut from the engine tag mask
   (`src/render/viewState.ts`).
 
@@ -45,7 +45,8 @@ One line per change: what differs from Hedgewars 1.0.3, where it lives.
 - One "New game" flow (Qt: Quick game + Local game pages): teams step, then "Random game" or
   map → rules steps with scheme/weapon-set descriptions; phone-sized team rows
   (`src/ui/setup/teamsStep.ts`, `src/ui/setup/setup.ts`, `src/ui/overlays/rulesInfo.ts`).
-- One hog-count slider for all teams above "Number of teams" (Qt: one slider per team row)
+- One hog-count slider for all teams above "Number of teams" plus a per-team select (Qt: one slider per team row only); last change wins (`teamsStep.ts`)
+- Local color grid marks colors other teams use ("clan with …") and rows sharing a color show a "Clan" tag (Qt: plain color cycling) (`teamsStep.ts`)
   (`src/ui/setup/teamsStep.ts` `hogSlider`).
 - Team select offers "New team" (randomized bot team, like raising the team count) (`src/ui/setup/teamsStep.ts`).
 - Last setup (teams, scheme, weapon set, map settings) saved on every change and remembered between sessions
@@ -88,7 +89,7 @@ One line per change: what differs from Hedgewars 1.0.3, where it lives.
   A jump (places target while a target weapon waits), B timer cycle/close, X attack, Y weapon menu,
   LB/RB previous/next usable weapon across slots, d-pad ←/→ timer 1–5 s, ↑/↓ zoom, LT precise, R3 find hog,
   Back switch hog, Start pause; all connected pads act as one (`src/input/gamepad.ts`, `src/input/cursor.ts`).
-- Menu navigation with a gamepad, hold d-pad/stick to repeat; d-pad only moves focus, A/X opens a select as an inline list (up/down, A/X keep, B cancel) (`src/ui/core/padNav.ts`).
+- Menu navigation with a gamepad, hold d-pad/stick to repeat; d-pad only moves focus, A/X opens a select as an inline list (up/down, A/X keep, B cancel); every control reachable (sticky action bar counted at the menu end, clipped items of nested scroll boxes only from inside) (`src/ui/core/padNav.ts`).
 
 ## Language
 
