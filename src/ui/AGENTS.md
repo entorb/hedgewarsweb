@@ -42,6 +42,7 @@ Playwright recipes: `src/render/AGENTS.md` "Browser checks". HUD scale and team 
 - All pads are one input: `padsHeld()` unions every connected pad (per-pad edges send a release while another pad still holds).
 - `padNav.ts` runs only while `#ui .menu` exists; B finds buttons by label: Back/Close/Resume/Cancel/Back to menu/OK.
 - D-pad always moves focus (only range sliders take left/right). A/X on a `<select>` opens it as an inline list (`size`, `.pad-open`; the native popup ignores pads): up/down pick, A/X commit (`change`), B reverts.
+- `padNav` geometry is in the menu's scroll coordinates: the sticky `.actions` bar counts at the menu end (else it catches up/down and covered items are unreachable), items clipped by a nested scroll box are candidates only from inside it, sideways overlap = no offset. New screen with columns/grids: check reachability with a fake `navigator.getGamepads` (addInitScript) pressing d-pad buttons 12-15 from every focusable (BFS).
 - In game, `createGamepad` is `muted` while overlays are open (releases only) and one extra frame after (`wasPaused`), else the closing press reaches the hog.
 
 ## New game wizard
@@ -60,3 +61,5 @@ Playwright recipes: `src/render/AGENTS.md` "Browser checks". HUD scale and team 
 - Menu code must not statically import engine/render beyond the `menuEngine` list in `vite.config.ts` (types, consts, fixed, sinTable, land/land): anything else in the `game` group makes the startup chunk import the whole game chunk. Need more engine → `await import(...)` (see `mapPreview.genPreview`, `setup.ts openWeaponEditor`). Check: `pnpm build && node tmp/r9_startup.mjs` (~47 kB gzip, no `game-`/`phaser-`).
 - The FS is case-insensitive: a new `scenes/game.ts` overwrites `scenes/Game.ts`. Never create names differing only in case.
 - Locale texts: `data/locale.ts loadLocale()` (fetched once by app.ts; `tr()` users on the menu path await it).
+- iOS Safari does not focus tapped buttons, and focusing a `<select>` from a tap opens its picker: `show()` keeps no focus on a redraw with nothing focused and, on touch, never auto-focuses a select/input. Reproduce in Chromium with JS `el.click()` (no focus) instead of `page.click()`.
+- iOS standalone landscape (black-translucent, viewport-fit=cover) can lay out fixed `#app` taller than the visible area: canvas bottom (team bars) off-screen. `app.ts fitAppToViewport` caps `#app` to `visualViewport.height`; Chromium emulation never shows it (no browser bars), check missing bottom HUD in user screenshots.
