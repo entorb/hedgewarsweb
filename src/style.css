@@ -389,6 +389,11 @@ fieldset > .slider .slider-label {
   gap: 8px;
 }
 
+/* focus (pad, Tab) scrolls items above the sticky action bar, not under it */
+.menu:has(> .actions) {
+  scroll-padding-bottom: 72px;
+}
+
 .actions {
   position: sticky;
   bottom: calc(-1 * var(--menu-pad));
@@ -741,10 +746,11 @@ fieldset > .icon-btn {
   grid-area: s;
 }
 
-/* desktop HUD (mountHudButtons): Weapons and help sit directly in the box */
+/* desktop HUD (mountHudButtons): Weapons and help sit directly in the box; column Fire, fuse
+   timer, Weapons (fixed places: nothing jumps when the timer shows) */
 .touch > .touch-a {
-  right: 8px;
-  bottom: 88px;
+  right: 14px;
+  bottom: 156px;
 }
 
 .touch > .touch-f {
@@ -754,15 +760,15 @@ fieldset > .icon-btn {
   min-height: 68px;
 }
 
-/* desktop HUD fuse timer: left of Fire (68 px + 12 px gap), its -/+ popup left of it */
+/* desktop HUD fuse timer: above Fire (68 px + 12 px gap), its -/+ popup left of it */
 .touch > .touch-t {
-  right: 88px;
-  bottom: 14px;
+  right: 14px;
+  bottom: 88px;
 }
 
 .touch > .timer-pop {
-  right: 156px;
-  bottom: 14px;
+  right: 82px;
+  bottom: 88px;
   margin-right: 0;
 }
 
