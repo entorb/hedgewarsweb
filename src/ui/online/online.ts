@@ -286,6 +286,9 @@ function startSession(nick: string, onBack: () => void, onStart: StartGame): voi
     configSent = false
     if (client.state === "disconnected") {
       statusScreen(i18n("Disconnected"), end, i18n("Back to menu"))
+    } else if (client.state === "game") {
+      // left early: the round runs on for the others until ROUND_FINISHED; RunGame would restart it
+      renderRoom()
     } else {
       renderState(client.state)
     }
