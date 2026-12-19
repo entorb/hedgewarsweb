@@ -8,6 +8,9 @@ export type Dir = "left" | "right" | "up" | "down"
 interface Box {
   x: number
   y: number
+  /** half width/height: sideways overlap counts as no offset */
+  hw?: number
+  hh?: number
 }
 
 const VECTORS: Record<Dir, Box> = {
@@ -26,8 +29,11 @@ export function pickNext(centers: readonly Box[], from: number, dir: Dir): numbe
   let bestScore = Number.POSITIVE_INFINITY
   for (const [i, c] of centers.entries()) {
     const along = (c.x - cur.x) * v.x + (c.y - cur.y) * v.y
-    const across = Math.abs((c.x - cur.x) * v.y) + Math.abs((c.y - cur.y) * v.x)
-    const score = along + 2 * across
+    const dx = Math.abs(c.x - cur.x)
+    const dy = Math.abs(c.y - cur.y)
+    const gap = v.x === 0 ? dx - (c.hw ?? 0) - (cur.hw ?? 0) : dy - (c.hh ?? 0) - (cur.hh ?? 0)
+    // center offset only breaks ties: a wider button in a column is not skipped
+    const score = along + 2 * Math.max(0, gap) + 0.25 * (v.x === 0 ? dx : dy)
     if (i !== from && along > 1 && score < bestScore) {
       best = i
       bestScore = score
@@ -62,14 +68,55 @@ function adjust(target: Element | null, dir: Dir): boolean {
   return true
 }
 
+// center in the menu's scroll coordinates; the sticky action bar counts at its unstuck place (end
+// of the menu), else it covers content and catches up/down, and covered items are never reached
+function centerIn(root: HTMLElement, top: number, e: HTMLElement): Box {
+  const r = e.getBoundingClientRect()
+  const bar = e.closest<HTMLElement>(".actions")
+  const y =
+    bar && root.contains(bar)
+      ? root.scrollHeight - bar.offsetHeight + r.y - bar.getBoundingClientRect().y
+      : r.y - top
+  return { x: r.x + r.width / 2, y: y + r.height / 2, hw: r.width / 2, hh: r.height / 2 }
+}
+
+// nearest scroll box inside the menu (map list, hat grid), the menu itself if none
+function scrollBox(root: HTMLElement, e: HTMLElement, memo: Map<Element, boolean>): Element {
+  for (let p = e.parentElement; p && p !== root; p = p.parentElement) {
+    let scrolls = memo.get(p)
+    if (scrolls === undefined) {
+      scrolls =
+        p.scrollHeight > p.clientHeight && /auto|scroll/u.test(getComputedStyle(p).overflowY)
+      memo.set(p, scrolls)
+    }
+    if (scrolls) return p
+  }
+  return root
+}
+
+const overlaps = (a: DOMRect, b: DOMRect): boolean =>
+  a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right
+
+// items clipped by another scroll box overlap visible ones: only reachable from inside their box
+function reachable(root: HTMLElement, active: Element | null): HTMLElement[] {
+  const memo = new Map<Element, boolean>()
+  const own = active instanceof HTMLElement ? scrollBox(root, active, memo) : root
+  return focusables(root).filter((e) => {
+    const box = scrollBox(root, e, memo)
+    return (
+      box === root ||
+      box === own ||
+      overlaps(e.getBoundingClientRect(), box.getBoundingClientRect())
+    )
+  })
+}
+
 function move(root: HTMLElement, dir: Dir): void {
   const active = document.activeElement
   if (adjust(active, dir)) return
-  const list = focusables(root)
-  const centers = list.map((e) => {
-    const r = e.getBoundingClientRect()
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
-  })
+  const list = reachable(root, active)
+  const top = root.getBoundingClientRect().y - root.scrollTop
+  const centers = list.map((e) => centerIn(root, top, e))
   const from = active instanceof HTMLElement ? list.indexOf(active) : -1
   list[pickNext(centers, from, dir)]?.focus()
 }

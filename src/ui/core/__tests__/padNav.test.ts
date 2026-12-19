@@ -15,6 +15,14 @@ describe("padNav", () => {
       pickNext(grid, 3, "up"),
     ]).toEqual([1, 2, 1])
   })
+  it("keeps a wider control in a column (sideways overlap)", () => {
+    const column = [
+      { x: 0, y: 0, hw: 30, hh: 10 },
+      { x: 28, y: 44, hw: 58, hh: 10 },
+      { x: 1, y: 88, hw: 31, hh: 10 },
+    ]
+    expect([pickNext(column, 0, "down"), pickNext(column, 2, "up")]).toEqual([1, 1])
+  })
   it("stays put at the edge, starts at the first control", () => {
     expect(pickNext(grid, 0, "left")).toBe(-1)
     expect(pickNext(grid, -1, "down")).toBe(0)
