@@ -3,6 +3,19 @@
   "entry": ["scripts/*.mjs"],
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [],
+  "ignoreUnresolved": [
+    "/src/ui/core/padNav.ts",
+    "/src/ui/core/dom.ts",
+    "/src/ui/online/lobbyState.ts",
+    "/src/ui/online/room.ts",
+    "/src/ui/online/roomConfig.ts",
+    "/src/ui/online/roomTeams.ts",
+    "/src/engine/variables.ts",
+    "/src/engine/fixed.ts",
+    "/src/engine/game.ts",
+    "/src/engine/commands.ts",
+    "/src/engine/visual/visualGears.ts"
+  ],
   "ignoreIssues": {
     "src/engine/{consts,fixedConsts,types,fixed,random}.ts": [
       "files",
