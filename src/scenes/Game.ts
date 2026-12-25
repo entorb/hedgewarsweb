@@ -10,17 +10,12 @@ import { statsWrite } from "../data/webStats.ts"
 import { setThinker } from "../engine/ai/ai.ts"
 import { cycleWeapon } from "../engine/ammos.ts"
 import { ParseCommand } from "../engine/commands.ts"
-import {
-  ammoprop_Timerable,
-  EXPLAutoSound,
-  gstChooseTarget,
-  MSGPARAM_INVALID,
-} from "../engine/consts.ts"
+import { EXPLAutoSound, gstChooseTarget, MSGPARAM_INVALID } from "../engine/consts.ts"
 import { onEngineEvent } from "../engine/events.ts"
 import { hwRound } from "../engine/fixed.ts"
 import { applyConfig, initEngine, startGame, tick } from "../engine/game.ts"
 import type { TGear } from "../engine/gears/gear.ts"
-import { HHGetTimerMsg } from "../engine/gears/hedgehog.ts"
+import { HHGetBouncinessMsg, HHGetTimerMsg } from "../engine/gears/hedgehog.ts"
 import { doMakeExplosion } from "../engine/gears/utils.ts"
 import { landState } from "../engine/land/land.ts"
 import { themeState } from "../engine/land/theme.ts"
@@ -29,6 +24,7 @@ import { TAmmoType, TGameState, TGearType, TMsgStrId, TWorldEdge } from "../engi
 import { vars } from "../engine/variables.ts"
 import { ProcessVisualGears } from "../engine/visual/visualGears.ts"
 import { type Action, actionCommand, attachKeyboard, createActionInput } from "../input/actions.ts"
+import { ammoAdjustment } from "../input/ammoAdjustment.ts"
 import { effectiveBinds } from "../input/binds.ts"
 import { type CursorKey, cursorDelta, edgeDir, isCursorKey, keyVector } from "../input/cursor.ts"
 import { isTouchDevice } from "../input/device.ts"
@@ -625,24 +621,39 @@ export class Game extends Scene {
         ? mountTouchControls(ui, hudEmit, hudCb)
         : mountHudButtons(ui, hudEmit, hudCb)
       this.cleanup.push(mount, () => {
-        ui.classList.remove("timerable", "switchable", "ammo-open", "weapon-icon", "timer-open")
+        ui.classList.remove(
+          "timerable",
+          "switchable",
+          "ammo-open",
+          "weapon-icon",
+          "timer-open",
+          "bounce-adjust",
+        )
         this.uiEl = undefined
         this.uiClasses.clear()
       })
     }
   }
 
-  // gamepad fuse timer: 0 = cycle (timer_u), else step clamped to 1..5 s
+  // gamepad/touch timer: 0 = cycle (timer_u), else step clamped to 1..5; Precise sets bounciness
   private padTimer(step: number): void {
     const g = vars.CurrentHedgehog?.Gear
     if (step === 0 || !g) {
       ParseCommand("timer_u", humanTurn())
       return
     }
-    const t = HHGetTimerMsg(g)
+    const t = this.adjustmentMsg()
     if (t !== MSGPARAM_INVALID) {
       ParseCommand(`timer ${Math.min(5, Math.max(1, t + step))}`, humanTurn())
     }
+  }
+
+  private adjustmentMsg(): number {
+    const g = vars.CurrentHedgehog?.Gear
+    if (!g) return MSGPARAM_INVALID
+    const adjustment = ammoAdjustment(curAmmoProps(), this.precise)
+    if (adjustment === "bounce") return HHGetBouncinessMsg(g)
+    return adjustment === "timer" ? HHGetTimerMsg(g) : MSGPARAM_INVALID
   }
 
   // `#ui` cached once (false = absent); class state tracked so classList is touched only on change
@@ -657,9 +668,10 @@ export class Game extends Scene {
   private syncUi(): void {
     this.uiEl ??= document.getElementById("ui") ?? false
     const ui = this.uiEl || null
-    const timerable = humanTurn() && (curAmmoProps() & ammoprop_Timerable) !== 0
-    this.setUiClass(ui, "timerable", timerable)
-    this.syncTimer(ui, timerable)
+    const adjustment = humanTurn() ? ammoAdjustment(curAmmoProps(), this.precise) : null
+    this.setUiClass(ui, "timerable", adjustment !== null)
+    this.setUiClass(ui, "bounce-adjust", adjustment === "bounce")
+    this.syncTimer(ui, adjustment !== null)
     // the switch key only acts while a switcher runs (gfSwitchHog turn start or the Switch weapon)
     this.setUiClass(
       ui,
@@ -670,14 +682,13 @@ export class Game extends Scene {
     this.syncFireIcon(ui)
   }
 
-  // touch fuse button label (css counter reads --timer); popup closes on weapon change / turn end
-  private syncTimer(ui: HTMLElement | null, timerable: boolean): void {
-    if (!timerable) {
+  // touch timer/bounce label (css counter reads --timer); popup closes when adjustment is unavailable
+  private syncTimer(ui: HTMLElement | null, adjustable: boolean): void {
+    if (!adjustable) {
       ui?.classList.remove("timer-open")
       return
     }
-    const g = vars.CurrentHedgehog?.Gear
-    const t = g ? HHGetTimerMsg(g) : MSGPARAM_INVALID
+    const t = this.adjustmentMsg()
     if (t !== MSGPARAM_INVALID) ui?.style.setProperty("--timer", String(t))
   }
 

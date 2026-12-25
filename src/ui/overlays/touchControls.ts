@@ -15,6 +15,14 @@ const icons: Partial<Record<Action, string>> = {
   jump: svg(
     '<path d="M5 25 Q13 3 25 17"/><path d="M20 17h5.5v-5.5"/><circle cx="5" cy="25" r="1.6" fill="currentColor"/><circle cx="9" cy="28" r="1.2" fill="currentColor" stroke="none"/>',
   ),
+  // higher backward hop, mirrored from the normal jump
+  backjump: svg(
+    '<path d="M27 25 Q19 3 7 17"/><path d="M12 17H6.5v-5.5"/><circle cx="27" cy="25" r="1.6" fill="currentColor"/><circle cx="23" cy="28" r="1.2" fill="currentColor" stroke="none"/>',
+  ),
+  // crosshair for the precise modifier
+  precise: svg(
+    '<circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="2" fill="currentColor"/><path d="M16 2v7M16 23v7M2 16h7M23 16h7"/>',
+  ),
   // explosion burst
   attack: svg(
     '<path d="M16 3l2.6 7.2 6.9-3.4-3.4 6.9L29 16l-7.2 2.6 3.4 6.9-6.9-3.4L16 29l-2.6-7.2-6.9 3.4 3.4-6.9L3 16l7.2-2.6-3.4-6.9 6.9 3.4z"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/>',
@@ -30,6 +38,8 @@ const pads: readonly Pad[] = [
   ["left", "Move left", "◀", "l"],
   ["right", "Move right", "▶", "r"],
   ["jump", "Jump", "Jump", "j"],
+  ["backjump", "Back jump", "Back jump", "b"],
+  ["precise", "Precise aim / walk", "Precise aim / walk", "x"],
   ["up", "Aim up", "▲", "u"],
   ["down", "Aim down", "▼", "d"],
   ["attack", "Fire (hold for power)", "Fire", "f"],
@@ -40,8 +50,10 @@ const pads: readonly Pad[] = [
 
 const groupOf: Partial<Record<string, "move" | "aim" | "tools">> = {
   j: "move",
+  b: "move",
   l: "move",
   r: "move",
+  x: "aim",
   u: "aim",
   d: "aim",
   f: "aim",

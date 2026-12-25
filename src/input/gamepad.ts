@@ -24,6 +24,7 @@ const buttonInputs: Record<number, PadInput> = {
   4: "weapPrev",
   5: "weapNext",
   6: "precise",
+  7: "backjump",
   8: "switch",
   9: "pause",
   11: "findHog",

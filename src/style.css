@@ -676,7 +676,7 @@ fieldset > .icon-btn {
   left: 8px;
   bottom: 8px;
   grid-template-areas:
-    "j ."
+    "j b"
     "l r";
 }
 
@@ -685,7 +685,7 @@ fieldset > .icon-btn {
   right: 8px;
   bottom: 8px;
   grid-template-areas:
-    "t ."
+    "t x"
     "a u"
     "f d";
 }
@@ -715,6 +715,14 @@ fieldset > .icon-btn {
 
 .touch-j {
   grid-area: j;
+}
+
+.touch-b {
+  grid-area: b;
+}
+
+.touch-x {
+  grid-area: x;
 }
 
 .touch-u {
@@ -817,6 +825,10 @@ fieldset > .icon-btn {
 
 .touch-t::after {
   content: counter(fuse) "s";
+}
+
+.bounce-adjust .touch-t::after {
+  content: counter(fuse);
 }
 
 .timer-pop {

@@ -89,11 +89,12 @@ describe("gamepad", () => {
       poll(true)
       expect(log).toEqual(["precise+", "precise-"])
     })
-    it("maps X, Y, LT, Back, Start, R3; RT and L3 unused", () => {
-      expect(tap([null], [2, 3, 6, 8, 9, 11, 7, 10])).toEqual([
+    it("maps X, Y, LT, RT, Back, Start, R3; L3 unused", () => {
+      expect(tap([null], [2, 3, 6, 7, 8, 9, 11, 10])).toEqual([
         "attack+",
         "ammoMenu+",
         "precise+",
+        "backjump+",
         "switch+",
         "pause",
         "findHog+",

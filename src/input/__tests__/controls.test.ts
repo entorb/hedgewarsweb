@@ -25,6 +25,8 @@ describe("controls", () => {
     expect(rows.find((r) => r.label === "Weapon slot")?.keys).toBe("F1–F10")
     expect(rows.find((r) => r.label === "Walk")?.keys).toBe("← / →")
     expect(rows.find((r) => r.label === "Weapon menu")?.keys).toBe("Right Shift")
+    expect(rows.find((r) => r.label === "Back jump")?.keys).toBe("Backspace")
+    expect(rows.find((r) => r.label === "Precise aim / walk")?.keys).toBe("Left Shift")
   })
 
   it("prints rebound keys", () => {
@@ -38,6 +40,7 @@ describe("controls", () => {
   it("lists pad glyphs", () => {
     const rows = controlTabs().flatMap((t) => t.rows)
     expect(rows.find((r) => r.label === "Jump")?.pad).toBe("A")
+    expect(rows.find((r) => r.label === "Back jump")?.pad).toBe("RT")
     expect(rows.find((r) => r.label === "Next / previous weapon")?.pad).toBe("RB / LB")
   })
 })
