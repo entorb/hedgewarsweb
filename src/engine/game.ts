@@ -14,13 +14,7 @@ import { FlushMessages, initIPC, ipcState, NetGetNextCmd } from "./ipc.ts"
 import { landState } from "./land/land.ts"
 import { GetRandom, SetRandomSeed } from "./random.ts"
 import { initStats } from "./stats.ts"
-import {
-  InitTeams,
-  initTeams,
-  issueTurnStartWeapon,
-  RecountAllTeamsHealth,
-  teamsState,
-} from "./teams.ts"
+import { InitTeams, initTeams, RecountAllTeamsHealth, teamsState } from "./teams.ts"
 import { TGameState, TGameType } from "./types.ts"
 import { initVariables, vars } from "./variables.ts"
 import { addBackgroundVisuals } from "./visual/particles.ts"
@@ -87,7 +81,6 @@ export function startGame(): void {
 // uGame.pas:117 one engine tick (remote ExtDriven teams: use netTick)
 export function tick(): void {
   if (vars.GameState !== TGameState.gsGame) return
-  issueTurnStartWeapon()
   if (vars.CurrentHedgehog?.BotLevel && !vars.CurrentTeam?.ExtDriven) ProcessBot()
   ProcessGears()
 }

@@ -18,7 +18,6 @@ export const ipcState = {
   lastTurnChecksum: 0,
   isInLag: false,
   flushDelayTicks: 0,
-  sendCount: 0,
   socket: "",
   /** our nick (Pascal --nick): a team owned by it becomes local again on teamback */
   UserNick: "",
@@ -31,13 +30,12 @@ export function initIPC(): void {
     lastTurnChecksum: 0,
     isInLag: false,
     flushDelayTicks: 0,
-    sendCount: 0,
     socket: "",
     UserNick: "",
   })
 }
 
-const cSendEmptyPacketTime = 1000
+const cSendEmptyPacketTime = 50
 const desync = (reason: string): void => emit({ type: "desync", reason })
 
 const be32 = (s: string, at: number): number =>
@@ -48,42 +46,24 @@ const be32 = (s: string, at: number): number =>
 const w32 = (x: number): string =>
   String.fromCodePoint((x >>> 24) & 0xff, (x >>> 16) & 0xff, (x >>> 8) & 0xff, x & 0xff)
 
-const syncedChars = new Set("+#LlRrUuDdZzAaSjJ,cNpPwt12345fg")
-// uIO.pas:293
-function isSyncedCommand(c: string): boolean {
-  const code = c.charCodeAt(0) // NOSONAR
-  return syncedChars.has(c) || (code >= 128 && code <= 128 + cMaxSlotIndex)
-}
-
 // uIO.pas:316. IPCSock is nil outside net games here (no frontend demo recorder): emits only for gmtNet.
-// shortcut: sendBuffer batching is left to the host (12d2 sends one EM per frame), only its keepalive count is kept.
+// The host batches these events into one EM per frame instead of using the Pascal sendBuffer.
 export function SendIPC(s: string): void {
   if (vars.GameType !== TGameType.gmtNet) return
   const t = vars.GameTicks & 0xff_ff
   const m = s.slice(0, 251) + String.fromCodePoint(t >> 8, t & 0xff)
-  const c = m[0] ?? ""
-  if (isSyncedCommand(c)) {
-    ipcState.sendCount += m.length + 1
-    if (c === "N" || c === "#") flushBuffer()
-  }
   emit({ type: "ipc", msg: String.fromCodePoint(m.length) + m })
-}
-
-// uIO.pas:306
-function flushBuffer(): void {
-  ipcState.flushDelayTicks = 0
-  ipcState.sendCount = 0
 }
 
 // uIO.pas:351
 export const SendIPCXY = (cmd: string, X: number, Y: number): void => SendIPC(cmd + w32(X) + w32(Y))
 
-// uIO.pas:377 keepalive: '+' when nothing synced was sent for cSendEmptyPacketTime ms (Lag = real ms)
+// uIO.pas:377 keepalives advance remote engines regularly even when the active player sends no inputs.
 export function FlushMessages(Lag: number): void {
   ipcState.flushDelayTicks += Lag
   if (ipcState.flushDelayTicks < cSendEmptyPacketTime) return
-  if (ipcState.sendCount === 0) SendIPC("+")
-  flushBuffer()
+  ipcState.flushDelayTicks = 0
+  SendIPC("+")
 }
 
 // uIO.pas:72 AddCmd: a pending '+' is overwritten by the next command, except these

@@ -3,7 +3,8 @@ import { expect, it } from "vitest"
 import { run, runUntil, setupGame, waitTurn } from "../../../testing/scenario.ts"
 import { cycleWeapon, SetAmmo } from "../../ammos.ts"
 import { ParseCommand } from "../../commands.ts"
-import { TAmmoType } from "../../types.ts"
+import { onEngineEvent } from "../../events.ts"
+import { TAmmoType, TGameType } from "../../types.ts"
 import { vars } from "../../variables.ts"
 import type { THedgehog } from "../gear.ts"
 
@@ -39,6 +40,20 @@ it("keeps the last usable weapon, else picks the first usable in slot order", ()
   ;(vars.Ammoz[TAmmoType.amBazooka] as { SkipTurns: number }).SkipTurns = 100 // NOSONAR
   backToSameHog()
   expect(hh.CurAmmoType).toBe(TAmmoType.amMortar)
+})
+
+it("keeps automatic turn-start weapon selection out of net games", () => {
+  setupGame("turnweap-net")
+  vars.GameType = TGameType.gmtNet
+  const sent: string[] = []
+  const off = onEngineEvent((e) => {
+    if (e.type === "ipc") sent.push(e.msg)
+  })
+
+  waitTurn()
+  off()
+  expect((vars.CurrentHedgehog as THedgehog).CurAmmoType).toBe(TAmmoType.amNothing)
+  expect(sent.filter((m) => m[1] === "w")).toEqual([])
 })
 
 it("cycles selectable weapons across slots, wrapping, skipping empty and delayed ones", () => {

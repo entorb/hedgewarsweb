@@ -11,7 +11,7 @@ import { hasFinished } from "../net/relay.ts"
 /** longest stretch of real time one step makes up (a stalled tab must not freeze the page) */
 const MAX_OWED_MS = 10_000
 /** ticks per step beyond real time while a remote turn has queued messages */
-const CATCH_UP_TICKS = 1000
+const CATCH_UP_TICKS = 100
 const HIDDEN_STEP_MS = 50
 
 export interface NetDriver {
