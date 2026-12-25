@@ -69,7 +69,7 @@ One line per change: what differs from Hedgewars 1.0.3, where it lives.
 
 ## Touch
 
-- Touch HUD: Weapons above Fire left of the aim arrows; one fuse timer button above Weapons with a −/+ popup; pause button; Jump-back button dropped (high jump: keyboard only) (`src/ui/overlays/touchControls.ts`).
+- Touch HUD: Weapons above Fire left of the aim arrows; one fuse timer button above Weapons with a −/+ popup (Precise switches it to bounciness and reveals it for bounce-only mines); Back jump and Precise support weapon combinations such as dropping grenades from a rope or jetpack; pause button (`src/ui/overlays/touchControls.ts`, `src/scenes/Game.ts`).
 - Touch weapon menu sits left of the right button column and the other pads hide while it is open; tooltip goes above it on portrait phones; touch HUD respects safe-area insets (`src/render/hud/ammoMenu.ts`, `src/style.css`).
 - Touch devices show no keyboard labels: weapon slots lose the `F` prefix, the controls
   overlay drops its key column (`src/render/hud/ammoMenu.ts`, `src/ui/overlays/controlsOverlay.ts`).
@@ -86,8 +86,8 @@ One line per change: what differs from Hedgewars 1.0.3, where it lives.
 ## Gamepad
 
 - Full in-game gamepad support: left stick walk+aim, analog right-stick target cursor (max 6 px/frame, LT slows),
-  A jump (places target while a target weapon waits), B timer cycle/close, X attack, Y weapon menu,
-  LB/RB previous/next usable weapon across slots, d-pad ←/→ timer 1–5 s, ↑/↓ zoom, LT precise, R3 find hog,
+  A jump (places target while a target weapon waits), RT back jump, B timer cycle/close, X attack,
+  Y weapon menu, LB/RB previous/next usable weapon across slots, d-pad ←/→ timer 1–5 s, ↑/↓ zoom, LT precise, R3 find hog,
   Back switch hog, Start pause; all connected pads act as one (`src/input/gamepad.ts`, `src/input/cursor.ts`).
 - Menu navigation with a gamepad, hold d-pad/stick to repeat; d-pad only moves focus, A/X opens a select as an inline list (up/down, A/X keep, B cancel); every control reachable (sticky action bar counted at the menu end, clipped items of nested scroll boxes only from inside) (`src/ui/core/padNav.ts`).
 

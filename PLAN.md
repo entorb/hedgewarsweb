@@ -29,7 +29,7 @@ Item ids (A1…, C4…) below; refs are `unit.Routine:line` in `original/hedgewa
 
 ## v3 – Online play
 
-Server live: `wss://entorb.net/be/hedgewars` (Uberspace U8, proto 59 and 60 rooms, web clients only: no public TCP port for desktop clients). Setup, deploy, credits: `server/README.md`. Client (12a–12d): `src/net/` codec + `NetClient`, lobby/room UI `src/ui/online/`, config sync `data/netConfig.ts`, engine net mode `engine/ipc.ts`, relay `net/relay.ts` + `scenes/netGame.ts`, hidden tab via `workers/netClock.worker.ts`. Local 2-page AI-vs-AI game: equal DIGEST, hidden page 20 s ok.
+Server live: `wss://entorb.net/be/hedgewars` (Uberspace U8, proto 59 and 60 rooms, web clients only: no public TCP port for desktop clients). Setup, deploy, credits: `server/README.md`. Client (12a–12d): `src/net/` codec + `NetClient`, lobby/room UI `src/ui/online/`, config sync `data/netConfig.ts`, engine net mode `engine/ipc.ts`, relay `net/relay.ts` + `scenes/netGame.ts`, hidden tab via `workers/netClock.worker.ts`. Local 2-page AI-vs-AI game: equal DIGEST, hidden page 20 s ok. Fixed the online turn-start auto-`/setweap` queue race (net now keeps Pascal `amNothing` behavior) and 1–2 s remote motion jumps (50 ms keepalives, max 100 catch-up ticks/frame).
 
 Open (12e):
 

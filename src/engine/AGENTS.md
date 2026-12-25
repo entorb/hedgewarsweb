@@ -93,5 +93,6 @@ Per weapon:
 
 - Handlers send their IPC letter via `send()` (commands.ts) unless `isExternalSource` (set by every `ParseCommand`: 3rd arg or `CurrentTeam.ExtDriven`, as uCommands.pas). `SendIPC` emits `{type:"ipc", msg}` (framed `[len][body][BE16 GameTicks]`) only for gmtNet; local/demo stay silent.
 - Host loop: `netFrame(lagMs)` once per frame, then `netTick()` until `false` (= isInLag on a remote turn: wait for messages, feed `ipcReceive(latin1)`). Demo replay uses the same queue (`ParseIPCCommand` + `netTick`).
-- Anything a local engine decides inside `ProcessGears` at tick T and sends is applied by peers *before* their tick T: turn-start state must be sent one tick later (`teamsState.pendingWeapon` → `/setweap` in `tick()`), never at the turn switch.
+- Turn-start auto-selection is `gmtLocal` only: a delayed automatic `/setweap` at an ownership change overtakes the peer's new local turn and causes `queue error: w …`; net games transport explicit inputs only.
+- `FlushMessages` sends a timestamped `+` every 50 ms on local turns, independent of player input; `scenes/netGame.ts` caps remote catch-up at 100 ticks/frame. Remote engines stop on an empty queue, so sparse keepalives make movement and projectiles jump.
 - Loopback test (`__tests__/net.loopback.test.ts`): each peer is a `node:worker_threads` worker running `testing/netPeer.ts` (plain Node loads the `.ts` imports, ~2.5 s for a 14-turn AI game); peers talk over `MessageChannel` + `receiveMessageOnPort`.
